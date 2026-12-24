@@ -2,15 +2,13 @@
   <Transition name="modal-fade">
     <div
       v-if="modelValue"
-      class="fixed top-0 left-0 w-full h-full z-9001 flex items-center justify-center"
-      style="pointer-events: none;">
+      class="fixed top-0 left-0 w-full h-full z-9001 flex items-center justify-center pointer-events-none">
       <div
         id="bm-color-filter-overlay"
         ref="modalRef"
-        :class="{ 'mobile-mode': mobileMode }"
+        :class="mobileMode ? 'w-[min(350px,96vw)] max-h-[70vh] text-[12px]' : 'w-[min(94vw,670px)] max-h-[88vh]'"
         :style="draggableStyle"
-        class="bmcf-overlay fixed w-[min(94vw,670px)] max-h-[88vh] bg-mm-bg-darkest text-mm-text-primary rounded-[20px] border border-mm-bg-border shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] flex flex-col overflow-hidden font-[Inter,-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,sans-serif] backdrop-blur-lg"
-        style="pointer-events: auto;">
+        class="fixed pointer-events-auto before:absolute before:inset-0 before:rounded-[20px] before:pointer-events-none before:bg-[linear-gradient(135deg,rgba(59,130,246,0.1),rgba(16,185,129,0.05))] bg-mm-bg-darkest text-mm-text-primary rounded-[20px] border border-mm-bg-border shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] flex flex-col overflow-hidden font-[Inter,-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,sans-serif] backdrop-blur-lg">
         <!-- Header -->
         <div
           ref="dragHandleRef"
@@ -22,22 +20,22 @@
           <!-- Title Container -->
           <div class="flex items-center justify-between w-full">
             <h2
-              class="modal-title m-0 text-[1.5em] font-bold font-[Inter,-apple-system,BlinkMacSystemFont,sans-serif] text-center flex-1 pointer-events-none tracking-tight bg-linear-to-br from-mm-text-primary to-mm-text-muted bg-clip-text [-webkit-background-clip:text] [-webkit-text-fill-color:transparent]">
+              class="m-0 text-[1.5em] font-bold font-[Inter,-apple-system,BlinkMacSystemFont,sans-serif] text-center flex-1 pointer-events-none tracking-tight bg-linear-to-br from-mm-text-primary to-mm-text-muted bg-clip-text [-webkit-background-clip:text] [-webkit-text-fill-color:transparent]">
               Template Color Filter</h2>
             <button
               :title="`Switch to ${viewMode === 'list' ? 'Grid' : 'List'} view`"
-              class="header-btn bg-linear-to-br from-mm-bg-muted to-mm-bg-border border border-mm-bg-light text-mm-text-muted w-9 h-9 rounded-xl cursor-pointer text-base flex items-center justify-center ml-3 transition-all duration-200 ease-in-out relative overflow-hidden hover:-translate-y-px hover:scale-105 hover:from-mm-bg-light hover:to-mm-bg-muted hover:shadow-[0_6px_20px_rgba(71,85,105,0.3)]"
+              :class="headerButtonClasses"
               @click="toggleView">
               {{ viewMode === 'grid' ? '📋' : '⊞' }}
             </button>
             <button
-              class="header-btn bg-linear-to-br from-mm-bg-muted to-mm-bg-border border border-mm-bg-light text-mm-text-muted w-9 h-9 rounded-xl cursor-pointer text-base flex items-center justify-center ml-3 transition-all duration-200 ease-in-out relative overflow-hidden hover:-translate-y-px hover:scale-105 hover:from-mm-bg-light hover:to-mm-bg-muted hover:shadow-[0_6px_20px_rgba(71,85,105,0.3)]"
+              :class="headerButtonClasses"
               title="Toggle Compact Color List"
               @click="handleCompactList">
               📌
             </button>
             <button
-              class="header-btn bg-linear-to-br from-mm-bg-muted to-mm-bg-border border border-mm-bg-light text-mm-text-muted w-9 h-9 rounded-xl cursor-pointer text-base flex items-center justify-center ml-3 transition-all duration-200 ease-in-out relative overflow-hidden hover:-translate-y-px hover:scale-105 hover:from-mm-bg-light hover:to-mm-bg-muted hover:shadow-[0_6px_20px_rgba(71,85,105,0.3)]"
+              :class="headerButtonClasses"
               @click="handleSettings">
               <span v-html="settingsIcon"></span>
             </button>
@@ -111,7 +109,7 @@
           <div class="bg-white/5 border border-white/10 rounded-lg p-3 mb-4">
             <div class="text-[0.95em] font-semibold text-mm-text-muted mb-2.5 text-center">
               🎯 Enhanced Mode Settings
-              <span style="font-size: 0.8em; color: rgba(255,255,255,0.6); display: block; margin-top: 2px;">Larger crosshair for selected colors</span>
+              <span class="block mt-[2px] text-[0.8em] text-white/60">Larger crosshair for selected colors</span>
             </div>
             <div class="flex gap-2 mb-2">
               <BaseButton
@@ -175,12 +173,14 @@
           </div>
 
           <!-- Colors Display -->
-          <div
-            :class="{ 'list-mode': viewMode === 'list' }">
+          <div>
             <!-- Grid View -->
             <div
-              :class="{ 'hidden!': viewMode === 'list' }"
-              class="bmcf-grid grid grid-cols-4 gap-2 mb-5 justify-center">
+              :class="[
+                viewMode === 'list' ? 'hidden' : 'grid',
+                mobileMode ? 'grid-cols-[repeat(3,1fr)] gap-[6px]' : 'grid-cols-4 gap-2',
+              ]"
+              class="mb-5 justify-center">
               <ColorFilterItem
                 v-for="color in filteredColors"
                 :key="color.colorKey"
@@ -192,8 +192,8 @@
 
             <!-- List View -->
             <div
-              :class="{ 'hidden!': viewMode !== 'list' }"
-              class="bmcf-list flex flex-col gap-2.5">
+              :class="viewMode === 'list' ? 'flex' : 'hidden'"
+              class="flex-col gap-2.5">
               <ColorFilterItem
                 v-for="color in filteredColors"
                 :key="color.colorKey"
@@ -210,12 +210,14 @@
         <div
           class="flex gap-3 justify-center items-center px-5 py-4 border-t border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-medium relative z-1">
           <button
-            class="bmcf-btn inline-flex items-center justify-center h-10 px-4.5 min-w-30 rounded-xl border border-mm-success-dark text-[0.9em] font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 ease-in-out relative overflow-hidden bg-linear-to-br from-mm-success to-mm-success-dark text-white hover:-translate-y-0.5 hover:shadow-[0_8px_25px_rgba(16,185,129,0.4)] hover:from-mm-success-dark hover:to-mm-success-darker"
+            :class="footerButtonClasses"
+            class="border-mm-success-dark from-mm-success to-mm-success-dark hover:shadow-[0_8px_25px_rgba(16,185,129,0.4)] hover:from-mm-success-dark hover:to-mm-success-darker"
             @click="handleUpdateStats">
             🔄 Update Stats
           </button>
           <button
-            class="bmcf-btn inline-flex items-center justify-center h-10 px-4.5 min-w-30 rounded-xl border border-mm-blue-dark text-[0.9em] font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 ease-in-out relative overflow-hidden bg-linear-to-br from-mm-blue to-mm-blue-dark text-white hover:-translate-y-0.5 hover:shadow-[0_8px_25px_rgba(59,130,246,0.4)] hover:from-mm-blue-dark hover:to-mm-blue-darker"
+            :class="footerButtonClasses"
+            class="border-mm-blue-dark from-mm-blue to-mm-blue-dark hover:shadow-[0_8px_25px_rgba(59,130,246,0.4)] hover:from-mm-blue-dark hover:to-mm-blue-darker"
             @click="handleApply">
             🎯 Apply Colors
           </button>
@@ -247,6 +249,13 @@ import { useColorFilter } from '@/composables/features/useColorFilter.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 
+const headerButtonClasses = 'bg-linear-to-br from-mm-bg-muted to-mm-bg-border border border-mm-bg-light text-mm-text-muted w-9 h-9 rounded-xl cursor-pointer text-base flex items-center justify-center ml-3 transition-all duration-200 ease-in-out relative overflow-hidden hover:-translate-y-px hover:scale-105 hover:from-mm-bg-light hover:to-mm-bg-muted hover:shadow-[0_6px_20px_rgba(71,85,105,0.3)]';
+const footerButtonClasses = [
+  'inline-flex items-center justify-center h-10 px-4.5 min-w-30 rounded-xl border text-[0.9em] font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 ease-in-out relative overflow-hidden bg-linear-to-br text-white hover:-translate-y-0.5',
+  'before:absolute before:inset-0 before:rounded-[12px] before:bg-[linear-gradient(135deg,rgba(255,255,255,0.1),rgba(255,255,255,0.05))] before:opacity-0 before:transition-opacity before:duration-200 before:ease-[ease] hover:before:opacity-100',
+  '[@media(max-width:520px)]:min-w-[100px] [@media(max-width:520px)]:h-[36px] [@media(max-width:520px)]:text-[0.85em]',
+];
+
 // Props
 const props = defineProps({
   modelValue: {
@@ -264,7 +273,6 @@ const settingsIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height=
 // Stores
 const templateStore = useTemplateStore();
 const settingsStore = useSettingsStore();
-// Stores
 // Mobile mode from store
 const mobileMode = computed(() => settingsStore.mobileMode);
 
@@ -388,65 +396,3 @@ onMounted(() => {
   }
 });
 </script>
-
-<style scoped>
-/* Overlay ::before gradient */
-.bmcf-overlay::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 20px;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(16, 185, 129, 0.05));
-  pointer-events: none;
-}
-
-/* Button ::before hover effect */
-.bmcf-btn::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.bmcf-btn:hover::before {
-  opacity: 1;
-}
-
-/* Transition */
-.modal-fade-enter-active,
-.modal-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-fade-enter-from,
-.modal-fade-leave-to {
-  opacity: 0;
-}
-
-/* ========================================
-   Mobile Mode Styles
-   ======================================== */
-
-.mobile-mode {
-  width: min(350px, 96vw);
-  max-height: 70vh;
-  font-size: 12px;
-}
-
-.mobile-mode .bmcf-grid {
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-/* Mobile responsive */
-@media (max-width: 520px) {
-  .bmcf-btn {
-    min-width: 100px;
-    height: 36px;
-    font-size: 0.85em;
-  }
-}
-</style>

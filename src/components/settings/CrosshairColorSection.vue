@@ -15,8 +15,8 @@
 
       <!-- Custom color button with RGB inputs -->
       <div
-        class="custom-color relative flex h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:h-18.75 max-[500px]:p-2"
-        :class="{ 'selected border-mm-text-primary shadow-[0_0_0_2px_#3b82f6]': isCustomSelected }"
+        class="relative flex h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:h-18.75 max-[500px]:p-2"
+        :class="isCustomSelected ? 'border-mm-text-primary shadow-[0_0_0_2px_#3b82f6]' : 'animate-mm-gradient'"
         :style="{ background: customBackground }">
         <div class="text-center text-[13px] font-bold text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)] max-[500px]:text-xs">Custom</div>
         <div class="flex w-[70%] flex-col gap-0.5">
@@ -26,7 +26,7 @@
             min="0"
             max="255"
             placeholder="R"
-            class="rgb-input"
+            :class="rgbInputClasses"
             @click.stop
             @input="updateCustomColor" />
           <input
@@ -35,7 +35,7 @@
             min="0"
             max="255"
             placeholder="G"
-            class="rgb-input"
+            :class="rgbInputClasses"
             @click.stop
             @input="updateCustomColor" />
           <input
@@ -44,7 +44,7 @@
             min="0"
             max="255"
             placeholder="B"
-            class="rgb-input"
+            :class="rgbInputClasses"
             @click.stop
             @input="updateCustomColor" />
         </div>
@@ -85,6 +85,11 @@ const predefinedColors = [
   { name: 'Orange', rgb: [255, 127, 39], alpha: 255 },
   { name: 'Cyan', rgb: [96, 247, 242], alpha: 255 },
   { name: 'Pink', rgb: [236, 31, 128], alpha: 255 },
+];
+
+const rgbInputClasses = [
+  'w-full h-[18px] px-[4px] py-[2px] border border-mm-bg-light rounded-[4px] bg-mm-bg-border text-mm-text-primary text-[11px] text-center font-semibold outline-none transition-all duration-200 ease-[ease]',
+  'placeholder:text-mm-bg-light placeholder:opacity-100 focus:border-mm-blue focus:shadow-[0_0_0_2px_rgba(59,130,246,0.2)]',
 ];
 
 // Custom RGB values
@@ -165,57 +170,3 @@ watch(
   { deep: true }
 );
 </script>
-
-<style scoped>
-/* Custom Color */
-.custom-color {
-  background-size: 200% 200%;
-  animation: gradientShift 3s ease infinite;
-}
-
-.custom-color.selected {
-  animation: none;
-}
-
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-/* RGB Inputs */
-.rgb-input {
-  width: 100%;
-  padding: 2px 4px;
-  border: 1px solid #64748b;
-  border-radius: 4px;
-  background: #334155;
-  color: #f1f5f9;
-  font-size: 11px;
-  text-align: center;
-  outline: none;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  box-sizing: border-box;
-  height: 18px;
-  font-family: inherit;
-}
-
-.rgb-input::placeholder {
-  text-align: center;
-  color: #64748b;
-  font-weight: 600;
-  opacity: 1;
-}
-
-.rgb-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
-}
-</style>

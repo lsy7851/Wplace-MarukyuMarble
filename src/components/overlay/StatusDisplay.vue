@@ -36,7 +36,7 @@ const placeholderText = computed(() => {
 <template>
   <textarea
     id="bm-output-status"
-    class="text-[0.85rem] bg-mm-bg-dark border border-mm-bg-muted text-mm-text-muted p-2 h-[3.75em] w-full rounded-lg font-inherit resize-y min-h-[3.75em] max-h-[15em] mt-[0.5em]"
+    class="text-[0.85rem] bg-mm-bg-dark border border-mm-bg-muted text-mm-text-muted p-2 h-[3.75em] w-full rounded-lg resize-y min-h-[3.75em] max-h-[15em] mt-[0.5em]"
     :value="textareaValue"
     :placeholder="placeholderText"
     readonly

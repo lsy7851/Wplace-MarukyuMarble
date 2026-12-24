@@ -187,6 +187,7 @@ export default defineUnlistedScript(() => {
     // Vue app container를 Shadow Root 내부에 생성
     const container = document.createElement('div');
     container.id = 'wxt-my-overlay';
+    container.className = 'absolute! top-0 left-0';
     shadowRoot.appendChild(container);
 
     // CSS를 Shadow Root에 로드

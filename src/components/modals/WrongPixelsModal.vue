@@ -18,7 +18,7 @@
 
     <!-- Loading state -->
     <div v-if="isLoading" class="flex flex-col items-center justify-center p-10 text-mm-text-secondary">
-      <div class="loading-spinner w-8 h-8 border-3 border-white/10 border-t-mm-blue rounded-full mb-4"></div>
+      <div class="animate-spin size-8 border-3 border-white/10 border-t-mm-blue rounded-full mb-4"></div>
       <p>Loading wrong pixels...</p>
     </div>
 
@@ -37,7 +37,7 @@
     </div>
 
     <!-- Wrong pixels list -->
-    <div v-else class="wrong-pixels-content max-h-100 overflow-y-auto">
+    <div v-else class="mm-scrollbar max-h-100 overflow-y-auto">
       <div class="flex flex-col gap-2">
         <div
           v-for="(pixel, index) in wrongPixelsList"
@@ -228,35 +228,3 @@ watch(isOpen, (newVal) => {
   }
 });
 </script>
-
-<style scoped>
-/* Loading spinner */
-.loading-spinner {
-  border: 3px solid rgba(255, 255, 255, 0.1);
-  border-top-color: #3b82f6;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* Scrollbar */
-.wrong-pixels-content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.wrong-pixels-content::-webkit-scrollbar-track {
-  background: #1e293b;
-  border-radius: 3px;
-}
-
-.wrong-pixels-content::-webkit-scrollbar-thumb {
-  background: #475569;
-  border-radius: 3px;
-}
-
-.wrong-pixels-content::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
-}
-</style>

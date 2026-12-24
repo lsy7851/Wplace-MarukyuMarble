@@ -174,16 +174,17 @@ onUnmounted(() => {
   <div
     v-if="!minimized && showColorMenu"
     id="bm-color-menu"
-    :class="{ 'mobile-mode': mobileMode }"
-    class="bg-white/5 rounded-lg p-3 border border-white/10 mt-2">
+    class="bg-white/5 border border-white/10 mt-2"
+    :class="mobileMode ? 'p-[8px] rounded-[6px]' : 'p-3 rounded-lg'">
     <!-- Toolbar: Search, Sort, Toggle All -->
-    <div class="toolbar flex gap-1.5 items-center mb-1.5">
+    <div class="flex items-center" :class="mobileMode ? 'flex-wrap gap-[4px] mb-[4px]' : 'gap-1.5 mb-1.5'">
       <div>
         <input
           id="bm-color-search"
           v-model="colorFilter.searchQuery.value"
           autocomplete="off"
-          class="flex-1 py-1 px-2 text-[11px] border border-white/20 rounded bg-white/10 text-white min-w-0 max-w-30"
+          class="flex-1 min-w-0 border border-white/20 rounded bg-white/10 text-white"
+          :class="mobileMode ? 'py-[6px] px-[8px] text-[10px] max-w-[100px] min-h-[32px]' : 'py-1 px-2 text-[11px] max-w-30'"
           placeholder="🔍 Search colors..."
           type="text"
           @keydown.stop
@@ -194,7 +195,8 @@ onUnmounted(() => {
         <select
           id="bm-color-sort"
           v-model="colorFilter.sortMode.value"
-          class="sort-select py-1 px-1.5 text-[11px] border border-white/20 rounded bg-white/10 text-white flex-1 min-w-20">
+          class="flex-1 border border-white/20 rounded bg-white/10 text-white [&>option]:bg-[#2a2a2a] [&>option]:text-white"
+          :class="mobileMode ? 'py-[6px] px-[4px] text-[10px] min-w-[70px] min-h-[32px]' : 'py-1 px-1.5 text-[11px] min-w-20'">
           <option value="default">Default</option>
           <option value="premium">Premium 💧</option>
           <option value="wrong-desc">Most Wrong</option>
@@ -210,7 +212,8 @@ onUnmounted(() => {
       <div>
         <button
           id="bm-color-toggle-all"
-          class="py-1 px-2 text-[11px] border border-white/20 rounded bg-white/10 text-white cursor-pointer whitespace-nowrap hover:bg-white/20"
+          class="border border-white/20 rounded bg-white/10 text-white cursor-pointer whitespace-nowrap hover:bg-white/20"
+          :class="mobileMode ? 'py-[6px] px-[10px] text-[10px] min-h-[32px]' : 'py-1 px-2 text-[11px]'"
           title="Enable/Disable All Colors"
           @click="toggleAllColors">
           ⚡
@@ -222,19 +225,25 @@ onUnmounted(() => {
     <div
       id="bm-color-list"
       ref="colorListRef"
-      class="flex flex-col gap-0.75 max-h-35 overflow-y-auto"
-      style="scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) transparent;">
+      class="flex flex-col overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.3)_transparent]"
+      :class="mobileMode ? 'gap-[2px] max-h-[120px]' : 'gap-0.75 max-h-35'">
       <div
         v-for="color in colorFilter.filteredColors.value"
         :key="color.colorKey"
-        :class="{ 'opacity-50': color.isDisabled }"
-        class="flex items-center gap-1.5 py-1.5 px-2 rounded border border-white/10 bg-white/5 text-[11px] leading-[1.3] min-h-7 transition-all duration-200 cursor-pointer hover:bg-white/10"
+        class="flex items-center border border-white/10 bg-white/5 leading-[1.3] transition-all duration-200 cursor-pointer hover:bg-white/10"
+        :class="[
+          mobileMode
+            ? 'py-[4px] px-[6px] gap-[4px] text-[10px] min-h-[24px] rounded-[3px]'
+            : 'py-1.5 px-2 gap-1.5 text-[11px] min-h-7 rounded',
+          color.isDisabled && 'opacity-50',
+        ]"
         @click="onColorClick(color.colorKey, $event)">
 
         <!-- Enhanced checkbox -->
         <input
           :checked="color.isEnhanced"
-          class="w-4 h-4 cursor-pointer accent-yellow-400 shrink-0"
+          class="cursor-pointer accent-yellow-400 shrink-0"
+          :class="mobileMode ? 'size-[14px]' : 'size-4'"
           title="Enhanced mode (priority rendering)"
           type="checkbox"
           @change.stop="onEnhancedChange(color.colorKey)" />
@@ -242,12 +251,15 @@ onUnmounted(() => {
         <!-- Color swatch -->
         <div
           :style="{ background: `rgb(${color.colorInfo.rgb.join(',')})` }"
-          class="w-4 h-4 rounded-sm border border-white/20 shrink-0">
+          class="rounded-sm border border-white/20 shrink-0"
+          :class="mobileMode ? 'size-[14px]' : 'size-4'">
         </div>
 
         <!-- Color info -->
-        <div class="flex-1 overflow-hidden min-w-0 flex items-center gap-1 whitespace-nowrap">
-          <span class="text-white font-medium">{{ color.colorInfo.name }}</span>
+        <div
+          class="flex-1 overflow-hidden min-w-0 flex items-center whitespace-nowrap"
+          :class="mobileMode ? 'gap-[3px] text-[9px] [&>span:last-child]:text-[8px]' : 'gap-1'">
+          <span class="text-white font-medium" :class="{ 'text-[10px]': mobileMode }">{{ color.colorInfo.name }}</span>
           <span class="text-[#888]">
             {{ formatNumber(color.stats.painted) }} / {{ formatNumber(color.stats.totalRequired) }}
           </span>
@@ -258,7 +270,10 @@ onUnmounted(() => {
       </div>
 
       <!-- No colors message -->
-      <p v-if="colorFilter.filteredColors.value.length === 0" class="my-2 text-[#888] text-center text-[10px]">
+      <p
+        v-if="colorFilter.filteredColors.value.length === 0"
+        class="text-[#888] text-center"
+        :class="mobileMode ? 'my-[4px] text-[9px]' : 'my-2 text-[10px]'">
         {{ colorFilter.searchQuery.value ? 'No colors match your search' : 'No template colors available' }}
       </p>
     </div>
@@ -266,118 +281,11 @@ onUnmounted(() => {
     <!-- Resize Handle -->
     <div
       id="bm-color-menu-resize-handle"
-      class="h-2 bg-white/5 cursor-ns-resize rounded-b-md flex items-center justify-center transition-colors duration-200 mt-1 hover:bg-white/10"
+      class="bg-white/5 cursor-ns-resize rounded-b-md flex items-center justify-center transition-colors duration-200 hover:bg-white/10"
+      :class="mobileMode ? 'h-[12px] mt-[2px]' : 'h-2 mt-1'"
       @mousedown="onResizeStart"
       @touchstart.prevent="onResizeStart">
-      <div class="w-7.5 h-0.75 bg-white/30 rounded-sm"></div>
+      <div class="bg-white/30 rounded-sm" :class="mobileMode ? 'w-[40px] h-[4px]' : 'w-7.5 h-0.75'"></div>
     </div>
   </div>
 </template>
-
-<style scoped>
-/* Select option background (can't be done with utilities) */
-.sort-select option {
-  background: #2a2a2a;
-  color: white;
-}
-
-/* ========================================
-   Mobile Mode Styles
-   ======================================== */
-
-/* Mobile mode container */
-#bm-color-menu.mobile-mode {
-  padding: 8px;
-  border-radius: 6px;
-}
-
-/* Mobile toolbar */
-#bm-color-menu.mobile-mode .toolbar {
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 4px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-search {
-  padding: 6px 8px;
-  font-size: 10px;
-  max-width: 100px;
-  min-height: 32px;
-}
-
-#bm-color-menu.mobile-mode .sort-select {
-  padding: 6px 4px;
-  font-size: 10px;
-  min-width: 70px;
-  min-height: 32px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-toggle-all {
-  padding: 6px 10px;
-  font-size: 10px;
-  min-height: 32px;
-}
-
-/* Mobile color list */
-#bm-color-menu.mobile-mode #bm-color-list {
-  gap: 2px;
-  max-height: 120px;
-}
-
-/* Mobile color items - more compact */
-#bm-color-menu.mobile-mode #bm-color-list > div {
-  padding: 4px 6px;
-  gap: 4px;
-  font-size: 10px;
-  min-height: 24px;
-  border-radius: 3px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-list input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-list > div > div:first-of-type {
-  width: 14px;
-  height: 14px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-list > div > div:last-of-type {
-  gap: 3px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-list > div > div:last-of-type > span:first-child {
-  font-size: 10px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-list > div > div:last-of-type > span:nth-child(2),
-#bm-color-menu.mobile-mode #bm-color-list > div > div:last-of-type > span:nth-child(3) {
-  font-size: 9px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-list > div > div:last-of-type > span:nth-child(4) {
-  font-size: 9px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-list > div > div:last-of-type > span:last-child {
-  font-size: 8px;
-}
-
-/* Mobile resize handle */
-#bm-color-menu.mobile-mode #bm-color-menu-resize-handle {
-  height: 12px;
-  margin-top: 2px;
-}
-
-#bm-color-menu.mobile-mode #bm-color-menu-resize-handle > div {
-  width: 40px;
-  height: 4px;
-}
-
-/* Mobile no colors message */
-#bm-color-menu.mobile-mode #bm-color-list > p {
-  font-size: 9px;
-  margin: 4px 0;
-}
-</style>

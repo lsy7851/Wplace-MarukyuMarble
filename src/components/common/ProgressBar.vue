@@ -54,22 +54,7 @@ const fillClass = computed(() => {
       :style="{ width: clampedPercentage + '%' }">
       <div
         v-if="variant === 'default'"
-        class="progress-shimmer absolute top-0 -left-full w-full h-full bg-linear-to-r from-transparent via-white/30 to-transparent" />
+        class="animate-mm-shimmer absolute top-0 -left-full w-full h-full bg-linear-to-r from-transparent via-white/30 to-transparent" />
     </div>
   </div>
 </template>
-
-<style scoped>
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-.progress-shimmer {
-  animation: shimmer 2s infinite;
-}
-</style>

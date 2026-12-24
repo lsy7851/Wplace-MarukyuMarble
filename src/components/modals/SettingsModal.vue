@@ -7,7 +7,7 @@
     title="Settings"
     @close="handleCancel">
     <!-- Scrollable Content -->
-    <div class="settings-content max-h-[60vh] overflow-y-auto pr-1">
+    <div class="mm-scrollbar max-h-[60vh] overflow-y-auto pr-1">
       <!-- Instructions -->
       <p class="m-0 mb-5 text-sm text-mm-text-secondary text-center font-medium leading-[1.4]">
         Select the crosshair color that appears on highlighted template pixels:
@@ -80,7 +80,7 @@
           <div class="flex items-center gap-3">
             <input
               v-model.number="tempSettings.crosshairRadius"
-              class="slider flex-1 h-1.5 rounded-sm outline-none appearance-none bg-linear-to-r from-mm-bg-muted to-mm-bg-light cursor-pointer"
+              class="mm-slider flex-1 h-1.5 rounded-sm outline-none appearance-none bg-linear-to-r from-mm-bg-muted to-mm-bg-light cursor-pointer"
               max="512"
               min="12"
               type="range" />
@@ -337,48 +337,6 @@ async function handleApply() {
 </script>
 
 <style scoped>
-/* Custom scrollbar */
-.settings-content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.settings-content::-webkit-scrollbar-track {
-  background: #1e293b;
-  border-radius: 3px;
-}
-
-.settings-content::-webkit-scrollbar-thumb {
-  background: #475569;
-  border-radius: 3px;
-}
-
-.settings-content::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
-}
-
-/* Slider thumb */
-.slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
-  border-radius: 50%;
-  cursor: pointer;
-  border: 2px solid #f1f5f9;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
-
-.slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
-  border-radius: 50%;
-  cursor: pointer;
-  border: 2px solid #f1f5f9;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
-
-/* Transition */
 .slide-fade-enter-active {
   transition: all 0.3s ease-out;
 }

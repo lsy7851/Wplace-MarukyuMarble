@@ -76,43 +76,44 @@ function handleErrorMapToggle() {
   <div
     id="bm-overlay"
     ref="overlayRef"
-    class="fixed bg-linear-to-br from-mm-bg-darkest to-mm-bg-dark text-mm-text-primary p-2 rounded-2xl border border-mm-bg-border shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] backdrop-blur-lg z-9000 transition-[opacity,background,box-shadow,width,height] duration-300 ease-in-out max-w-80 w-auto will-change-transform backface-hidden [-webkit-backface-visibility:hidden] transform-3d font-sans tracking-tight flex-col gap-2"
+    class="fixed bg-linear-to-br from-mm-bg-darkest to-mm-bg-dark text-mm-text-primary rounded-2xl border border-mm-bg-border shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] backdrop-blur-lg z-9000 transition-[opacity,background,box-shadow,width,height] duration-300 ease-in-out will-change-transform backface-hidden [-webkit-backface-visibility:hidden] transform-3d font-sans tracking-tight flex-col"
     :style="draggableStyle"
-    :class="{
-      'is-minimized': minimized,
-      'mobile-mode': mobileMode,
-      'transition-none!': isDragging
-    }">
-    <div id="bm-contain-header" class="mb-2">
+    :class="[
+      minimized ? 'w-[72px] h-[76px] gap-0' : 'w-auto max-w-80 gap-2',
+      mobileMode ? 'p-[8px]' : minimized ? 'p-[6px]' : 'p-2',
+      isDragging && 'transition-none!',
+    ]">
+    <div id="bm-contain-header" :class="mobileMode ? 'mb-[0.25em]' : 'mb-2'">
       <DragBar ref="dragBarRef" :minimized="minimized" />
       <Title v-model:minimized="minimized" />
       <Header
         v-if="settingsStore.showInformationHeader"
-        :class="{minimized:minimized}"
+        :class="{ 'hidden!': minimized }"
         :icons="icons.informationIcon"
         headerText="Information" />
-      <UserInfo :class="{minimized:minimized}" />
+      <UserInfo :class="{ 'hidden!': minimized }" />
       <Header
         v-if="showTemplateHeader"
-        :class="{minimized:minimized}"
+        :class="{ 'hidden!': minimized }"
         :icons="icons.templateIcon"
         headerText="Template" />
-      <div id="bm-contain-automation">
-        <CoordinatesInput :class="{minimized:minimized}" />
-        <!-- Color Menu replaced by Modal, but maybe keep slot or remove if unused -->
+      <div
+        id="bm-contain-automation"
+        class="transition-[opacity,height] duration-200 ease-[ease]"
+        :class="{ 'gap-[4px]': mobileMode }">
+        <CoordinatesInput :class="{ 'hidden!': minimized }" />
         <ColorMenu :minimized="minimized" @request-maximize="minimized = false" />
         <TemplateButtons
-          :class="{minimized:minimized}"
           :minimized="minimized"
           :icons="icons" />
         <MiniProgressTracker
-          :class="{minimized:minimized}"
+          :class="{ 'hidden!': minimized }"
           :minimized="minimized" />
         <StatusDisplay
-          :class="{minimized:minimized}"
+          :class="{ 'hidden!': minimized }"
           :version="version" />
         <ActionButtons
-          :class="{minimized:minimized}"
+          :class="{ 'hidden!': minimized }"
           :icons="icons"
           :version="version"
           @open-settings="showSettingsModal = true"
@@ -132,114 +133,3 @@ function handleErrorMapToggle() {
 
   </div>
 </template>
-
-<style scoped>
-/* Smooth transitions for minimize/maximize child elements */
-#bm-overlay hr,
-#bm-contain-automation,
-#bm-contain-buttons-action {
-  transition: opacity 0.2s ease, height 0.2s ease;
-}
-
-/* Disable interactions during drag for better performance */
-#bm-overlay:has(#bm-bar-drag.dragging) {
-  pointer-events: none;
-  user-select: none;
-}
-
-/* The Blue Marble header */
-#bm-overlay h1 {
-  display: inline-block;
-  font-size: x-large;
-  font-weight: bold;
-  vertical-align: middle;
-}
-
-/* Checkboxes in the automation container */
-#bm-contain-automation input[type="checkbox"] {
-  vertical-align: middle;
-  margin-right: 0.5ch;
-}
-
-/* Checkbox label/flavor text in the automation container */
-#bm-contain-automation label {
-  margin-right: 0.5ch;
-}
-
-/* SVG icons in buttons */
-#bm-button-favorite svg,
-#bm-button-template svg {
-  height: 1em;
-  margin: 0 auto;
-  margin-top: 2px;
-  text-align: center;
-  line-height: 1em;
-  vertical-align: bottom;
-}
-
-/* All small elements */
-#bm-overlay small {
-  font-size: x-small;
-  color: lightgray;
-}
-
-/* Color filter overlay scrollbar */
-#bm-color-filter-overlay {
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  border: 2px solid rgba(255, 255, 255, 0.1);
-}
-
-#bm-color-filter-overlay::-webkit-scrollbar {
-  width: 8px;
-}
-
-#bm-color-filter-overlay::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-}
-
-#bm-color-filter-overlay::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
-  border-radius: 4px;
-}
-
-#bm-color-filter-overlay::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
-}
-
-/* Blue Marble image */
-#bm-overlay img {
-  height: 2rem;
-  transition: opacity 0.2s ease;
-}
-
-/* Minimized state - hide specific elements */
-#bm-contain-header > .minimized,
-#bm-contain-automation > .minimized:not(:has(#bm-button-color-filter)) {
-  display: none !important;
-}
-
-/* When overlay is minimized, adjust overlay dimensions */
-#bm-overlay.is-minimized {
-  width: 72px;
-  min-width: 72px;
-  max-width: 72px;
-  padding: 6px;
-  gap: 0;
-  overflow: visible !important;
-  height: 76px !important;
-}
-
-/* Mobile mode */
-#bm-overlay.mobile-mode {
-  padding: 8px;
-}
-
-#bm-overlay.mobile-mode #bm-contain-header {
-  margin-bottom: 0.25em;
-}
-
-#bm-overlay.mobile-mode #bm-contain-automation {
-  gap: 4px;
-}
-</style>

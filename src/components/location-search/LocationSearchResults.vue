@@ -39,7 +39,7 @@ function isFavorited(location) {
 </script>
 
 <template>
-  <div class="search-results max-h-75 overflow-y-auto">
+  <div class="mm-location-scrollbar [--mm-scroll-size:8px] [&::-webkit-scrollbar-thumb:hover]:bg-mm-text-secondary/70 max-h-75 overflow-y-auto">
     <!-- Loading -->
     <div v-if="isLoading" class="p-6 text-center text-sm text-mm-blue">
       Searching...
@@ -67,23 +67,3 @@ function isFavorited(location) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.search-results::-webkit-scrollbar {
-  width: 8px;
-}
-
-.search-results::-webkit-scrollbar-track {
-  background: rgba(71, 85, 105, 0.3);
-  border-radius: 8px;
-}
-
-.search-results::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.5);
-  border-radius: 8px;
-}
-
-.search-results::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.7);
-}
-</style>

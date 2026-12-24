@@ -139,8 +139,9 @@ const handleColorFilter = () => {
 <template>
   <div
     id="bm-contain-buttons-template"
-    :class="{ 'is-minimized': minimized }"
-    class="grid grid-cols-3 grid-rows-[auto_auto_auto_auto] items-stretch gap-1 mt-2">
+    :class="minimized
+      ? 'absolute top-full left-1/2 -translate-x-1/2 mt-[12px] z-9002'
+      : 'grid grid-cols-3 grid-rows-[auto_auto_auto_auto] items-stretch gap-1 mt-2'">
     <!-- Upload Template Button (Row 1 - spans all 3 columns) -->
     <div class="col-span-3 row-start-1">
       <BaseButton
@@ -188,10 +189,12 @@ const handleColorFilter = () => {
     <button
       v-if="!minimized"
       id="bm-button-pause-tiles"
-      :class="{paused: isPaused}"
-      class="btn-pause row-start-2 col-start-3"
+      class="row-start-2 col-start-3 flex min-w-0 items-center justify-center gap-1 rounded border-none px-1 py-0.5 text-[0.85rem] cursor-pointer transition-all duration-300 ease-[ease] hover:-translate-y-px"
+      :class="isPaused
+        ? 'bg-mm-success-light hover:bg-[#45a049] active:bg-[#3d8b40] focus-visible:bg-[#3d8b40]'
+        : 'bg-mm-blue-btn-active hover:bg-[#f57c00] active:bg-[#ef6c00] focus-visible:bg-[#ef6c00]'"
       @click="handlePause">
-      <span v-html="icons.pauseIcon"></span>
+      <span class="inline-flex items-center leading-0 mm-icon" v-html="icons.pauseIcon"></span>
       Pause
     </button>
 
@@ -199,10 +202,11 @@ const handleColorFilter = () => {
     <BaseButton
       id="bm-button-color-filter"
       variant="primary"
-      :class="{ 'minimized': minimized }"
-      :style="{ backgroundImage: 'linear-gradient(45deg, #475569, #6366f1, #8b5cf6, #3b82f6, #64748b, #475569)' }"
+      :class="minimized
+        ? 'w-[56px] h-[38px] p-0! rounded-[6px]! bg-transparent! bg-[linear-gradient(135deg,#8b5cf6,#3b82f6)] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.3)] [&_svg]:size-[18px]!'
+        : 'w-full bg-[linear-gradient(45deg,#475569,#6366f1,#8b5cf6,#3b82f6,#64748b,#475569)] bg-size-[300%_300%]'"
       :title="minimized ? 'Color Filter' : ''"
-      class="col-span-3 font-bold relative overflow-hidden w-full animate-[colorShift_3s_ease-in-out_infinite] bg-size-[300%_300%]"
+      class="col-span-3 font-bold relative overflow-hidden hover:scale-105 focus-visible:scale-105"
       @click="handleColorFilter">
       <span v-html="icons.colorFilterIcon"></span>
       <span v-if="!minimized">Color Filter</span>
@@ -217,113 +221,3 @@ const handleColorFilter = () => {
     <ManageTemplatesModal v-model="showManageModal" />
   </div>
 </template>
-
-<style scoped>
-/* SVG icon styling for pause button */
-.btn-pause span {
-  display: inline-flex;
-  align-items: center;
-  line-height: 0;
-}
-
-.btn-pause span :deep(svg) {
-  display: block;
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-}
-
-/* Color Filter hover */
-#bm-button-color-filter:hover,
-#bm-button-color-filter:focus-visible {
-  animation-duration: 1s;
-  transform: scale(1.05);
-}
-
-@keyframes colorShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-/* Pause button */
-.btn-pause {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: .25rem;
-  border-radius: .25rem;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  font-family: inherit;
-  min-width: 0;
-  background-color: #50a9f1;
-  transition: all 0.3s ease;
-  font-size: 0.85rem;
-  padding: .125rem .25rem;
-}
-
-.btn-pause:hover {
-  background-color: #f57c00;
-  transform: translateY(-1px);
-}
-
-.btn-pause:active,
-.btn-pause:focus-visible {
-  background-color: #ef6c00;
-}
-
-/* Pause button when paused (green state) */
-.btn-pause.paused {
-  background-color: #4CAF50;
-}
-
-.btn-pause.paused:hover {
-  background-color: #45a049;
-}
-
-.btn-pause.paused:active,
-.btn-pause.paused:focus-visible {
-  background-color: #3d8b40;
-}
-
-/* Minimized State */
-#bm-contain-buttons-template.is-minimized {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: auto;
-  margin-top: 12px;
-  display: block;
-  z-index: 9002;
-}
-
-#bm-button-color-filter.minimized {
-  width: 56px !important;
-  height: 38px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  background: linear-gradient(135deg, #8b5cf6, #3b82f6) !important;
-  animation: none !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  border-radius: 6px !important;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3) !important;
-}
-
-#bm-button-color-filter.minimized span:deep(svg) {
-  width: 18px !important;
-  height: 18px !important;
-  margin: 0 !important;
-  display: block !important;
-}
-</style>

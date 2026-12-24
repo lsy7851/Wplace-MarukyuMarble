@@ -2,11 +2,9 @@
   <!-- Grid View Item -->
   <div
     v-if="!listView"
-    class="relative box-border flex h-30 w-full flex-col items-center justify-center overflow-hidden rounded-lg p-[12px_8px_16px_8px] text-center transition-all duration-200 ease-in-out"
-    :style="{
-      background: `rgb(${color.colorInfo.rgb[0]}, ${color.colorInfo.rgb[1]}, ${color.colorInfo.rgb[2]})`,
-      border: `3px solid ${color.isDisabled ? '#f44336' : '#4caf50'}`
-    }">
+    class="relative box-border border-3 flex h-30 w-full flex-col items-center justify-center overflow-hidden rounded-lg p-[12px_8px_16px_8px] text-center transition-all duration-200 ease-in-out"
+    :class="color.isDisabled ? 'border-mm-red' : 'border-mm-success-light'"
+    :style="{ background: `rgb(${color.colorInfo.rgb.join(',')})` }">
     <!-- Controls Container -->
     <div class="mt-1.5 flex w-full shrink-0 flex-col items-center gap-0.5">
       <!-- Click Area for Enable/Disable -->
@@ -58,8 +56,8 @@
 
     <!-- Exclude Icon -->
     <div
-      class="exclude-icon absolute bottom-1.5 right-1.5 z-2 cursor-pointer text-sm opacity-70 transition-all duration-200 ease-in-out [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)] hover:scale-120 hover:opacity-100"
-      :class="{ excluded: color.isExcluded }"
+      class="absolute bottom-1.5 right-1.5 z-2 cursor-pointer text-sm transition-all duration-200 ease-in-out [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)] hover:scale-120 hover:opacity-100"
+      :class="color.isExcluded ? 'opacity-100 drop-shadow-[0_0_4px_rgba(255,0,0,0.8)]' : 'opacity-70'"
       :title="color.isExcluded ? 'Click to include in progress' : 'Click to exclude from progress'"
       @click="emit('toggle-excluded')">
       {{ color.isExcluded ? '🚫' : '👁️' }}
@@ -69,11 +67,8 @@
   <!-- List View Item -->
   <div
     v-else
-    class="relative flex min-h-12.5 items-center gap-3 rounded-lg bg-white/5 p-[8px_12px] transition-all duration-200 ease-in-out hover:bg-white/8"
-    :style="{
-      border: `2px solid ${color.isDisabled ? '#f44336' : '#4caf50'}`,
-      opacity: color.isDisabled ? '0.6' : '1'
-    }">
+    class="relative flex border-2 min-h-12.5 items-center gap-3 rounded-lg bg-white/5 p-[8px_12px] transition-all duration-200 ease-in-out hover:bg-white/8"
+    :class="color.isDisabled ? 'border-mm-red opacity-60' : 'border-mm-success-light'">
     <!-- Color Swatch -->
     <ColorSwatch :rgb="color.colorInfo.rgb" size="lg" />
 
@@ -93,7 +88,7 @@
         <div
           v-if="color.stats.totalRequired > 0"
           class="text-[0.75em] font-medium"
-          :style="{ color: color.stats.needsCrosshair === 0 ? '#4caf50' : '#ff9800' }">
+          :class="color.stats.needsCrosshair === 0 ? 'text-mm-success-light' : 'text-mm-orange'">
           {{ color.stats.needsCrosshair.toLocaleString() }} Left
         </div>
       </div>
@@ -170,10 +165,3 @@ function handleLabelClick() {
   }
 }
 </script>
-
-<style scoped>
-.exclude-icon.excluded {
-  opacity: 1;
-  filter: drop-shadow(0 0 4px rgba(255, 0, 0, 0.8));
-}
-</style>

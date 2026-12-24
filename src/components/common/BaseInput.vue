@@ -77,7 +77,7 @@ const variantClasses = computed(() => {
     case 'compact':
       return 'h-8 py-1.5 pl-2.5 pr-7 rounded-lg text-[0.85em]';
     case 'coordinate':
-      return 'h-[2.2rem] px-2 rounded-lg text-[0.9rem] font-inherit appearance-auto';
+      return 'h-[2.2rem] px-2 rounded-lg text-[0.9rem] appearance-auto';
     default:
       return 'px-3 py-2.5 rounded-lg';
   }
@@ -107,7 +107,7 @@ function handleInput(event) {
         baseClasses,
         variantClasses,
         readonly && 'cursor-not-allowed',
-        noValidationStyle && 'no-validation',
+        noValidationStyle && 'invalid:border-mm-bg-muted! invalid:shadow-none! invalid:outline-none!',
       ]"
       @input="handleInput"
       @keydown="$emit('keydown', $event)"
@@ -129,12 +129,5 @@ input[type="number"]::-webkit-inner-spin-button {
 
 input[type="number"] {
   -moz-appearance: textfield;
-}
-
-/* Validation suppression */
-input.no-validation:invalid {
-  border-color: var(--color-mm-bg-muted) !important;
-  box-shadow: none !important;
-  outline: none !important;
 }
 </style>

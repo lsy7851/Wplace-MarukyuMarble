@@ -189,7 +189,7 @@ function formatPixelCount(template) {
     title="Manage Templates"
     @update:model-value="$emit('update:modelValue', $event)">
     <!-- Template List -->
-    <div class="template-list flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
+    <div class="mm-scrollbar [--mm-scroll-size:8px] flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
       <div
         v-if="templateStore.templates.length === 0"
         class="text-center py-10 px-5 text-mm-text-secondary">
@@ -207,7 +207,7 @@ function formatPixelCount(template) {
           <div class="flex items-center gap-2 mb-1.5">
             <button
               :title="`Rename ${template.displayName}`"
-              class="btn-rename p-1.5 border border-mm-bg-muted rounded-lg cursor-pointer bg-[#1f2937] text-mm-text-dim min-w-8 h-8 flex items-center justify-center shrink-0 hover:bg-[#374151]"
+              class="mm-icon p-1.5 border border-mm-bg-muted rounded-lg cursor-pointer bg-[#1f2937] text-mm-text-dim min-w-8 h-8 flex items-center justify-center shrink-0 hover:bg-[#374151]"
               @click="startRename(template)">
               <span v-html="icons.pencilIcon"></span>
             </button>
@@ -222,7 +222,7 @@ function formatPixelCount(template) {
             <input
               v-else
               v-model="editingTemplateName"
-              class="w-full font-semibold text-[1em] text-mm-text-primary border border-mm-bg-muted bg-[#1f2937] rounded-md px-2.5 py-1.5 outline-none font-inherit focus:border-mm-blue focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2)]"
+              class="w-full font-semibold text-[1em] text-mm-text-primary border border-mm-bg-muted bg-[#1f2937] rounded-md px-2.5 py-1.5 outline-none focus:border-mm-blue focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2)]"
               type="text"
               @blur="finishRename(template, true)"
               @keydown="handleRenameKeydown($event, template)"
@@ -285,39 +285,3 @@ function formatPixelCount(template) {
     </template>
   </BaseModal>
 </template>
-
-<style scoped>
-/* Deep SVG styling for rename button */
-.btn-rename span :deep(svg) {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-}
-
-/* Deep SVG styling for action buttons */
-.btn-action span :deep(svg) {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  fill: none;
-}
-
-/* Scrollbar */
-.template-list::-webkit-scrollbar {
-  width: 8px;
-}
-
-.template-list::-webkit-scrollbar-track {
-  background: #1e293b;
-  border-radius: 4px;
-}
-
-.template-list::-webkit-scrollbar-thumb {
-  background: #475569;
-  border-radius: 4px;
-}
-
-.template-list::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
-}
-</style>

@@ -28,7 +28,7 @@ const handleDetect = () => {
 <template>
   <div id="bm-contain-coords" class="flex flex-col gap-2 mt-[0.5em]">
     <div id="bm-coords-title" class="grid grid-cols-[auto_1fr_auto] items-center gap-2">
-      <div class="coords-pin-icon" v-html="icons.pinIcon"></div>
+      <div class="mm-icon" v-html="icons.pinIcon"></div>
       <p>Coordinates:</p>
       <BaseButton
         id="bm-button-coords"
@@ -89,12 +89,3 @@ const handleDetect = () => {
     </div>
   </div>
 </template>
-
-<style scoped>
-/* SVG icon styling via :deep */
-.coords-pin-icon :deep(svg) {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-}
-</style>

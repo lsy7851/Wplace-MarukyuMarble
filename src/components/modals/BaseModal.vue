@@ -119,24 +119,27 @@ watch(() => props.modelValue, (isOpen) => {
       class="fixed top-0 left-0 w-full h-full z-2147483646 pointer-events-none flex items-center justify-center">
       <div
         ref="modalRef"
-        :class="{
-          'cursor-grabbing **:cursor-grabbing!': isDragging,
-          'mobile-mode w-[min(350px,96vw)]! max-h-[70vh]! text-xs!': mobileMode
-        }"
+        :class="[
+          isDragging && 'cursor-grabbing **:cursor-grabbing!',
+          mobileMode ? 'w-[min(350px,96vw)] max-h-[70vh] text-xs' : 'w-[min(480px,94vw)]',
+        ]"
         :style="draggableStyle"
-        class="fixed w-[min(480px,94vw)] bg-mm-bg-dark/92 text-mm-text-primary rounded-[14px] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] border border-mm-bg-border backdrop-blur-[14px] font-[14px/1.5_Roboto_Mono,monospace,Arial] flex flex-col select-none overflow-hidden pointer-events-auto">
+        class="fixed bg-mm-bg-dark/92 text-mm-text-primary rounded-[14px] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] border border-mm-bg-border backdrop-blur-[14px] flex flex-col select-none overflow-hidden pointer-events-auto">
         <!-- Drag Handle -->
         <div
           ref="dragHandleRef"
-          :class="{ 'cursor-grabbing!': isDragging }"
-          class="drag-handle mb-[0.4em] bg-linear-to-br from-mm-bg-muted/60 to-mm-bg-light/55 cursor-grab w-full h-7 rounded-t-[14px] opacity-95 flex items-center justify-center"></div>
+          :class="[
+            isDragging ? 'cursor-grabbing' : 'cursor-grab',
+            mobileMode ? 'h-[24px] before:w-[40px] before:h-[4px]' : 'h-7 before:w-[56px] before:h-[6px]',
+          ]"
+          class="drag-handle mb-[0.4em] bg-linear-to-br from-mm-bg-muted/60 to-mm-bg-light/55 w-full rounded-t-[14px] opacity-95 flex items-center justify-center before:rounded-[6px] before:bg-[linear-gradient(90deg,#94a3b8,#cbd5e1)] before:opacity-70"></div>
 
         <!-- Header -->
         <div
-          :class="{ 'mobile-header': mobileMode }"
-          class="flex items-center justify-between px-4 pt-3">
+          :class="mobileMode ? 'px-[12px] pt-[8px]' : 'px-4 pt-3'"
+          class="flex items-center justify-between">
           <h3
-            :class="{ 'mobile-title': mobileMode }"
+            :class="{ 'text-[15px]!': mobileMode }"
             class="m-0 text-lg font-extrabold tracking-[0.04em] text-mm-text-bright">
             <slot name="title">{{ title }}</slot>
           </h3>
@@ -144,8 +147,8 @@ watch(() => props.modelValue, (isOpen) => {
             <slot name="actions"></slot>
             <button
               v-if="showClose"
-              :class="{ 'mobile-close': mobileMode }"
-              class="border border-mm-bg-muted px-2.5 py-2 rounded-lg bg-mm-bg-border text-mm-text-primary font-mono text-[13px] cursor-pointer transition-all duration-[0.18s] ease-in-out hover:bg-mm-bg-muted hover:-translate-y-px active:bg-mm-bg-border active:translate-y-0"
+              :class="mobileMode ? 'py-[6px] px-[8px] text-[11px]' : 'px-2.5 py-2 text-[13px]'"
+              class="border border-mm-bg-muted rounded-lg bg-mm-bg-border text-mm-text-primary font-mono cursor-pointer transition-all duration-[0.18s] ease-in-out hover:bg-mm-bg-muted hover:-translate-y-px active:bg-mm-bg-border active:translate-y-0"
               @click="close">
               ✕
             </button>
@@ -154,77 +157,19 @@ watch(() => props.modelValue, (isOpen) => {
 
         <!-- Body -->
         <div
-          :class="{ 'mobile-body': mobileMode }"
-          class="px-4 pt-3 pb-4 overflow-auto flex-1">
+          :class="mobileMode ? 'px-[12px] pt-[8px] pb-[12px] max-h-[calc(70vh-100px)]' : 'px-4 pt-3 pb-4'"
+          class="overflow-auto flex-1">
           <slot></slot>
         </div>
 
         <!-- Footer -->
         <div
-          v-if="$slots.footer" :class="{ 'mobile-footer': mobileMode }"
-          class="px-4 py-3 border-t border-white/10 flex justify-end gap-2">
+          v-if="$slots.footer"
+          :class="mobileMode ? 'px-[12px] py-[8px]' : 'px-4 py-3'"
+          class="border-t border-white/10 flex justify-end gap-2">
           <slot name="footer"></slot>
         </div>
       </div>
     </div>
   </Transition>
 </template>
-
-<style scoped>
-/* Drag handle pill indicator */
-.drag-handle::before {
-  content: '';
-  width: 56px;
-  height: 6px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #94a3b8, #cbd5e1);
-  opacity: 0.7;
-}
-
-/* Transition */
-.modal-fade-enter-active,
-.modal-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-fade-enter-from,
-.modal-fade-leave-to {
-  opacity: 0;
-}
-
-/* ========================================
-   Mobile Mode Styles
-   ======================================== */
-
-.mobile-mode .drag-handle {
-  height: 24px;
-}
-
-.mobile-mode .drag-handle::before {
-  width: 40px;
-  height: 4px;
-}
-
-.mobile-header {
-  padding: 8px 12px 0 12px;
-}
-
-.mobile-title {
-  font-size: 15px;
-}
-
-.mobile-body {
-  padding: 8px 12px 12px 12px;
-  max-height: calc(70vh - 100px);
-  overflow-y: auto;
-}
-
-.mobile-footer {
-  padding: 8px 12px;
-}
-
-.mobile-close {
-  padding: 6px 8px;
-  font-size: 11px;
-}
-</style>

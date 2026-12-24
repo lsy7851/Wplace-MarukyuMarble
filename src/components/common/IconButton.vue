@@ -37,10 +37,10 @@ defineEmits(['click']);
       'size-6 p-0 rounded',
       'border border-white',
       'bg-mm-blue-btn hover:bg-mm-blue-btn-hover active:bg-mm-blue-btn-active',
-      'cursor-pointer font-inherit text-inherit',
+      'cursor-pointer text-inherit',
       'transition-colors duration-250',
       'leading-none text-center',
-      // SVG sizing handled via deep selector below
+      'mm-icon',
       // Active state override
       active && activeClass,
     ]"
@@ -49,12 +49,3 @@ defineEmits(['click']);
     <slot />
   </button>
 </template>
-
-<style scoped>
-button :deep(svg) {
-  display: block;
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-}
-</style>

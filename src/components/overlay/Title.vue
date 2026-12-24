@@ -31,8 +31,7 @@ const toggleMinimized = () => {
 <template>
   <div
     id="bm-title-container"
-    class="flex items-center justify-center gap-2"
-    :class="{ 'justify-center': minimized }">
+    class="flex items-center justify-center gap-2">
     <p
       class="cursor-pointer w-10.5 h-10.5 text-[42px] leading-10.5 transition-transform duration-200 ease-in-out hover:scale-110"
       @click="toggleMinimized"

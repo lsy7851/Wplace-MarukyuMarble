@@ -1,5 +1,5 @@
 <template>
-  <Transition name="compact-fade">
+  <Transition name="modal-fade">
     <div
       v-if="modelValue"
       id="bmcf-compact-list"
@@ -13,7 +13,6 @@
             <!-- Collapse Arrow -->
             <button
               class="bg-transparent border-none text-mm-text-muted text-xs cursor-pointer p-1 flex items-center justify-center transition-transform duration-200 ease-in-out hover:text-mm-text-primary"
-              :class="{ collapsed: isCollapsed }"
               @click.stop="toggleCollapse">
               {{ isCollapsed ? '►' : '▼' }}
             </button>
@@ -73,7 +72,7 @@
             </div>
 
             <!-- Color List -->
-            <div class="compact-content max-h-75 overflow-y-auto p-2">
+            <div class="mm-scrollbar max-h-75 overflow-y-auto p-2">
               <div
                 v-for="color in sortedCompactColors"
                 :key="color.colorKey"
@@ -290,36 +289,6 @@ watch(compactSort, (newValue) => {
 </script>
 
 <style scoped>
-/* Scrollbar */
-.compact-content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.compact-content::-webkit-scrollbar-track {
-  background: #1e293b;
-  border-radius: 3px;
-}
-
-.compact-content::-webkit-scrollbar-thumb {
-  background: #475569;
-  border-radius: 3px;
-}
-
-.compact-content::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
-}
-
-/* Transitions */
-.compact-fade-enter-active,
-.compact-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.compact-fade-enter-from,
-.compact-fade-leave-to {
-  opacity: 0;
-}
-
 .collapse-enter-active,
 .collapse-leave-active {
   transition: all 0.3s ease;

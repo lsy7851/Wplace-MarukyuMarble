@@ -43,16 +43,10 @@
   --color-mm-success-dark: #059669;
   --color-mm-success-darker: #047857;
   --color-mm-success-light: #4CAF50;
-  --color-mm-success-btn: #21c060;
-  --color-mm-success-btn-hover: #1daa55;
-  --color-mm-success-btn-active: #19944a;
 
   /* Error/Danger (red) */
   --color-mm-error: #ef4444;
   --color-mm-error-dark: #dc2626;
-  --color-mm-danger: #d63838;
-  --color-mm-danger-hover: #cb2a2a;
-  --color-mm-danger-active: #b62525;
   --color-mm-red: #f44336;
 
   /* Warning (amber/orange) */
@@ -65,11 +59,100 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     sans-serif;
   --font-mono: 'Roboto Mono', monospace, Arial;
+
+  --animate-mm-gradient: mm-gradient 3s ease infinite;
+  --animate-mm-shimmer: mm-shimmer 2s infinite;
+
+  @keyframes mm-gradient {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  @keyframes mm-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
 }
 
-/* ===== Overlay container positioning ===== */
-#wxt-my-overlay {
-  position: absolute !important;
-  top: 0;
-  left: 0;
+/* SVG markup is inserted with v-html, so style it from its wrapper. */
+@utility mm-icon {
+  & svg {
+    @apply block size-[16px] stroke-current;
+  }
+}
+
+@utility mm-scrollbar {
+  &::-webkit-scrollbar {
+    width: var(--mm-scroll-size, 6px);
+  }
+
+  &::-webkit-scrollbar-track {
+    background: var(--color-mm-bg-dark);
+    border-radius: calc(var(--mm-scroll-size, 6px) / 2);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--color-mm-bg-muted);
+    border-radius: calc(var(--mm-scroll-size, 6px) / 2);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--color-mm-bg-light);
+  }
+}
+
+@utility mm-location-scrollbar {
+  &::-webkit-scrollbar {
+    width: var(--mm-scroll-size, 6px);
+  }
+
+  &::-webkit-scrollbar-track {
+    @apply bg-mm-bg-muted/30;
+    border-radius: var(--mm-scroll-size, 6px);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    @apply bg-mm-text-secondary/50;
+    border-radius: var(--mm-scroll-size, 6px);
+  }
+}
+
+/* Range inputs need separate selectors for WebKit and Firefox. */
+@custom-variant mm-thumb {
+  &::-webkit-slider-thumb { @slot; }
+  &::-moz-range-thumb { @slot; }
+}
+
+@utility mm-slider {
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+  }
+
+  @variant mm-thumb {
+    @apply size-[18px] rounded-full cursor-pointer border-2 border-mm-text-primary;
+    background: linear-gradient(135deg, var(--color-mm-text-muted), var(--color-mm-text-secondary));
+    box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+  }
+}
+
+@utility mm-alpha-slider {
+  @variant mm-thumb {
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: linear-gradient(135deg, var(--color-mm-text-primary), var(--color-mm-text-muted));
+      transform: scale(1.1);
+    }
+  }
+}
+
+/* Shared Vue transition inside the shadow root. */
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.modal-fade-enter-from,
+.modal-fade-leave-to {
+  opacity: 0;
 }

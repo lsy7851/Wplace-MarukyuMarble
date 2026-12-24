@@ -90,7 +90,7 @@ async function handleRemove(location) {
       placeholder="Filter favorites..." />
 
     <!-- Favorites List -->
-    <div v-if="!isCollapsed" class="favorites-list flex max-h-75 flex-col gap-2 overflow-y-auto">
+    <div v-if="!isCollapsed" class="mm-location-scrollbar flex max-h-75 flex-col gap-2 overflow-y-auto">
       <div v-if="favorites.length === 0" class="p-4 text-center text-[13px] text-mm-text-secondary">
         No favorites match your filter
       </div>
@@ -105,19 +105,3 @@ async function handleRemove(location) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.favorites-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.favorites-list::-webkit-scrollbar-track {
-  background: rgba(71, 85, 105, 0.3);
-  border-radius: 6px;
-}
-
-.favorites-list::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.5);
-  border-radius: 6px;
-}
-</style>

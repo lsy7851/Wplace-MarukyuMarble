@@ -245,7 +245,7 @@ const handleErrorMapToggle = async () => {
 </script>
 
 <template>
-  <div id="bm-contain-buttons-action" class="flex justify-between mt-2">
+  <div id="bm-contain-buttons-action" class="flex justify-between mt-2 transition-[opacity,height] duration-200 ease-[ease]">
     <div class="flex gap-1.5 items-center">
       <IconButton
         id="bm-button-convert"

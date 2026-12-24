@@ -8,7 +8,7 @@
         type="range"
         min="50"
         max="255"
-        class="alpha-slider"
+        class="mm-slider mm-alpha-slider w-full h-[6px] rounded-[3px] outline-none appearance-none bg-[linear-gradient(90deg,#475569,#94a3b8)] cursor-pointer"
         @input="updateAlpha" />
 
       <div class="mt-1 text-center text-lg font-bold tracking-tight text-mm-text-primary">{{ percentage }}%</div>
@@ -54,52 +54,3 @@ function updateAlpha(event) {
   });
 }
 </script>
-
-<style scoped>
-.alpha-slider {
-  width: 100%;
-  height: 6px;
-  border-radius: 3px;
-  outline: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background: linear-gradient(90deg, #475569, #94a3b8);
-  cursor: pointer;
-}
-
-/* Webkit (Chrome, Safari) slider thumb */
-.alpha-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
-  border-radius: 50%;
-  cursor: pointer;
-  border: 2px solid #f1f5f9;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  transition: all 0.2s ease;
-}
-
-.alpha-slider::-webkit-slider-thumb:hover {
-  background: linear-gradient(135deg, #f1f5f9, #cbd5e1);
-  transform: scale(1.1);
-}
-
-/* Firefox slider thumb */
-.alpha-slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
-  border-radius: 50%;
-  cursor: pointer;
-  border: 2px solid #f1f5f9;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  transition: all 0.2s ease;
-}
-
-.alpha-slider::-moz-range-thumb:hover {
-  background: linear-gradient(135deg, #f1f5f9, #cbd5e1);
-  transform: scale(1.1);
-}
-</style>
