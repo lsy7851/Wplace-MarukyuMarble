@@ -24,6 +24,8 @@ defineProps({
     default: '',
   },
 });
+
+defineEmits(['click']);
 </script>
 
 <template>
