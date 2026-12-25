@@ -139,6 +139,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
     // State - UI
     miniTrackerEnabled: ui.miniTrackerEnabled,
+    topBarEnabled: ui.topBarEnabled,
     collapseMinEnabled: ui.collapseMinEnabled,
     mobileMode: ui.mobileMode,
     dragMode: ui.dragMode,

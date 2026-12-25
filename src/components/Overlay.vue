@@ -9,8 +9,8 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { computed, ref } from 'vue';
-import { useMediaQuery } from '@vueuse/core';
+import { computed, ref, useTemplateRef } from 'vue';
+import { useElementSize, useMediaQuery } from '@vueuse/core';
 import FloatingPanel from '@/components/common/FloatingPanel.vue';
 import * as icons from '@@/old-src/icons.js';
 import DragBar from './overlay/DragBar.vue';
@@ -20,6 +20,8 @@ import Header from './overlay/Header.vue';
 import ColorMenu from './overlay/ColorMenu.vue';
 import CoordinatesInput from './overlay/CoordinatesInput.vue';
 import TemplateButtons from './overlay/TemplateButtons.vue';
+import TopProgressBar from '@/components/overlay/TopProgressBar.vue';
+import { useTemplateStore } from '@/stores/templateStore.js';
 import MiniProgressTracker from './overlay/MiniProgressTracker.vue';
 import StatusDisplay from './overlay/StatusDisplay.vue';
 import ActionButtons from './overlay/ActionButtons.vue';
@@ -42,6 +44,13 @@ function openPixelLocations(kind) {
 
 // Settings store
 const settingsStore = useSettingsStore();
+const templates = useTemplateStore();
+const topBar = useTemplateRef('topBar');
+const topSize = useElementSize(topBar, undefined, { box: 'border-box' });
+const showTopBar = computed(() => settingsStore.topBarEnabled && templates.templates.length > 0);
+const topSpace = computed(() => showTopBar.value
+  ? { width: topSize.width.value, height: topSize.height.value }
+  : null);
 
 // Visibility settings from store
 const showTemplateHeader = computed(() => settingsStore.showTemplateHeader);
@@ -51,8 +60,10 @@ const mobileMode = computed(() => settingsStore.mobileMode);
 </script>
 
 <template>
+  <TopProgressBar v-if="showTopBar" ref="topBar" />
   <FloatingPanel
     id="bm-overlay"
+    :top-bar="topSpace"
     :initial-position="{ x: narrowScreen ? 8 : 80, y: 10 }"
     class="z-9000 bg-linear-to-br from-mm-bg-darkest to-mm-bg-dark rounded-2xl border border-mm-bg-border shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] backdrop-blur-lg"
     :class="minimized ? 'w-[72px] p-1.5' : 'w-80 p-2'">
@@ -80,7 +91,7 @@ const mobileMode = computed(() => settingsStore.mobileMode);
           :minimized="minimized"
           :icons="icons"
           @open-settings="showSettingsModal = true" />
-        <MiniProgressTracker :class="{ 'hidden!': minimized }" :minimized="minimized" />
+        <MiniProgressTracker :minimized="minimized" />
         <StatusDisplay :class="{ 'hidden!': minimized }" :version="version" />
       </div>
     </div>

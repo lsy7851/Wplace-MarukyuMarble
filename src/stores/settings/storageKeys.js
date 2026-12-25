@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
 
   // UI settings
   MINI_TRACKER_ENABLED: `${KEY_PREFIX}MiniTrackerEnabled`,
+  TOP_BAR_ENABLED: `${KEY_PREFIX}TopBarEnabled`,
   COLLAPSE_MIN_ENABLED: `${KEY_PREFIX}CollapseMinEnabled`,
   MOBILE_MODE: `${KEY_PREFIX}MobileMode`,
   DRAG_MODE: `${KEY_PREFIX}DragMode`,
@@ -66,7 +67,8 @@ export const DEFAULTS = {
 
   // UI
   miniTrackerEnabled: true,
-  collapseMinEnabled: false,
+  topBarEnabled: false,
+  collapseMinEnabled: true,
   mobileMode: false,
   dragMode: true,
 

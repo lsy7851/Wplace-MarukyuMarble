@@ -11,6 +11,7 @@ import { STORAGE_KEYS, DEFAULTS } from './storageKeys.js';
 export function createUiSettings(saveSetting) {
   // UI settings
   const miniTrackerEnabled = ref(DEFAULTS.miniTrackerEnabled);
+  const topBarEnabled = ref(DEFAULTS.topBarEnabled);
   const collapseMinEnabled = ref(DEFAULTS.collapseMinEnabled);
   const mobileMode = ref(DEFAULTS.mobileMode);
   const dragMode = ref(DEFAULTS.dragMode);
@@ -36,6 +37,9 @@ export function createUiSettings(saveSetting) {
   function loadFromStorage(result) {
     if (result[STORAGE_KEYS.MINI_TRACKER_ENABLED] !== undefined) {
       miniTrackerEnabled.value = result[STORAGE_KEYS.MINI_TRACKER_ENABLED];
+    }
+    if (result[STORAGE_KEYS.TOP_BAR_ENABLED] !== undefined) {
+      topBarEnabled.value = result[STORAGE_KEYS.TOP_BAR_ENABLED];
     }
     if (result[STORAGE_KEYS.COLLAPSE_MIN_ENABLED] !== undefined) {
       collapseMinEnabled.value = result[STORAGE_KEYS.COLLAPSE_MIN_ENABLED];
@@ -87,6 +91,7 @@ export function createUiSettings(saveSetting) {
   function getStorageData() {
     return {
       [STORAGE_KEYS.MINI_TRACKER_ENABLED]: miniTrackerEnabled.value,
+      [STORAGE_KEYS.TOP_BAR_ENABLED]: topBarEnabled.value,
       [STORAGE_KEYS.COLLAPSE_MIN_ENABLED]: collapseMinEnabled.value,
       [STORAGE_KEYS.MOBILE_MODE]: mobileMode.value,
       [STORAGE_KEYS.DRAG_MODE]: dragMode.value,
@@ -107,6 +112,7 @@ export function createUiSettings(saveSetting) {
 
   function applySettings(settings) {
     miniTrackerEnabled.value = settings.miniTrackerEnabled;
+    topBarEnabled.value = settings.topBarEnabled;
     collapseMinEnabled.value = settings.collapseMinEnabled;
     mobileMode.value = settings.mobileMode;
     dragMode.value = settings.dragMode;
@@ -125,6 +131,7 @@ export function createUiSettings(saveSetting) {
 
   function resetToDefaults() {
     miniTrackerEnabled.value = DEFAULTS.miniTrackerEnabled;
+    topBarEnabled.value = DEFAULTS.topBarEnabled;
     collapseMinEnabled.value = DEFAULTS.collapseMinEnabled;
     mobileMode.value = DEFAULTS.mobileMode;
     dragMode.value = DEFAULTS.dragMode;
@@ -145,6 +152,7 @@ export function createUiSettings(saveSetting) {
   function getCurrentSettings() {
     return {
       miniTrackerEnabled: miniTrackerEnabled.value,
+      topBarEnabled: topBarEnabled.value,
       collapseMinEnabled: collapseMinEnabled.value,
       mobileMode: mobileMode.value,
       dragMode: dragMode.value,
@@ -210,6 +218,7 @@ export function createUiSettings(saveSetting) {
   return {
     // State
     miniTrackerEnabled,
+    topBarEnabled,
     collapseMinEnabled,
     mobileMode,
     dragMode,
