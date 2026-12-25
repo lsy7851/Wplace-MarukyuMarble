@@ -1,48 +1,46 @@
-# Building from Source
+# Building from source
 
-## Prerequisites
-
-- [Node.js](https://nodejs.org/)
-- [pnpm](https://pnpm.io/)
-
-## Development Build
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/lsy7851/Wplace-MarukyuMarble.git
-   cd Wplace-MarukyuMarble
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pnpm install
-   ```
-
-3. **Run development build**
-   ```bash
-   pnpm dev
-   ```
-
-4. **Load in Chrome**
-   - Open `chrome://extensions/`
-   - Enable "Developer mode"
-   - Click "Load unpacked"
-   - Select `.output/chrome-mv3/` directory
-
-## Production Build
+Use Node.js 22 (the version in [`.nvmrc`](../.nvmrc)) and [pnpm](https://pnpm.io/).
+If you use nvm, run `nvm install` or `nvm use` in the checkout.
 
 ```bash
-pnpm build
+git clone https://github.com/lsy7851/Wplace-MarukyuMarble.git
+cd Wplace-MarukyuMarble
+pnpm install --frozen-lockfile
 ```
 
-Output will be in `.output/chrome-mv3/`.
+## Load a local build
 
-## Firefox
+| Browser | Build | Load |
+| --- | --- | --- |
+| [Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) | `pnpm build` | Open `chrome://extensions/`, enable **Developer mode**, choose **Load unpacked**, and select `.output/chrome-mv3/`. |
+| [Firefox](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) | `pnpm build:firefox` | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `.output/firefox-mv2/manifest.json`. Repeat after restarting Firefox. |
+
+On macOS, press **Command–Shift–.** in the file picker to show hidden folders.
+Disable other Wplace template overlays and open or reload [Wplace](https://wplace.live/).
+The panel appears on the map. To update a local build, build again, reload the extension and refresh Wplace.
+
+For development, use `pnpm dev` or `pnpm dev:firefox` to let WXT launch the browser with live reload.
+For ZIP archives, run `pnpm zip` or `pnpm zip:firefox`. Check the output in `.output/`.
+
+## Place search
+
+[Photon](https://github.com/komoot/photon#demo-server) supplies search suggestions using data from
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The
+[public Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) prohibits client-side autocomplete.
+
+The default `https://photon.komoot.io/api/` is a public demo for occasional use with no availability guarantee.
+For regular or high-volume deployments, build with a Photon service you operate or have permission to use.
+Set `WXT_PHOTON_ENDPOINT` in the environment of each build, development or packaging command. On macOS or Linux, a Chrome build could look like this.
 
 ```bash
-pnpm dev:firefox      # Development
-pnpm build:firefox    # Production
+WXT_PHOTON_ENDPOINT=https://search.example.org/api/ pnpm build
 ```
+
+Replace the example URL with a public HTTPS endpoint that accepts `q` and `limit`, returns Photon GeoJSON
+and permits cross-origin requests from the Wplace page. The build includes the URL. The search dialog
+shows its hostname. Keep secrets out of it. The browser sends search text without credentials or a referrer.
+Manual coordinates and saved favorites work without contacting Photon.
 
 ## Browser regression tests
 

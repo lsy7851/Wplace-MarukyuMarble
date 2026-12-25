@@ -1,120 +1,65 @@
+<a id="top"></a>
+
 # ⑨ Marukyu Marble
 
-<div align="center">
+[![License](https://img.shields.io/github/license/lsy7851/Wplace-MarukyuMarble)](./LICENSE.txt)
 
-![License](https://img.shields.io/github/license/lsy7851/Wplace-MarukyuMarble)
-![Status](https://img.shields.io/badge/Status-WIP-orange)
+Marukyu Marble is a Chrome and Firefox extension for [Wplace](https://wplace.live/).
+Place a reference image on the map, track which pixels match it, and jump to the next area to work on.
+You choose where to paint using Wplace’s own controls.
 
-**Wplace.live template overlay tool - Chrome Extension (WXT + Vue 3)**
+This is a fork of [Skirk Marble](https://github.com/Seris0/Wplace-SkirkMarble) by Seris0,
+based on [Blue Marble](https://github.com/SwingTheVine/Wplace-BlueMarble) by SwingTheVine.
+The extension uses WXT, Vue 3 and Tailwind CSS.
 
-Fork of [Skirk Marble](https://github.com/Seris0/Wplace-SkirkMarble) by Seris0
-Based on [Blue Marble](https://github.com/SwingTheVine/Wplace-BlueMarble) by SwingTheVine
+[Build and install](./docs/BUILDING.md) · [Moving from Skirk](#moving-from-skirk) · [Feature review and verification](./docs/FEATURE_PARITY.md) · [Credits](./CREDITS.md)
 
-[Features](#-features-plan) • [Installation](#-installation) • [Credits](#-credits) • [License](#-license)
+## Getting started
 
-</div>
+1. [Build the extension and load it in your browser](./docs/BUILDING.md). Disable any other template overlay on the same page, then reload Wplace.
+2. Select the pixel where the **top left** of the template should go. Click **Detect** or enter the two tile numbers (0–2047) and the two pixel offsets (0–999). Each tile is 1000 × 1000 pixels.
+3. Choose **Upload Template**, select a PNG, JPEG, WebP, GIF or BMP image and click **Create**. For an image with the same name and pixel count, you can confirm replacement or cancel to keep the original.
+4. Open **Manage** to rename, enable, disable, visit, export or delete a template. **Export All** saves the library as one JSON file.
 
----
+**Back up your work.** Images and their metadata live in the current browser’s IndexedDB on the Wplace site.
+Export them before clearing site data, resetting the extension or moving to a new profile or device.
+Settings and favorites use the browser’s extension sync storage.
 
-## ⚠️ **Important Notice**
+## Moving from Skirk
 
-This project is a **fork** of Skirk Marble,
-which itself is derived from the original Blue Marble project and its community forks.
+- **Templates** — Export JSON from Skirk, then choose **Import Templates** and drop the file or select it. If a site backup exists, **Import local Skirk backup** can copy it directly. Imports add copies, so use one route per library.
+- **Settings** — Open **Settings → Skirk Marble settings**, choose the groups to copy and confirm. This replaces the selected saved preferences. Discard or apply any pending edits first.
+- **Favorites** — Open **Location Search** and choose **Import Skirk favorites** when offered. Existing places are matched by coordinates.
 
-### 📜 Project Lineage
+Local import options depend on data saved by Skirk on the same Wplace site and browser profile.
+The source data stays unchanged. For templates stored only in Tampermonkey, use Skirk’s JSON export.
+
+## Working on the map
+
+| Goal | What to use |
+| --- | --- |
+| Focus on a few colors | Open **Color Filter**, search or sort the grid or list, and pin **Color Toggle** to keep a compact list on screen. The main color menu can be resized. |
+| Highlight a color | Enable **Enhanced** on a color or hold **X** while clicking a Wplace swatch. Adjust the crosshair color, opacity, corner borders and radius in **Settings**. |
+| Measure progress | Toggle inclusion in the progress calculation separately from visibility. Save exclusions with **Apply Colors** or **Update Stats**. Choose whether wrong colors count as painted. |
+| Find mistakes | **Error Map** marks correct pixels green and wrong pixels red. Open **Wrong Pixels** or **Missing Pixels** to jump to a reported pixel. |
+| Follow a template | When one enabled template is in view, smart detection focuses statistics and screenshots on it. Visit its tiles to collect observations. Use the mini tracker or top progress bar. |
+| Hold the current view | **Pause** reuses recently processed tiles. **Resume** refreshes the paint layer. **Screenshot** downloads a fresh PNG of the board under the template without the overlay. |
+| Find a place | Use **Location Search**, star a result, or add a Wplace link or coordinates to favorites. Choose **FlyTo** or **OpenURL** in Settings. |
+| Adjust the panel | Click the title icon to minimize or expand. Use Settings to adjust drag mode, mobile layout, information fields, tracker visibility, caching and diagnostics. |
+
+Place searches send the text you type to the configured [Photon](https://github.com/komoot/photon) server.
+The default public demo is for occasional use. [Configure your own endpoint](./docs/BUILDING.md#place-search)
+for a wider rollout. Search data comes from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+### Project lineage
 
 ```
-Blue Marble (SwingTheVine - Original)
-    ├─→ Wplace-BM (Hao-1337 - Error Map)
-    ├─→ Wplace-Red-planet (pixelkat5 - Search)
-    └─→ Skirk Marble (Seris0 - TamperMonkey)
-        └─→ Marukyu Marble (This Fork)
+Blue Marble (SwingTheVine)
+    ├─→ Wplace-BM (Hao-1337, Error Map)
+    ├─→ Wplace-Red-planet (pixelkat5, Search)
+    └─→ Skirk Marble (Seris0, Tampermonkey)
+        └─→ Marukyu Marble (this extension)
 ```
-
-**Full Credits**: See [CREDITS.md](./CREDITS.md)
-
----
-
-## ✨ Features (Plan)
-
-### 🎨 Template Management
-- Upload and overlay image templates on Wplace.live canvas
-- Support for multiple simultaneous templates
-- Enable/disable templates individually
-- Smart template positioning with tile and pixel coordinates
-
-### 🔍 Visual Enhancements
-- **Customizable Crosshair**: Adjust color, transparency, and size
-- **Error Map**: Visual indicators for correct/incorrect pixels
-- **Color Filtering**: Show only specific colors from templates
-- **Mini Tracker**: Track placement progress in real-time
-
-### ⚡ Performance
-- **Smart Tile Caching**: LRU cache for improved performance (up to 500 tiles)
-- **Tile Refresh Control**: Pause/resume tile updates as needed
-- **Optimized Rendering**: Efficient canvas overlay system
-
-### ⚙️ Customization
-- Drag mode options (full overlay vs drag bar only)
-- Navigation methods (flyto animation vs URL navigation)
-- Template color sorting
-- Compact list view
-- Mobile mode support
-
-### 💾 Data Management
-- Template import/export
-- Wrong color statistics and filtering
-
----
-
-## 🚀 Installation
-
-This extension is not published on the Chrome Web Store. You need to build it yourself from source.
-
-See [Building from Source](./docs/BUILDING.md) for instructions.
-
----
-
-## 📖 Usage
-
-### Quick Start
-
-1. **Upload a Template**
-   - Click the template upload section
-   - Select an image file
-   - Enter tile and pixel coordinates
-   - Click "Upload"
-
-2. **Position Your Template**
-   - Templates are positioned using coordinates:
-     - **Tile X/Y**: Which 1000x1000 tile section
-     - **Pixel X/Y**: Exact pixel offset within the tile
-
-3. **Enable/Disable Templates**
-   - Toggle templates on/off using the eye icon
-   - Multiple templates can be active simultaneously
-
-### Advanced Features
-
-#### Color Filtering
-- Click the color filter button
-- Select specific colors to show/hide
-- Useful for focusing on specific parts of your template
-
-#### Error Map
-- Enable to see:
-  - ✅ Green: Correctly placed pixels
-  - ❌ Red: Wrong pixels
-  - ⚠️ Yellow: Unpainted pixels (optional)
-
-#### Settings
-- Access settings panel for:
-  - Crosshair customization
-  - Cache management
-  - UI preferences
-  - Performance options
-
----
 
 ## 🤝 Contributing
 
@@ -150,6 +95,6 @@ See [CREDITS.md](./CREDITS.md) for details.
 
 **Made with ❤️ for the Wplace community**
 
-[⬆ Back to Top](#-marukyu-marble)
+[⬆ Back to Top](#top)
 
 </div>
