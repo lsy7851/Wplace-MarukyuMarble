@@ -81,13 +81,6 @@ export const useTemplateStore = defineStore('template', () => {
     libraryChanged();
   }
 
-  async function deleteTemplate(index) {
-    const template = templates.value[index];
-    if (!template) return;
-    await deleteTemplates([template.id]);
-    status.handleDisplayStatus(`Successfully deleted template "${template.displayName}"`);
-  }
-
   async function updateTemplateState(id, enabled) {
     const template = templates.value.find((t) => t.id === id);
     if (!template) return;
@@ -166,7 +159,6 @@ export const useTemplateStore = defineStore('template', () => {
     loadTemplates,
     addTemplate,
     addTemplates,
-    deleteTemplate,
     deleteTemplates,
     renameTemplateById,
     updateTemplateState,
