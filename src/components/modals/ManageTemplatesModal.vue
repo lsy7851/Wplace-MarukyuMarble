@@ -137,25 +137,13 @@ async function deleteTemplate(template) {
   }
 }
 
-/**
- * Enable all templates
- */
-async function enableAllTemplates() {
-  for (const template of templateStore.templates) {
-    if (!template.enabled) {
-      await templateStore.updateTemplateState(template.id, true);
-    }
-  }
-}
-
-/**
- * Disable all templates
- */
-async function disableAllTemplates() {
-  for (const template of templateStore.templates) {
-    if (template.enabled) {
-      await templateStore.updateTemplateState(template.id, false);
-    }
+async function setAllEnabled(enabled) {
+  const ids = templateStore.templates.filter(template => template.enabled !== enabled).map(template => template.id);
+  if (!ids.length) return;
+  try {
+    await templateStore.setTemplatesEnabled(ids, enabled);
+  } catch (error) {
+    alert('Failed to update templates: ' + error.message);
   }
 }
 
@@ -273,13 +261,13 @@ function formatPixelCount(template) {
       <BaseButton
         variant="bulk-enable"
         :disabled="templateStore.templates.length === 0"
-        @click="enableAllTemplates">
+        @click="setAllEnabled(true)">
         Enable All
       </BaseButton>
       <BaseButton
         variant="bulk-disable"
         :disabled="templateStore.templates.length === 0"
-        @click="disableAllTemplates">
+        @click="setAllEnabled(false)">
         Disable All
       </BaseButton>
     </template>

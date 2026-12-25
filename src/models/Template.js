@@ -46,7 +46,7 @@ export class Template {
   static SHREAD_SIZE = 3;  // MUST be odd number
 
   /**
-   * Serialization for chrome.storage.sync (metadata only, no blobs)
+   * Serialization for the local template library (metadata only)
    */
   toJSON() {
     return {

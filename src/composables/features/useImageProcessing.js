@@ -9,7 +9,6 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { Template } from '@/models/Template';
-import { useIndexedDB } from '@/composables/storage/useIndexedDB';
 
 /**
  * Image processing composable for template chunking
@@ -18,8 +17,6 @@ import { useIndexedDB } from '@/composables/storage/useIndexedDB';
  * Reference: old-src/Template.js:55-303
  */
 export function useImageProcessing() {
-  const db = useIndexedDB();
-
   /**
    * Process uploaded image into template tiles
    * @param {File|Blob} file - Image file
@@ -258,48 +255,5 @@ export function useImageProcessing() {
     });
   }
 
-  /**
-   * Apply color filter to existing tiles
-   * Used when user changes color filters after upload
-   * @param {Template} template - Template instance
-   * @param {Function} onProgress - Progress callback
-   */
-  async function applyColorFilterToExistingTiles(template, onProgress) {
-
-    const tileKeys = await db.getTemplateTileKeys(template.id);
-    const totalTiles = tileKeys.length;
-    let processedTiles = 0;
-
-    for (const tileKey of tileKeys) {
-      // Load tile blob
-      const blob = await db.loadTile(template.id, tileKey);
-      if (!blob) continue;
-
-      // Convert to ImageBitmap
-      const bitmap = await createImageBitmap(blob);
-
-      // Create canvas
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(bitmap, 0, 0);
-
-      // Re-apply pixel processing with new filters
-      await processPixels(ctx, canvas, template);
-
-      // Save updated tile
-      const newBlob = await canvas.convertToBlob({ type: 'image/png' });
-      await db.saveTile(template.id, tileKey, newBlob);
-
-      // Progress
-      processedTiles++;
-      if (onProgress) {
-        onProgress(Math.round((processedTiles / totalTiles) * 100));
-      }
-    }
-  }
-
-  return {
-    createTemplateTiles,
-    applyColorFilterToExistingTiles
-  };
+  return { createTemplateTiles };
 }

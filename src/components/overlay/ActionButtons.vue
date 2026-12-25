@@ -13,7 +13,7 @@ import { defineProps } from 'vue';
 import { useLocationSearchStore } from '@/stores/locationSearchStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
-import { useColorFilterStore } from '@/stores/colorFilterStore.js';
+import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 import { useImportExport } from '@/composables/features/useImportExport.js';
@@ -138,67 +138,15 @@ const handleScreenshot = async () => {
 };
 
 const handleClearStorage = async () => {
-  if (confirm('Clear All Extension Storage?\n\nThis will delete ONLY this extension\'s data:\n• Templates\n• Settings\n• Color filters\n• Cached tiles\n\nOther wplace settings will NOT be affected.\n\nAre you sure?')) {
-    try {
-      const db = useIndexedDB();
-      const settingsStore = useSettingsStore();
-      const colorFilterStore = useColorFilterStore();
-
-      // 1. Clear IndexedDB (Tiles)
-      await db.clearAllTiles();
-
-      // 2. Clear chrome.storage.sync (Metadata/Settings)
-      await chrome.storage.sync.clear();
-
-      // 3. Reset Pinia stores to defaults
-      await settingsStore.resetSettings();
-      await colorFilterStore.resetSettings();
-
-      // 4. Clear localStorage (Legacy keys cleanup) - TARGETED CLEAR ONLY
-      // Most settings are now in chrome.storage.sync, but we still clean up legacy keys
-      // DO NOT USE localStorage.clear() as it wipes other extensions/wplace data!
-      let deletedCount = 0;
-      const keysToRemove = [];
-
-      // Identify keys to remove (Standardized 'mm' prefix)
-      // Legacy 'bm' keys are also removed just in case of stale data from previous versions
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-
-        if (key && (
-          // Standardized mm keys (camelCase)
-          key.startsWith('mm') ||
-          // Legacy keys cleanup (bm prefix)
-          key.startsWith('bm') ||
-          // Safety catch for any old migration stragglers (though specific ones preferred)
-          key.startsWith('compactSort') || // Old key cleanup
-          key.startsWith('tile-cache')     // Old key cleanup
-        )) {
-          keysToRemove.push(key);
-        }
-      }
-
-      keysToRemove.forEach(key => {
-        localStorage.removeItem(key);
-        deletedCount++;
-      });
-
-      // 5. Clear sessionStorage (Session data) - TARGETED CLEAR ONLY
-      const sessionKeysToRemove = [];
-      for (let i = 0; i < sessionStorage.length; i++) {
-        const key = sessionStorage.key(i);
-        if (key && (key.startsWith('mm') || key.startsWith('bm') || key.toLowerCase().includes('bluemarble'))) {
-          sessionKeysToRemove.push(key);
-        }
-      }
-      sessionKeysToRemove.forEach(key => sessionStorage.removeItem(key));
-
-      statusStore.handleDisplayStatus('🧹 Storage cleared!');
-      setTimeout(() => window.location.reload(), 500);
-
-    } catch (e) {
-      statusStore.handleDisplayError('Failed to clear storage.');
-    }
+  if (!confirm('Clear all Marukyu Marble data? This deletes your templates, synced settings, color filters and favorites. This cannot be undone.')) return;
+  try {
+    // Wplace and other userscripts share the origin's localStorage and sessionStorage.
+    // Only the dedicated template database and our extension storage belong to us.
+    await useIndexedDB().clearLibrary();
+    await Promise.all([chromeStorageCompat.sync.clear(), chromeStorageCompat.local.clear()]);
+    window.location.reload();
+  } catch (error) {
+    statusStore.handleDisplayError('Failed to clear storage: ' + error.message);
   }
 };
 
