@@ -140,9 +140,9 @@ async function addTemplates(entries) {
   });
 }
 
-async function updateTemplates(ids, changes) {
+async function updateTemplates(updates) {
   return write([TEMPLATES], async (tx) => {
-    for (const id of ids) {
+    for (const { id, changes } of updates) {
       const record = await tx.store.get(id);
       if (!record) throw new Error('Template no longer exists. Reload the page.');
       await tx.store.put({ ...record, ...changes });

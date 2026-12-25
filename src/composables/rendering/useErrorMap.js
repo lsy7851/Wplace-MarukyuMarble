@@ -19,20 +19,18 @@ const CORRECT = 3;
 export function useErrorMap() {
   const settings = useSettingsStore();
 
-  function createErrorMap(filters) {
+  function createErrorMap() {
     if (!settings.errorMapEnabled || (!settings.showCorrectPixels && !settings.showWrongPixels)) {
       return null;
     }
     const { showCorrectPixels, showWrongPixels, showUnpaintedAsWrong } = settings;
-    const disabled = new Set(filters.disabledColors);
     const size = Template.TILE_SIZE;
     const step = Template.SHREAD_SIZE;
     const center = Math.floor(step / 2);
     // One byte per site pixel, independent of the number of overlapping layers.
     const marks = new Uint8Array(size * size);
 
-    function mark(x, y, key, kind) {
-      if (disabled.has(key)) return;
+    function mark(x, y, kind) {
       let value;
       if (kind === 'painted' && showCorrectPixels) value = CORRECT;
       else if (kind === 'wrong' && showWrongPixels) value = WRONG;

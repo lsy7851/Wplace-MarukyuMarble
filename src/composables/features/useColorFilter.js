@@ -51,17 +51,22 @@ export const useColorFilter = createSharedComposable(() => {
   const status = useStatusStore();
   const { pixelStats, aggregatedProgress } = useProgressTracking();
 
-  // The renderer uses the first template's filters for every enabled layer.
-  const current = computed(() => templates.templates[0]);
+  // Read each imported layer independently. The shared controls edit only the
+  // requested colors and leave other colors and hidden templates untouched.
+  const targets = computed(() =>
+    templates.enabledTemplates.length ? templates.enabledTemplates : templates.templates
+  );
   const colorData = computed(() =>
     paintColors.map((colorInfo) => {
       const colorKey = getColorKey(colorInfo.rgb);
+      const using = targets.value.filter((template) => template.colorPalette[colorKey]);
+      const layers = using.length ? using : targets.value;
       return {
         colorKey,
         colorInfo,
         stats: pixelStats.value[colorKey] ?? unused,
-        isDisabled: current.value?.disabledColors.has(colorKey) ?? false,
-        isEnhanced: current.value?.enhancedColors.has(colorKey) ?? false,
+        isDisabled: layers.length > 0 && layers.every((t) => t.disabledColors.has(colorKey)),
+        isEnhanced: layers.some((t) => t.enhancedColors.has(colorKey)),
       };
     })
   );
@@ -69,13 +74,13 @@ export const useColorFilter = createSharedComposable(() => {
     colorData.value.filter((color) => color.stats.totalRequired > 0)
   );
 
-  async function saveFilters(disabled, enhanced, message) {
-    if (!current.value) {
+  async function saveFilters(edit, message) {
+    if (!targets.value.length) {
       status.handleDisplayError('Create or import a template first.');
       return;
     }
     try {
-      await templates.updateTemplateColors(0, disabled, enhanced);
+      await templates.updateTemplateColors(targets.value, edit);
       status.handleDisplayStatus(message);
     } catch {
       status.handleDisplayError('Could not save color filters.');
@@ -84,43 +89,51 @@ export const useColorFilter = createSharedComposable(() => {
 
   function setColorsEnabled(colors, enabled) {
     if (!colors.length) return;
-    const disabled = new Set(current.value?.disabledColors);
-    for (const { colorKey } of colors) {
-      if (enabled) disabled.delete(colorKey);
-      else disabled.add(colorKey);
-    }
     const label =
       colors.length === 1 ? findColorByKey(colors[0].colorKey)?.name : colors.length + ' colors';
     return saveFilters(
-      disabled,
-      current.value?.enhancedColors,
+      ({ disabledColors }) => {
+        for (const { colorKey } of colors) {
+          if (enabled) disabledColors.delete(colorKey);
+          else disabledColors.add(colorKey);
+        }
+      },
       (enabled ? 'Enabled ' : 'Disabled ') + label
     );
   }
 
   function toggleColorEnabled(colorKey) {
-    return setColorsEnabled([{ colorKey }], current.value?.disabledColors.has(colorKey));
+    const color = colorData.value.find((entry) => entry.colorKey === colorKey);
+    if (color) return setColorsEnabled([color], color.isDisabled);
   }
 
   function toggleColorEnhanced(key) {
-    const enhanced = new Set(current.value?.enhancedColors);
-    if (!enhanced.delete(key)) enhanced.add(key);
-    const action = enhanced.has(key) ? 'Enabled' : 'Disabled';
+    const active = colorData.value.find((entry) => entry.colorKey === key)?.isEnhanced;
     return saveFilters(
-      current.value?.disabledColors,
-      enhanced,
-      action + ' crosshairs for ' + findColorByKey(key)?.name
+      ({ enhancedColors }) => {
+        if (active) enhancedColors.delete(key);
+        else enhancedColors.add(key);
+      },
+      (active ? 'Disabled' : 'Enabled') + ' crosshairs for ' + findColorByKey(key)?.name
     );
   }
 
   function enhanceOnly(key) {
-    const disabled = new Set(current.value?.disabledColors);
-    disabled.delete(key);
-    return saveFilters(disabled, [key], 'Highlighting only ' + findColorByKey(key)?.name);
+    return saveFilters(
+      ({ disabledColors, enhancedColors }) => {
+        disabledColors.delete(key);
+        enhancedColors.clear();
+        enhancedColors.add(key);
+      },
+      'Highlighting only ' + findColorByKey(key)?.name
+    );
   }
 
   function disableAllEnhanced() {
-    return saveFilters(current.value?.disabledColors, [], 'Disabled all color crosshairs.');
+    return saveFilters(
+      ({ enhancedColors }) => enhancedColors.clear(),
+      'Disabled all color crosshairs.'
+    );
   }
 
   return {

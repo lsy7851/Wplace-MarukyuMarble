@@ -92,7 +92,7 @@ export const useTemplateStore = defineStore('template', () => {
 
   async function setTemplatesEnabled(ids, enabled) {
     const changes = { enabled, updatedAt: new Date().toISOString() };
-    await db.updateTemplates(ids, changes);
+    await db.updateTemplates(ids.map((id) => ({ id, changes })));
     for (const template of templates.value) {
       if (ids.includes(template.id)) Object.assign(template, changes);
     }
@@ -103,7 +103,7 @@ export const useTemplateStore = defineStore('template', () => {
     const template = templates.value.find((t) => t.id === id);
     if (!template) return;
     const changes = { displayName, updatedAt: new Date().toISOString() };
-    await db.updateTemplates([id], changes);
+    await db.updateTemplates([{ id, changes }]);
     Object.assign(template, changes);
     status.handleDisplayStatus(`Renamed to "${displayName}"`);
   }
@@ -111,38 +111,47 @@ export const useTemplateStore = defineStore('template', () => {
   // Keep fast, consecutive clicks responsive. IndexedDB commits writes in order,
   // so the most recent successful snapshot is the rollback point on failure.
   const colorWrites = new WeakMap();
-  async function updateTemplateColors(index, disabledColors, enhancedColors) {
-    const template = templates.value[index];
-    if (!template) return;
-    let writes = colorWrites.get(template);
-    if (!writes) {
+  async function updateTemplateColors(targets, edit) {
+    const updates = targets.map((template) => {
       const { disabledColors, enhancedColors, updatedAt } = template;
-      writes = { saved: { disabledColors, enhancedColors, updatedAt } };
-      colorWrites.set(template, writes);
-    }
-    const changes = {
-      disabledColors: new Set(disabledColors),
-      enhancedColors: new Set(enhancedColors),
-      updatedAt: new Date().toISOString(),
-    };
-    writes.latest = changes;
-    Object.assign(template, changes);
+      let writes = colorWrites.get(template);
+      if (!writes) {
+        writes = { saved: { disabledColors, enhancedColors, updatedAt } };
+        colorWrites.set(template, writes);
+      }
+      const next = {
+        disabledColors: new Set(disabledColors),
+        enhancedColors: new Set(enhancedColors),
+        updatedAt: new Date().toISOString(),
+      };
+      edit(next);
+      writes.latest = next;
+      Object.assign(template, next);
+      return { template, next, writes };
+    });
     refreshTiles();
     try {
-      await db.updateTemplates([template.id], {
-        disabledColors: [...changes.disabledColors],
-        enhancedColors: [...changes.enhancedColors],
-        updatedAt: changes.updatedAt,
-      });
-      writes.saved = changes;
+      await db.updateTemplates(
+        updates.map(({ template, next }) => ({
+          id: template.id,
+          changes: {
+            disabledColors: [...next.disabledColors],
+            enhancedColors: [...next.enhancedColors],
+            updatedAt: next.updatedAt,
+          },
+        }))
+      );
+      for (const { writes, next } of updates) writes.saved = next;
     } catch (error) {
-      if (writes.latest === changes) {
-        Object.assign(template, writes.saved);
-        refreshTiles();
+      for (const { template, writes, next } of updates) {
+        if (writes.latest === next) Object.assign(template, writes.saved);
       }
+      refreshTiles();
       throw error;
     } finally {
-      if (writes.latest === changes) colorWrites.delete(template);
+      for (const { template, writes, next } of updates) {
+        if (writes.latest === next) colorWrites.delete(template);
+      }
     }
   }
 

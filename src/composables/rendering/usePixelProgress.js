@@ -18,7 +18,7 @@ export function usePixelProgress() {
     return { required: 0, painted: 0, wrong: 0, missing: 0, colorBreakdown: {} };
   }
 
-  function countPixelProgress(stats, server, image, coords, errorMap, enhancement) {
+  function countPixelProgress(stats, server, image, coords, errorMap, enhancement, disabled) {
     const step = Template.SHREAD_SIZE;
     const center = Math.floor(step / 2);
     const pixels = image.data;
@@ -64,7 +64,7 @@ export function usePixelProgress() {
         stats[kind]++;
         color.required++;
         color[kind]++;
-        errorMap?.mark(px, py, key, kind);
+        if (errorMap && !disabled.has(key)) errorMap.mark(px, py, kind);
         enhancement?.mark(x, y, key, kind);
       }
     }
