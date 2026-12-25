@@ -28,6 +28,8 @@
             placeholder="R"
             :class="rgbInputClasses"
             @click.stop
+            @keydown.stop
+            @keyup.stop
             @input="updateCustomColor" />
           <input
             v-model.number="customRgb.g"
@@ -37,6 +39,8 @@
             placeholder="G"
             :class="rgbInputClasses"
             @click.stop
+            @keydown.stop
+            @keyup.stop
             @input="updateCustomColor" />
           <input
             v-model.number="customRgb.b"
@@ -46,6 +50,8 @@
             placeholder="B"
             :class="rgbInputClasses"
             @click.stop
+            @keydown.stop
+            @keyup.stop
             @input="updateCustomColor" />
         </div>
         <div v-if="isCustomSelected" class="absolute right-1.25 top-1.25 text-lg font-bold text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">✓</div>

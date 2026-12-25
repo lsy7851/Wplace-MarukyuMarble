@@ -18,22 +18,19 @@ export function usePixelProgress() {
     return { required: 0, painted: 0, wrong: 0, missing: 0, colorBreakdown: {} };
   }
 
-  function countPixelProgress(stats, server, bitmap, coords, errorMap) {
+  function countPixelProgress(stats, server, image, coords, errorMap, enhancement) {
     const step = Template.SHREAD_SIZE;
     const center = Math.floor(step / 2);
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(bitmap, 0, 0);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const pixels = image.data;
 
-    for (let y = center; y < canvas.height; y += step) {
+    for (let y = center; y < image.height; y += step) {
       const gy = coords.pixelY * step + y;
       if (gy < 0 || gy >= server.height) continue;
-      for (let x = center; x < canvas.width; x += step) {
+      for (let x = center; x < image.width; x += step) {
         const gx = coords.pixelX * step + x;
         if (gx < 0 || gx >= server.width) continue;
 
-        const i = (y * canvas.width + x) * 4;
+        const i = (y * image.width + x) * 4;
         if (pixels[i + 3] < 64) continue;
         const r = pixels[i],
           g = pixels[i + 1],
@@ -68,6 +65,7 @@ export function usePixelProgress() {
         color.required++;
         color[kind]++;
         errorMap?.mark(px, py, key, kind);
+        enhancement?.mark(x, y, key, kind);
       }
     }
   }
