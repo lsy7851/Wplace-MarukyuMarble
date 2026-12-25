@@ -35,9 +35,9 @@ export function useTemplateRenderer() {
   const settingsStore = useSettingsStore();
   const db = useIndexedDB();
   const tileCache = useTileCache();
-  const errorMap = useErrorMap();
+  const { createErrorMap } = useErrorMap();
   const { renderTemplateWithEnhancement } = useEnhancedRendering();
-  const { countPixelProgress } = usePixelProgress();
+  const { createTileProgress, countPixelProgress } = usePixelProgress();
 
   /**
    * Core rendering function (without cache)
@@ -64,57 +64,33 @@ export function useTemplateRenderer() {
 
     // Draw base tile from server
     const baseBitmap = await createImageBitmap(tileBlob);
-    ctx.drawImage(baseBitmap, 0, 0, canvas.width, canvas.height);
-
-    // Get canvas pixel data for comparison
-    const canvasData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-    // STEP 3: Draw templates
-    for (let i = 0; i < matchingTemplates.length; i++) {
-      const {
-        template: matchedTemplate,
-        tileKey: matchedTileKey,
-        coords: matchedCoords,
-      } = matchingTemplates[i];
-      await renderTemplate(
-        ctx,
-        canvasData,
-        matchedTemplate,
-        matchedTileKey,
-        matchedCoords,
-        tileCoords,
-        i
-      );
+    try {
+      ctx.drawImage(baseBitmap, 0, 0, canvas.width, canvas.height);
+    } finally {
+      baseBitmap.close();
     }
 
-    // STEP 4: Count pixels for progress tracking
-    await countPixelProgress(ctx, tileBlob, matchingTemplates, tileCoords);
-
-    // STEP 5: Apply error map if enabled
-    if (settingsStore.errorMapEnabled) {
-      const originalCanvas = new OffscreenCanvas(tileSize * drawMult, tileSize * drawMult);
-      const originalCtx = originalCanvas.getContext('2d', { willReadFrequently: true });
-      originalCtx.imageSmoothingEnabled = false;
-      originalCtx.drawImage(baseBitmap, 0, 0, originalCanvas.width, originalCanvas.height);
-
-      for (const { template, tileKey, coords } of matchingTemplates) {
-        const templateTileBlob = await db.loadTile(template.id, tileKey);
-        if (!templateTileBlob) continue;
-
-        const templateBitmap = await createImageBitmap(templateTileBlob);
-
-        await errorMap.applyErrorMap(
-          originalCtx,
-          ctx,
-          template,
-          templateBitmap,
-          coords,
-          tileSize * drawMult
-        );
+    // Snapshot the original pixels once for progress, diagnostics and crosshairs.
+    const server = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const filters = templateStore.templates[0];
+    if (!filters) return tileBlob;
+    const errorMap = createErrorMap(filters);
+    const stats = createTileProgress();
+    for (const { template, tileKey, coords } of matchingTemplates) {
+      const chunk = await db.loadTile(template.id, tileKey);
+      if (!chunk) continue;
+      const bitmap = await createImageBitmap(chunk);
+      try {
+        countPixelProgress(stats, server, bitmap, coords, errorMap);
+        await renderTemplate(ctx, server, filters, bitmap, coords, tileCoords);
+      } finally {
+        bitmap.close();
       }
     }
 
-    return await canvas.convertToBlob({ type: 'image/png' });
+    errorMap?.draw(ctx);
+    templateStore.setTileProgress(tileCoords.join(','), stats);
+    return canvas.convertToBlob({ type: 'image/png' });
   }
 
   /**
@@ -166,19 +142,14 @@ export function useTemplateRenderer() {
     return matching;
   }
 
-  /**
-   * Render a single template tile
-   * @param {number} loopIndex - The index in the drawing loop (used for legacy filter mismatch)
-   */
-  async function renderTemplate(ctx, canvasData, template, tileKey, coords, tileCoords, loopIndex) {
-    const tileBlob = await db.loadTile(template.id, tileKey);
-    if (!tileBlob) return;
-
-    const templateBitmap = await createImageBitmap(tileBlob);
-
-    // LEGACY BEHAVIOR: Force checking index 0 for filter settings
-    const filterTemplate = templateStore.templates[0] || template;
-
+  async function renderTemplate(
+    ctx,
+    canvasData,
+    filterTemplate,
+    templateBitmap,
+    coords,
+    tileCoords
+  ) {
     const hasEnhancedColors = filterTemplate.enhancedColors.size > 0;
     const hasDisabledColors = filterTemplate.disabledColors.size > 0;
     const enhanceWrongColors = settingsStore.enhanceWrongColors || false;
@@ -194,7 +165,14 @@ export function useTemplateRenderer() {
     }
 
     // SLOW PATH: Enhanced rendering with crosshairs
-    await renderTemplateWithEnhancement(ctx, canvasData, filterTemplate, templateBitmap, coords, tileCoords);
+    await renderTemplateWithEnhancement(
+      ctx,
+      canvasData,
+      filterTemplate,
+      templateBitmap,
+      coords,
+      tileCoords
+    );
   }
 
   // Register the core renderer for force refresh capability
