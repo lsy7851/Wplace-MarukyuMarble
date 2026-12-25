@@ -23,6 +23,7 @@ export function createUiSettings(saveSetting) {
   const showNextLevel = ref(DEFAULTS.showNextLevel);
   const showFullCharge = ref(DEFAULTS.showFullCharge);
   const showColorMenu = ref(DEFAULTS.showColorMenu);
+  const showLeftOnColor = ref(DEFAULTS.showLeftOnColor);
   const colorMenuHeight = ref(DEFAULTS.colorMenuHeight);
 
   // Navigation settings
@@ -66,6 +67,9 @@ export function createUiSettings(saveSetting) {
     if (result[STORAGE_KEYS.SHOW_COLOR_MENU] !== undefined) {
       showColorMenu.value = result[STORAGE_KEYS.SHOW_COLOR_MENU];
     }
+    if (result[STORAGE_KEYS.SHOW_LEFT_ON_COLOR] !== undefined) {
+      showLeftOnColor.value = result[STORAGE_KEYS.SHOW_LEFT_ON_COLOR];
+    }
     if (result[STORAGE_KEYS.COLOR_MENU_HEIGHT] !== undefined) {
       colorMenuHeight.value = result[STORAGE_KEYS.COLOR_MENU_HEIGHT];
     }
@@ -93,6 +97,7 @@ export function createUiSettings(saveSetting) {
       [STORAGE_KEYS.SHOW_NEXT_LEVEL]: showNextLevel.value,
       [STORAGE_KEYS.SHOW_FULL_CHARGE]: showFullCharge.value,
       [STORAGE_KEYS.SHOW_COLOR_MENU]: showColorMenu.value,
+      [STORAGE_KEYS.SHOW_LEFT_ON_COLOR]: showLeftOnColor.value,
       [STORAGE_KEYS.COLOR_MENU_HEIGHT]: colorMenuHeight.value,
       [STORAGE_KEYS.NAVIGATION_METHOD]: navigationMethod.value,
       [STORAGE_KEYS.TEMPLATE_COLOR_SORT]: templateColorSort.value,
@@ -112,6 +117,7 @@ export function createUiSettings(saveSetting) {
     showNextLevel.value = settings.showNextLevel;
     showFullCharge.value = settings.showFullCharge;
     showColorMenu.value = settings.showColorMenu;
+    showLeftOnColor.value = settings.showLeftOnColor;
     navigationMethod.value = settings.navigationMethod;
     templateColorSort.value = settings.templateColorSort;
     compactSort.value = settings.compactSort;
@@ -129,6 +135,7 @@ export function createUiSettings(saveSetting) {
     showNextLevel.value = DEFAULTS.showNextLevel;
     showFullCharge.value = DEFAULTS.showFullCharge;
     showColorMenu.value = DEFAULTS.showColorMenu;
+    showLeftOnColor.value = DEFAULTS.showLeftOnColor;
     colorMenuHeight.value = DEFAULTS.colorMenuHeight;
     navigationMethod.value = DEFAULTS.navigationMethod;
     templateColorSort.value = DEFAULTS.templateColorSort;
@@ -148,6 +155,7 @@ export function createUiSettings(saveSetting) {
       showNextLevel: showNextLevel.value,
       showFullCharge: showFullCharge.value,
       showColorMenu: showColorMenu.value,
+      showLeftOnColor: showLeftOnColor.value,
       navigationMethod: navigationMethod.value,
       templateColorSort: templateColorSort.value,
       compactSort: compactSort.value,
@@ -212,6 +220,7 @@ export function createUiSettings(saveSetting) {
     showNextLevel,
     showFullCharge,
     showColorMenu,
+    showLeftOnColor,
     colorMenuHeight,
     navigationMethod,
     templateColorSort,

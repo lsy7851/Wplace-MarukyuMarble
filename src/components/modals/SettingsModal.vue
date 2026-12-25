@@ -154,6 +154,14 @@
         </div>
       </div>
 
+      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
+        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Wplace Palette</h3>
+        <Checkbox id="bm-show-left-on-color" v-model="tempSettings.showLeftOnColor">
+          <span class="text-[13px] font-semibold text-mm-text-muted">Show remaining pixels on colors</span>
+        </Checkbox>
+        <p class="mt-2 text-xs text-mm-text-secondary">Hold X and click a Wplace color to highlight only that color.</p>
+      </div>
+
       <!-- Smart Tile Cache -->
       <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
         <h3 class="text-sm font-semibold text-mm-text-muted mb-2 m-0">Tile Cache</h3>

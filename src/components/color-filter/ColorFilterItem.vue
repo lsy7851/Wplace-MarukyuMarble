@@ -58,7 +58,7 @@
       class="pointer-events-none absolute inset-x-5 bottom-1.5 z-1" />
 
     <!-- Premium Droplet Icon -->
-    <div v-if="!color.colorInfo.free" class="pointer-events-none absolute right-1.5 top-1.5 z-2 text-xs opacity-80 [text-shadow:1px_1px_2px_rgba(0,0,0,0.5)]">💧</div>
+    <PalettePicker :color="color" class="absolute right-1.5 top-1.5 z-2" />
 
     <!-- Exclude Icon -->
     <div
@@ -103,7 +103,7 @@
     <!-- Controls Container -->
     <div class="z-2 flex shrink-0 items-center gap-2 @max-[340px]:gap-1">
       <!-- Premium Icon -->
-      <div v-if="!color.colorInfo.free" class="text-sm opacity-80">💧</div>
+      <PalettePicker :color="color" />
 
       <!-- Exclude Icon -->
       <div
@@ -148,6 +148,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import PalettePicker from '@/components/color-filter/PalettePicker.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
 import ColorSwatch from '@/components/common/ColorSwatch.vue';
 import ProgressBar from '@/components/common/ProgressBar.vue';

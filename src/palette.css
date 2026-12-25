@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+@reference 'tailwindcss';
+
+/* Only Wplace's own palette is outside the shadow root. Do not inject a reset. */
+button[id^='color-']:has(> .bm-left-badge[data-mm-relative]) {
+  @apply relative;
+}
+
+button[id^='color-'] > .bm-left-badge {
+  @apply pointer-events-none absolute right-[2px] bottom-[2px] z-[2] rounded-[6px] bg-[rgb(0_0_0/65%)] px-[4px] py-[2px] text-[10px] [line-height:1] [font-weight:800] text-[#fff] select-none;
+}
+
+.mm-palette-raised {
+  @apply top-[0px]! bottom-auto!;
+}
+
+.mm-palette-raised > .rounded-box {
+  @apply rounded-t-none! rounded-b-[var(--radius-box,0.75rem)]!;
+}

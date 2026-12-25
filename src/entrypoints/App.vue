@@ -9,15 +9,19 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import WplacePalette from '@/components/overlay/WplacePalette.vue';
 import Overlay from '@/components/Overlay.vue';
+import { usePaletteShortcuts } from '@/composables/ui/usePaletteShortcuts.js';
 import { useApiMessages } from '@/composables/ui/useApiMessages.js';
 
 // MapLibre displays the processed tiles. No separate screen-space canvas is needed.
 useApiMessages();
+usePaletteShortcuts();
 </script>
 
 <template>
-  <Overlay></Overlay>
+  <Overlay />
+  <WplacePalette />
 </template>
 
 <style>
