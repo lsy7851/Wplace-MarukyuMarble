@@ -80,7 +80,7 @@
 
           <!-- Pixels Remaining -->
           <div class="text-[0.85em] text-mm-warning mt-3 font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.5)]">
-            {{ overallProgress.totalRemaining.toLocaleString() }} Pixels Remaining
+            {{ overallProgress.remaining.toLocaleString() }} Pixels Remaining
           </div>
         </div>
       </div>
@@ -114,20 +114,20 @@
           <BaseButton
             variant="bulk-enable"
             class="flex-1"
-            @click="handleEnableAll">
+            @click="setColorsEnabled(colorData, true)">
             Enable All
           </BaseButton>
           <BaseButton
             variant="bulk-danger"
             class="flex-1"
-            @click="handleDisableAll">
+            @click="setColorsEnabled(colorData, false)">
             Disable All
           </BaseButton>
         </div>
         <BaseButton
           variant="bulk-disable"
           class="w-full"
-          @click="handleDisableAllEnhanced">
+          @click="disableAllEnhanced">
           Disable all Enhanced
         </BaseButton>
         <div class="flex items-center gap-2 mt-2 p-2 bg-white/5 rounded-md">
@@ -175,11 +175,11 @@
       <div>
         <!-- Grid View -->
         <div
+          v-if="viewMode === 'grid'"
           :class="[
-            viewMode === 'list' ? 'hidden' : 'grid',
             mobileMode ? 'gap-1.5' : 'gap-2',
           ]"
-          class="mb-5 grid-cols-[repeat(auto-fill,minmax(min(100%,124px),1fr))]">
+          class="grid mb-5 grid-cols-[repeat(auto-fill,minmax(min(100%,124px),1fr))]">
           <ColorFilterItem
             v-for="color in filteredColors"
             :key="color.colorKey"
@@ -191,8 +191,8 @@
 
         <!-- List View -->
         <div
-          :class="viewMode === 'list' ? 'flex' : 'hidden'"
-          class="@container flex-col gap-2.5">
+          v-else
+          class="@container flex flex-col gap-2.5">
           <ColorFilterItem
             v-for="color in filteredColors"
             :key="color.colorKey"
@@ -235,15 +235,17 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import ModalPanel from '@/components/modals/ModalPanel.vue';
 import ColorFilterItem from '@/components/color-filter/ColorFilterItem.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
 import ProgressBar from '@/components/common/ProgressBar.vue';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
-import { useColorFilter } from '@/composables/features/useColorFilter.js';
-import { useTemplateStore } from '@/stores/templateStore.js';
+import { filterColors, useColorFilter } from '@/composables/features/useColorFilter.js';
+import { useColorFilterStore } from '@/stores/colorFilterStore.js';
+import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
+import { useStatusStore } from '@/stores/statusStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 
 const headerButtonClasses = 'bg-linear-to-br from-mm-bg-muted to-mm-bg-border border border-mm-bg-light text-mm-text-muted w-9 h-9 rounded-xl cursor-pointer text-base flex items-center justify-center transition-all duration-200 ease-in-out relative overflow-hidden hover:-translate-y-px hover:scale-105 hover:from-mm-bg-light hover:to-mm-bg-muted hover:shadow-[0_6px_20px_rgba(71,85,105,0.3)]';
@@ -262,124 +264,94 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits([ 'update:modelValue', 'toggle-compact-list', 'close' ]);
+const emit = defineEmits([ 'update:modelValue', 'toggle-compact-list', 'open-settings' ]);
 
 // Settings icon SVG
 const settingsIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 1v6m0 6v6m-6-6h6m6 0h-6M4.93 4.93l4.24 4.24m5.66 5.66l4.24 4.24M4.93 19.07l4.24-4.24m5.66-5.66l4.24-4.24"></path></svg>`;
 
-// Stores
-const templateStore = useTemplateStore();
 const settingsStore = useSettingsStore();
-// Mobile mode from store
+const preferences = useColorFilterStore();
+const status = useStatusStore();
+const { refreshTiles } = useTileRefresh();
 const mobileMode = computed(() => settingsStore.mobileMode);
-
-// Computed for enhance wrong colors (synced with store)
 const enhanceWrongColors = computed({
   get: () => settingsStore.enhanceWrongColors,
-  set: async (value) => {
-    await settingsStore.updateEnhanceWrongColors(value);
-    // Clear tile cache and refresh when setting changes
-    tileCache.clear();
-    // Force re-render by toggling templatesShouldBeDrawn
-    templateStore.templatesShouldBeDrawn = false;
-    await new Promise(resolve => setTimeout(resolve, 50));
-    templateStore.templatesShouldBeDrawn = true;
+  set: async value => {
+    const saving = settingsStore.updateEnhanceWrongColors(value);
+    refreshTiles();
+    await saving;
   },
 });
-
-// Color filter composable
 const {
-  searchQuery,
-  sortMode,
-  viewMode,
-  includeWrongPixels,  // Use from composable
-  filteredColors,
+  colorData,
   overallProgress,
   toggleColorEnabled,
   toggleColorEnhanced,
-  toggleColorExcluded,
-  enableAllColors,
-  disableAllColors,
+  setColorsEnabled,
   disableAllEnhanced,
-  loadTemplateColors,
-  saveTemplateColors,
-  saveSettings,
 } = useColorFilter();
 
-/**
- * Toggle view mode
- */
-function toggleView() {
-  viewMode.value = viewMode.value === 'grid' ? 'list' : 'grid';
-  saveSettings();
+const searchQuery = ref('');
+const sortMode = computed({ get: () => preferences.sortMode, set: preferences.updateSortMode });
+const viewMode = computed(() => preferences.viewMode);
+const includeWrongPixels = computed({
+  get: () => preferences.includeWrongPixels,
+  set: preferences.updateIncludeWrongPixels,
+});
+// Progress exclusions are staged until Apply Colors or Update Stats.
+const pendingExclusions = ref(null);
+const filteredColors = computed(() => {
+  const excluded = pendingExclusions.value ?? preferences.excludedColors;
+  return filterColors(colorData.value, searchQuery.value, sortMode.value).map(color => ({
+    ...color,
+    isExcluded: excluded.includes(color.colorKey),
+  }));
+});
+
+watch(() => props.modelValue, () => {
+  pendingExclusions.value = null;
+  searchQuery.value = '';
+});
+
+function toggleColorExcluded(key) {
+  const colors = new Set(pendingExclusions.value ?? preferences.excludedColors);
+  if (!colors.delete(key)) colors.add(key);
+  pendingExclusions.value = [...colors];
+  status.handleDisplayStatus('Select Apply Colors or Update Stats to save progress exclusions.');
 }
 
-/**
- * Handle close
- */
+function applyExclusions() {
+  if (!pendingExclusions.value) return;
+  preferences.updateExcludedColors(pendingExclusions.value);
+  pendingExclusions.value = null;
+}
+
+function handleApply() {
+  applyExclusions();
+  refreshTiles();
+  handleClose();
+}
+
+function toggleView() {
+  preferences.updateViewMode(viewMode.value === 'grid' ? 'list' : 'grid');
+}
+
 function handleClose() {
   emit('update:modelValue', false);
 }
 
-/**
- * Handle Update Stats
- */
 function handleUpdateStats() {
-  // TODO: Rebuild overlay with fresh data
+  applyExclusions();
+  status.handleDisplayStatus(refreshTiles()
+    ? 'Refreshing visible tile statistics…'
+    : 'Statistics update as map tiles load.');
 }
 
-/**
- * Handle Compact List
- */
 function handleCompactList() {
   emit('toggle-compact-list');
 }
 
-/**
- * Handle Settings
- */
 function handleSettings() {
-  // TODO: Open crosshair settings overlay
+  emit('open-settings');
 }
-
-/**
- * Handle Enable All
- */
-async function handleEnableAll() {
-  await enableAllColors();
-  saveSettings();
-}
-
-/**
- * Handle Disable All
- */
-async function handleDisableAll() {
-  await disableAllColors();
-  saveSettings();
-}
-
-/**
- * Handle Disable All Enhanced
- */
-async function handleDisableAllEnhanced() {
-  await disableAllEnhanced();
-  saveSettings();
-}
-
-/**
- * Handle Apply
- */
-async function handleApply() {
-  await saveTemplateColors();
-  saveSettings();
-  emit('update:modelValue', false);
-}
-
-// Load template colors on mount
-onMounted(() => {
-  // Load colors from current template (index 0 for now, TODO: support multiple templates)
-  if (templateStore.templates.length > 0) {
-    loadTemplateColors(templateStore.currentIndex);
-  }
-});
 </script>

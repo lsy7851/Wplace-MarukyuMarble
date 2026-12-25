@@ -225,7 +225,7 @@ export const useTemplateStore = defineStore('template', () => {
     templates.value[index].disabledColors = new Set(disabledColors);
     templates.value[index].enhancedColors = new Set(enhancedColors);
     templates.value[index].updatedAt = new Date().toISOString();
-    tileProgress.value.clear();
+    // Visibility filters do not change the recorded server pixels.
     await saveTemplates();
   }
 

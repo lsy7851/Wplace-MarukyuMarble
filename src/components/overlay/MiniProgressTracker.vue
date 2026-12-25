@@ -31,7 +31,6 @@ import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import ProgressBar from '@/components/common/ProgressBar.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
-import { useTemplateStore } from '@/stores/templateStore.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 
 // Props
@@ -44,7 +43,6 @@ const props = defineProps({
 
 // Stores
 const settingsStore = useSettingsStore();
-const templateStore = useTemplateStore();
 
 // Progress tracking composable
 const { aggregatedProgress, formatNumber } = useProgressTracking();
