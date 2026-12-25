@@ -1,10 +1,10 @@
 <template>
-    <div class="mb-4 grid grid-cols-3 gap-3 max-[500px]:gap-2">
+    <div class="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,110px),1fr))] gap-3 max-[500px]:gap-2">
       <!-- Predefined color buttons -->
       <button
         v-for="color in predefinedColors"
         :key="color.name"
-        class="color-button relative flex h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 font-[inherit] shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:h-18.75 max-[500px]:p-2"
+        class="color-button relative flex min-h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 font-[inherit] shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:min-h-18.75 max-[500px]:p-2"
         :class="{ 'border-mm-text-primary shadow-[0_0_0_2px_#3b82f6]': isColorSelected(color) }"
         :style="{ background: getColorBackground(color) }"
         @click="selectColor(color)">
@@ -15,7 +15,7 @@
 
       <!-- Custom color button with RGB inputs -->
       <div
-        class="relative flex h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:h-18.75 max-[500px]:p-2"
+        class="relative flex min-h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:min-h-18.75 max-[500px]:p-2"
         :class="isCustomSelected ? 'border-mm-text-primary shadow-[0_0_0_2px_#3b82f6]' : 'animate-mm-gradient'"
         :style="{ background: customBackground }">
         <div class="text-center text-[13px] font-bold text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)] max-[500px]:text-xs">Custom</div>

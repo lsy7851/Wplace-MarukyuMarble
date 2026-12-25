@@ -74,6 +74,9 @@
   }
 }
 
+@custom-variant mm-short (@media (max-height: 890px));
+@custom-variant mm-landscape (@media (max-height: 480px));
+
 /* SVG markup is inserted with v-html, so style it from its wrapper. */
 @utility mm-icon {
   & svg {

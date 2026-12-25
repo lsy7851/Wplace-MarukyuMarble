@@ -79,7 +79,7 @@ export const DEFAULTS = {
   showNextLevel: true,
   showFullCharge: true,
   showColorMenu: true,
-  colorMenuHeight: 140,
+  colorMenuHeight: null, // Follow the viewport until the user resizes the list.
 
   // Performance
   tileRefreshPaused: false,

@@ -16,6 +16,7 @@ defineProps({
 <template>
   <div
     id="bm-bar-drag"
-    class="bg-[linear-gradient(90deg,#475569_0%,#64748b_50%,#475569_100%)] rounded-sm cursor-grab w-full h-1.5 relative opacity-80 transition-[opacity,margin-bottom] duration-200 ease-in-out hover:opacity-100"
+    data-drag-handle
+    class="bg-[linear-gradient(90deg,#475569_0%,#64748b_50%,#475569_100%)] rounded-sm cursor-grab touch-none w-full h-1.5 relative before:absolute before:-inset-y-2 before:inset-x-0 opacity-80 transition-[opacity,margin-bottom] duration-200 ease-in-out hover:opacity-100"
     :class="minimized ? 'mb-[0.25em]' : 'mb-[0.5em]'"></div>
 </template>

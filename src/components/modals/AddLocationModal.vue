@@ -134,7 +134,7 @@ watch(() => props.modelValue, (isOpen) => {
 
       <!-- Coordinates (read-only) -->
       <div class="flex flex-row gap-3">
-        <div class="flex-1 flex flex-col gap-1.5">
+        <div class="min-w-0 flex-1 flex flex-col gap-1.5">
           <label class="text-[13px] font-semibold text-mm-text-muted" for="location-lat">Latitude:</label>
           <BaseInput
             id="location-lat"
@@ -143,7 +143,7 @@ watch(() => props.modelValue, (isOpen) => {
             placeholder="e.g., -23.5506507"
             readonly />
         </div>
-        <div class="flex-1 flex flex-col gap-1.5">
+        <div class="min-w-0 flex-1 flex flex-col gap-1.5">
           <label class="text-[13px] font-semibold text-mm-text-muted" for="location-lon">Longitude:</label>
           <BaseInput
             id="location-lon"

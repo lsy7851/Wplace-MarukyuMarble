@@ -2,7 +2,7 @@
   <div
     v-if="shouldShow"
     id="bm-mini-tracker"
-    class="bg-[linear-gradient(135deg,#1e293b,#334155)] border border-mm-bg-muted rounded-xl px-4 py-3 mt-2 text-mm-text-primary font-sans shadow-[0_4px_12px_rgba(0,0,0,0.3)] w-full text-[0.85rem] grid grid-cols-1 grid-rows-[auto_auto_auto_auto] gap-[6px] tracking-[-0.01em] box-border select-none cursor-default transition-all duration-200 ease-[cubic-bezier(0.4,0,0.2,1)] relative overflow-hidden before:absolute before:inset-0 before:pointer-events-none before:bg-[linear-gradient(135deg,rgba(59,130,246,0.1),rgba(16,185,129,0.1))] before:opacity-0 before:transition-opacity before:duration-200 before:ease-[ease] hover:before:opacity-100 hover:-translate-y-0.5 hover:shadow-[0_8px_25px_rgba(0,0,0,0.4)]">
+    class="bg-[linear-gradient(135deg,#1e293b,#334155)] border border-mm-bg-muted rounded-xl px-4 py-3 mt-2 mm-short:py-2 mm-short:gap-1 mm-short:mt-1 text-mm-text-primary font-sans shadow-[0_4px_12px_rgba(0,0,0,0.3)] w-full text-[0.85rem] grid grid-cols-1 grid-rows-[auto_auto_auto_auto] gap-[6px] tracking-[-0.01em] box-border select-none cursor-default transition-all duration-200 ease-[cubic-bezier(0.4,0,0.2,1)] relative overflow-hidden before:absolute before:inset-0 before:pointer-events-none before:bg-[linear-gradient(135deg,rgba(59,130,246,0.1),rgba(16,185,129,0.1))] before:opacity-0 before:transition-opacity before:duration-200 before:ease-[ease] hover:before:opacity-100 hover:-translate-y-0.5 hover:shadow-[0_8px_25px_rgba(0,0,0,0.4)]">
     <div class="text-base font-bold w-full text-left text-mm-text-primary tracking-[-0.02em] leading-[1.2] relative z-1">
       {{ progressTitle }}
     </div>

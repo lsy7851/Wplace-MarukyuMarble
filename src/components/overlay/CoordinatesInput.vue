@@ -26,7 +26,7 @@ const handleDetect = () => {
 </script>
 
 <template>
-  <div id="bm-contain-coords" class="flex flex-col gap-2 mt-[0.5em]">
+  <div id="bm-contain-coords" class="flex flex-col gap-2 mt-[0.5em] mm-short:gap-1 mm-short:mt-1">
     <div id="bm-coords-title" class="grid grid-cols-[auto_1fr_auto] items-center gap-2">
       <div class="mm-icon" v-html="icons.pinIcon"></div>
       <p>Coordinates:</p>

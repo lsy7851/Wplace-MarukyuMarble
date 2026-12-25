@@ -37,7 +37,7 @@
     </div>
 
     <!-- Wrong pixels list -->
-    <div v-else class="mm-scrollbar max-h-100 overflow-y-auto">
+    <div v-else>
       <div class="flex flex-col gap-2">
         <div
           v-for="(pixel, index) in wrongPixelsList"

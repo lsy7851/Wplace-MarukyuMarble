@@ -245,8 +245,8 @@ const handleErrorMapToggle = async () => {
 </script>
 
 <template>
-  <div id="bm-contain-buttons-action" class="flex justify-between mt-2 transition-[opacity,height] duration-200 ease-[ease]">
-    <div class="flex gap-1.5 items-center">
+  <div id="bm-contain-buttons-action" class="shrink-0 mt-2">
+    <div class="flex flex-wrap justify-between gap-1 items-center">
       <IconButton
         id="bm-button-convert"
         title="Template Color Converter"
@@ -309,7 +309,7 @@ const handleErrorMapToggle = async () => {
 
     <!-- Footer -->
     <div
-      class="absolute left-0 bottom-0.5 text-left p-0 pointer-events-auto select-text leading-3">
+      class="mt-1.5 text-center select-text leading-3">
       <small class="text-mm-text-secondary text-[0.74em] opacity-85">
         Made by SwingTheVine, Seris0 | Fork lsy7851 | v{{ version }}
       </small>

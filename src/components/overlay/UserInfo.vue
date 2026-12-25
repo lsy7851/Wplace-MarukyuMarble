@@ -49,7 +49,7 @@ const chargeStatus = computed(() => {
 });
 </script>
 <template>
-  <div id="bm-contain-userinfo" class="flex flex-col gap-1.5 mt-[0.5em] transition-[opacity,height] duration-200 ease-in-out">
+  <div id="bm-contain-userinfo" class="flex flex-col gap-1.5 mt-[0.5em] wrap-anywhere mm-short:grid mm-short:grid-cols-2 mm-short:gap-y-0.5 mm-short:text-sm mm-short:mt-1 transition-[opacity,height] duration-200 ease-in-out">
     <!-- Username -->
     <div v-if="showUsername" id="bm-user-name" class="flex items-center gap-1.5">
       <div id="bm-user-icon" v-html="icons.userIcon"></div>
@@ -67,7 +67,7 @@ const chargeStatus = computed(() => {
     </div>
 
     <!-- Next Level -->
-    <div v-if="showNextLevel" id="bm-user-nextlevel" class="flex items-center gap-1.5">
+    <div v-if="showNextLevel" id="bm-user-nextlevel" class="col-span-2 flex items-center gap-1.5">
       <div id="bm-user-nextlevel-icon" v-html="icons.userIcon"></div>
       <p v-if="pixelsToNextLevel" id="bm-user-nextlevel-content">
         Next level in <b>{{ pixelsToNextLevelFormatted }}</b> pixel{{ pixelsToNextLevel === 1 ? '' : 's' }}
@@ -76,7 +76,7 @@ const chargeStatus = computed(() => {
     </div>
 
     <!-- Full Charge Timer -->
-    <div v-if="showFullCharge" id="bm-user-fullcharge" class="flex items-center gap-1.5">
+    <div v-if="showFullCharge" id="bm-user-fullcharge" class="col-span-2 flex items-center gap-1.5">
       <div id="bm-user-fullcharge-icon" v-html="icons.chargeIcon"></div>
       <p id="bm-user-fullcharge-content">
         Full Charge in

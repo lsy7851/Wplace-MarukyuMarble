@@ -7,7 +7,7 @@
     title="Settings"
     @close="handleCancel">
     <!-- Scrollable Content -->
-    <div class="mm-scrollbar max-h-[60vh] overflow-y-auto pr-1">
+    <div class="pr-1">
       <!-- Instructions -->
       <p class="m-0 mb-5 text-sm text-mm-text-secondary text-center font-medium leading-[1.4]">
         Select the crosshair color that appears on highlighted template pixels:
@@ -80,7 +80,7 @@
           <div class="flex items-center gap-3">
             <input
               v-model.number="tempSettings.crosshairRadius"
-              class="mm-slider flex-1 h-1.5 rounded-sm outline-none appearance-none bg-linear-to-r from-mm-bg-muted to-mm-bg-light cursor-pointer"
+              class="mm-slider min-w-0 flex-1 h-1.5 rounded-sm outline-none appearance-none bg-linear-to-r from-mm-bg-muted to-mm-bg-light cursor-pointer"
               max="512"
               min="12"
               type="range" />
@@ -168,7 +168,7 @@
 
     <!-- Footer with action buttons -->
     <template #footer>
-      <div class="flex justify-end gap-3 w-full">
+      <div class="flex flex-wrap justify-end gap-3 w-full">
         <BaseButton variant="secondary" @click="handleCancel">Cancel</BaseButton>
         <BaseButton variant="success" :disabled="!hasChanges" @click="handleApply">Apply Settings</BaseButton>
       </div>

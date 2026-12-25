@@ -9,7 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useColorFilter } from '@/composables/features/useColorFilter.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 
@@ -37,57 +37,36 @@ function onMinimizedButtonClick() {
   emit('request-maximize');
 }
 
-// Resize state
 const colorListRef = ref(null);
-const isResizing = ref(false);
-const startY = ref(0);
-const startHeight = ref(0);
+const resizeHeight = ref(null);
+let startY;
+let startHeight;
 
-// Auto-update interval
-let autoUpdateInterval = null;
+const listHeight = computed(() => {
+  const height = resizeHeight.value ?? settingsStore.colorMenuHeight;
+  return height ? `${height}px` : undefined;
+});
 
-// Helper to format numbers with locale
 function formatNumber(num) {
   return num.toLocaleString();
 }
 
-// Resize handlers
 function onResizeStart(event) {
-  isResizing.value = true;
-  startY.value = event.clientY || event.touches?.[0]?.clientY || 0;
-  startHeight.value = colorListRef.value?.offsetHeight || settingsStore.colorMenuHeight;
-
-  document.body.style.cursor = 'ns-resize';
-  document.body.style.userSelect = 'none';
-
-  event.preventDefault();
-  event.stopPropagation();
+  if (event.button !== 0 || !event.isPrimary) return;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  startY = event.clientY;
+  startHeight = colorListRef.value.offsetHeight;
 }
 
 function onResizeMove(event) {
-  if (!isResizing.value || !colorListRef.value) return;
-
-  const clientY = event.clientY || event.touches?.[0]?.clientY || 0;
-  const delta = clientY - startY.value;
-  const newHeight = Math.max(60, Math.min(400, startHeight.value + delta));
-
-  colorListRef.value.style.maxHeight = `${newHeight}px`;
-
-  event.preventDefault();
-  event.stopPropagation();
+  if (!event.isPrimary || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+  resizeHeight.value = Math.max(60, Math.min(400, startHeight + event.clientY - startY));
 }
 
-function onResizeEnd() {
-  if (!isResizing.value) return;
-
-  isResizing.value = false;
-  document.body.style.cursor = '';
-  document.body.style.userSelect = '';
-
-  // Save height to store
-  if (colorListRef.value) {
-    const currentHeight = colorListRef.value.offsetHeight;
-    settingsStore.updateColorMenuHeight(currentHeight);
+function onResizeEnd(event) {
+  if (event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId) && resizeHeight.value !== null) {
+    settingsStore.updateColorMenuHeight(resizeHeight.value);
+    resizeHeight.value = null;
   }
 }
 
@@ -114,49 +93,6 @@ function onColorClick(colorKey, event) {
 function onEnhancedChange(colorKey) {
   colorFilter.toggleColorEnhanced(colorKey);
 }
-
-// Apply saved height from store
-function applySavedHeight() {
-  if (colorListRef.value && settingsStore.colorMenuHeight) {
-    colorListRef.value.style.maxHeight = `${settingsStore.colorMenuHeight}px`;
-  }
-}
-
-// Start auto-update for statistics
-function startAutoUpdate() {
-  if (autoUpdateInterval) clearInterval(autoUpdateInterval);
-
-  // Trigger reactivity update every 5 seconds
-  // Note: pixelStats in useColorFilter is already computed and reactive
-  // This interval is kept for legacy compatibility
-  autoUpdateInterval = setInterval(() => {
-    // Force a slight state change to trigger any stale watchers
-    // The computed properties should handle this automatically
-  }, 5000);
-}
-
-onMounted(() => {
-  applySavedHeight();
-  startAutoUpdate();
-
-  // Add document-level event listeners for resize
-  document.addEventListener('mousemove', onResizeMove);
-  document.addEventListener('mouseup', onResizeEnd);
-  document.addEventListener('touchmove', onResizeMove, { passive: false });
-  document.addEventListener('touchend', onResizeEnd);
-});
-
-onUnmounted(() => {
-  if (autoUpdateInterval) {
-    clearInterval(autoUpdateInterval);
-  }
-
-  // Remove document-level event listeners
-  document.removeEventListener('mousemove', onResizeMove);
-  document.removeEventListener('mouseup', onResizeEnd);
-  document.removeEventListener('touchmove', onResizeMove);
-  document.removeEventListener('touchend', onResizeEnd);
-});
 </script>
 
 <template>
@@ -164,8 +100,8 @@ onUnmounted(() => {
   <button
     v-if="minimized && showColorMenu"
     id="bm-color-filter-btn-minimized"
-    class="w-14 h-9.5 text-[20px] flex items-center justify-center bg-linear-to-br from-mm-blue to-mm-blue-dark border-none rounded-lg cursor-pointer transition-all duration-200 ease-in-out mx-auto mt-1 hover:from-mm-blue-light hover:to-mm-blue hover:scale-105"
-    title="Color Filter"
+    class="w-14 h-9.5 text-[20px] flex items-center justify-center bg-linear-to-br from-mm-blue to-mm-blue-dark border-none rounded-lg cursor-pointer transition-all duration-200 ease-in-out mx-auto mt-1 hover:from-mm-blue-light hover:to-mm-blue"
+    title="Expand color menu"
     @click="onMinimizedButtonClick">
     🎨
   </button>
@@ -174,17 +110,17 @@ onUnmounted(() => {
   <div
     v-if="!minimized && showColorMenu"
     id="bm-color-menu"
-    class="bg-white/5 border border-white/10 mt-2"
+    class="bg-white/5 border border-white/10 mt-2 mm-short:mt-1 mm-short:py-2"
     :class="mobileMode ? 'p-[8px] rounded-[6px]' : 'p-3 rounded-lg'">
     <!-- Toolbar: Search, Sort, Toggle All -->
-    <div class="flex items-center" :class="mobileMode ? 'flex-wrap gap-[4px] mb-[4px]' : 'gap-1.5 mb-1.5'">
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center" :class="mobileMode ? 'gap-1 mb-1' : 'gap-1.5 mb-1.5'">
       <div>
         <input
           id="bm-color-search"
           v-model="colorFilter.searchQuery.value"
           autocomplete="off"
-          class="flex-1 min-w-0 border border-white/20 rounded bg-white/10 text-white"
-          :class="mobileMode ? 'py-[6px] px-[8px] text-[10px] max-w-[100px] min-h-[32px]' : 'py-1 px-2 text-[11px] max-w-30'"
+          class="w-full min-w-0 border border-white/20 rounded bg-white/10 text-white"
+          :class="mobileMode ? 'py-[6px] px-[8px] text-[10px] min-h-[32px]' : 'py-1 px-2 text-[11px]'"
           placeholder="🔍 Search colors..."
           type="text"
           @keydown.stop
@@ -195,8 +131,8 @@ onUnmounted(() => {
         <select
           id="bm-color-sort"
           v-model="colorFilter.sortMode.value"
-          class="flex-1 border border-white/20 rounded bg-white/10 text-white [&>option]:bg-[#2a2a2a] [&>option]:text-white"
-          :class="mobileMode ? 'py-[6px] px-[4px] text-[10px] min-w-[70px] min-h-[32px]' : 'py-1 px-1.5 text-[11px] min-w-20'">
+          class="w-full min-w-0 border border-white/20 rounded bg-white/10 text-white [&>option]:bg-[#2a2a2a] [&>option]:text-white"
+          :class="mobileMode ? 'py-[6px] px-[4px] text-[10px] min-h-[32px]' : 'py-1 px-1.5 text-[11px]'">
           <option value="default">Default</option>
           <option value="premium">Premium 💧</option>
           <option value="wrong-desc">Most Wrong</option>
@@ -225,12 +161,13 @@ onUnmounted(() => {
     <div
       id="bm-color-list"
       ref="colorListRef"
-      class="flex flex-col overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.3)_transparent]"
+      :style="{ maxHeight: listHeight }"
+      class="flex flex-col overflow-y-auto [@media(750px<height<=800px)]:max-h-25 [@media(max-height:750px)]:max-h-16 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.3)_transparent]"
       :class="mobileMode ? 'gap-[2px] max-h-[120px]' : 'gap-0.75 max-h-35'">
       <div
         v-for="color in colorFilter.filteredColors.value"
         :key="color.colorKey"
-        class="flex items-center border border-white/10 bg-white/5 leading-[1.3] transition-all duration-200 cursor-pointer hover:bg-white/10"
+        class="flex shrink-0 items-center border border-white/10 bg-white/5 leading-[1.3] transition-all duration-200 cursor-pointer hover:bg-white/10"
         :class="[
           mobileMode
             ? 'py-[4px] px-[6px] gap-[4px] text-[10px] min-h-[24px] rounded-[3px]'
@@ -257,7 +194,7 @@ onUnmounted(() => {
 
         <!-- Color info -->
         <div
-          class="flex-1 overflow-hidden min-w-0 flex items-center whitespace-nowrap"
+          class="min-w-0 flex flex-1 flex-wrap items-center"
           :class="mobileMode ? 'gap-[3px] text-[9px] [&>span:last-child]:text-[8px]' : 'gap-1'">
           <span class="text-white font-medium" :class="{ 'text-[10px]': mobileMode }">{{ color.colorInfo.name }}</span>
           <span class="text-[#888]">
@@ -281,10 +218,12 @@ onUnmounted(() => {
     <!-- Resize Handle -->
     <div
       id="bm-color-menu-resize-handle"
-      class="bg-white/5 cursor-ns-resize rounded-b-md flex items-center justify-center transition-colors duration-200 hover:bg-white/10"
+      class="bg-white/5 touch-none select-none cursor-ns-resize rounded-b-md flex items-center justify-center transition-colors duration-200 hover:bg-white/10"
       :class="mobileMode ? 'h-[12px] mt-[2px]' : 'h-2 mt-1'"
-      @mousedown="onResizeStart"
-      @touchstart.prevent="onResizeStart">
+      @pointerdown.prevent="onResizeStart"
+      @pointermove="onResizeMove"
+      @pointerup="onResizeEnd"
+      @lostpointercapture="$event.isPrimary && (resizeHeight = null)">
       <div class="bg-white/30 rounded-sm" :class="mobileMode ? 'w-[40px] h-[4px]' : 'w-7.5 h-0.75'"></div>
     </div>
   </div>

@@ -199,6 +199,8 @@ export default defineUnlistedScript(() => {
     // Vue app 생성
     const app = createApp(App);
     app.use(pinia);
+    // 모달은 패널의 위치와 스크롤에 영향받지 않도록 같은 Shadow Root에 렌더링한다.
+    app.provide('overlayRoot', container);
 
     // 개발 모드에서 Vue DevTools 활성화
     if (import.meta.env.DEV) {
