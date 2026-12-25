@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { ref, watch } from 'vue';
+import BaseInput from '@/components/common/BaseInput.vue';
 import { useLocationSearchStore } from '@/stores/locationSearchStore.js';
 
 const locationSearchStore = useLocationSearchStore();
@@ -53,82 +54,29 @@ function handleKeypress(event) {
 }
 
 defineExpose({
-  focus: () => inputRef.value?.focus(),
+  focus: () => inputRef.value?.focus?.(),
 });
 </script>
 
 <template>
-  <div class="search-input-container">
-    <input
+  <div class="mb-3">
+    <BaseInput
       ref="inputRef"
       v-model="localQuery"
-      type="text"
-      class="search-input"
       placeholder="Search for a place..."
       @input="handleInput"
       @keydown="handleKeydown"
       @keyup="handleKeyup"
-      @keypress="handleKeypress" />
-    <button
-      v-if="localQuery"
-      class="clear-btn"
-      title="Clear search"
-      @click="handleClear">
-      ✕
-    </button>
+      @keypress="handleKeypress">
+      <template #suffix>
+        <button
+          v-if="localQuery"
+          class="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none bg-mm-bg-light/30 text-base leading-none text-mm-text-muted transition-all duration-200 ease-in-out hover:bg-mm-error/30 hover:text-red-300"
+          title="Clear search"
+          @click="handleClear">
+          ✕
+        </button>
+      </template>
+    </BaseInput>
   </div>
 </template>
-
-<style scoped>
-.search-input-container {
-  position: relative;
-  margin-bottom: 12px;
-}
-
-.search-input {
-  width: 100%;
-  padding: 12px 14px;
-  padding-right: 36px;
-  border-radius: 10px;
-  border: 1px solid #475569;
-  background: #0b1222;
-  color: #f1f5f9;
-  font: 14px monospace;
-  transition: all 0.2s ease;
-}
-
-.search-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-  outline: none;
-}
-
-.search-input::placeholder {
-  color: #64748b;
-}
-
-.clear-btn {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: rgba(100, 116, 139, 0.3);
-  color: #cbd5e1;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-
-.clear-btn:hover {
-  background: rgba(239, 68, 68, 0.3);
-  color: #fca5a5;
-}
-</style>
