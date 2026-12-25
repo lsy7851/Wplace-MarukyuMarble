@@ -53,3 +53,13 @@ Run `pnpm test` to build the Chrome extension and test it in disposable Chromium
 Tests serve local HTML and PNG fixtures, block external requests and exercise the extension through
 its actual UI and intercepted tile responses. They require no Wplace account. For a focused rerun
 after building, use `node --test tests/tiles.test.mjs`.
+
+### Firefox extension check
+
+Run `pnpm test:firefox` with a recent Firefox release and Node 22. The command uses the standard
+Firefox application path on macOS and `firefox` on the system path elsewhere. Set `FIREFOX_BIN` to
+the Firefox executable to override it. The check has been run with Firefox 162.0.2.
+
+The test launches a headless browser in a temporary profile, uses WebDriver BiDi to install the
+unpacked MV2 build for that session and serves local Wplace fixtures. It checks the panel styles,
+extension storage and exact tile pixels across a reload. It does not require a Firefox account.

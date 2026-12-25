@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: MPL-2.0
+// A signed Firefox binary can run an unpacked extension via WebDriver BiDi.
+// Use an empty profile and fulfill Wplace requests locally, just as in extension.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+
+const binary =
+  process.env.FIREFOX_BIN ||
+  (process.platform === 'darwin' ? '/Applications/Firefox.app/Contents/MacOS/firefox' : 'firefox');
+const origin = 'https://wplace.live/';
+
+async function startFirefox(t) {
+  const profile = await mkdtemp(join(tmpdir(), 'marukyu-firefox-'));
+  const child = spawn(binary, [
+    '-no-remote',
+    '-profile',
+    profile,
+    '--headless',
+    '--remote-debugging-port=0',
+    'about:blank',
+  ]);
+  let socket;
+  const closed = new Promise((resolve) => child.once('close', resolve));
+  t.after(async () => {
+    socket?.close();
+    if (child.exitCode === null) child.kill();
+    await closed;
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const endpoint = await new Promise((resolve, reject) => {
+    const ready = (chunk) => {
+      const url = chunk
+        .toString()
+        .match(/WebDriver BiDi listening on (ws:\/\/(?:127\.0\.0\.1|localhost):\d+)/);
+      if (url) resolve(url[1] + '/session');
+    };
+    child.stdout.on('data', ready);
+    child.stderr.on('data', ready);
+    child.once('error', reject);
+    child.once('exit', () =>
+      reject(new Error('Firefox closed before startup. Check FIREFOX_BIN.'))
+    );
+  });
+  socket = new WebSocket(endpoint);
+  const pending = new Map();
+  let seq = 0;
+  await once(socket, 'open');
+  function send(method, params = {}) {
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      pending.set(id, (message) => {
+        if (message.error) reject(new Error(method + ' failed. ' + message.message));
+        else resolve(message.result);
+      });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  const fixtures = new Map([
+    [
+      origin,
+      {
+        mime: 'text/html',
+        body: {
+          type: 'string',
+          value:
+            '<!doctype html><body><div id="map"><canvas class="maplibregl-canvas"></canvas></div>',
+        },
+      },
+    ],
+  ]);
+  async function intercept({ request, url }) {
+    if (!url.startsWith('http')) return send('network.continueRequest', { request });
+    const response = fixtures.get(url);
+    if (!response) return send('network.failRequest', { request });
+    return send('network.provideResponse', {
+      request,
+      statusCode: 200,
+      headers: [{ name: 'Content-Type', value: { type: 'string', value: response.mime } }],
+      body: response.body,
+    });
+  }
+  const errors = [];
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.method === 'network.beforeRequestSent' && message.params.isBlocked) {
+      intercept(message.params.request).catch((error) => errors.push(error.message));
+      return;
+    }
+    pending.get(message.id)?.(message);
+    pending.delete(message.id);
+  };
+  const session = await send('session.new', { capabilities: { alwaysMatch: {} } });
+  t.diagnostic('Firefox ' + session.capabilities.browserVersion);
+  const {
+    contexts: [{ context }],
+  } = await send('browsingContext.getTree');
+  const { extension } = await send('webExtension.install', {
+    extensionData: { type: 'path', path: resolve('.output/firefox-mv2') },
+  });
+  assert.equal(extension, '{6063830c-b527-43b8-b55a-4d1ea1e3e860}');
+  await send('session.subscribe', { events: ['network.beforeRequestSent'] });
+  await send('network.addIntercept', { phases: ['beforeRequestSent'] });
+  await send('browsingContext.navigate', { context, url: origin, wait: 'complete' });
+
+  async function evaluate(fn, ...args) {
+    const expression = '(' + fn.toString() + ')(...' + JSON.stringify(args) + ')';
+    const reply = await send('script.evaluate', {
+      expression,
+      target: { context },
+      awaitPromise: true,
+    });
+    assert.notEqual(reply.type, 'exception', reply.exceptionDetails?.text);
+    return reply.result.value;
+  }
+  async function until(predicate) {
+    for (let i = 0; i < 60; i++) {
+      if (await evaluate(predicate)) return;
+      await wait(100);
+    }
+    assert.fail('Firefox timed out waiting for ' + predicate);
+  }
+  return { send, fixtures, context, errors, evaluate, until };
+}
+
+// The following callbacks execute in the synthetic page.
+function ready() {
+  return Boolean(
+    document.querySelector('marukyu-marble-ui')?.shadowRoot.querySelector('#bm-overlay')
+  );
+}
+async function upload() {
+  const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+  const canvas = document.createElement('canvas');
+  canvas.width = 2;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d');
+  ctx.fillRect(0, 0, 2, 1);
+  const file = new File([await new Promise((resolve) => canvas.toBlob(resolve))], 'Two tiles.png', {
+    type: 'image/png',
+  });
+  const data = new DataTransfer();
+  data.items.add(file);
+  const input = ui.querySelector('#bm-input-file-template');
+  input.files = data.files;
+  input.dispatchEvent(new Event('change'));
+  ui.querySelectorAll('#bm-contain-inputs input').forEach((field, index) => {
+    field.value = [1000, 1001, 999, 0][index];
+    field.dispatchEvent(new Event('input'));
+  });
+  await Promise.resolve();
+  ui.querySelector('#bm-button-create').click();
+  canvas.width = canvas.height = 1000;
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, 1000, 1000);
+  return canvas.toDataURL().split(',')[1];
+}
+
+async function sample(x, px) {
+  const response = await fetch('/files/s0/tiles/' + x + '/1001.png');
+  const bitmap = await createImageBitmap(await response.blob());
+  const ctx = new OffscreenCanvas(1, 1).getContext('2d');
+  ctx.drawImage(bitmap, px, 1, 1, 1, 0, 0, 1, 1);
+  return [bitmap.width, ...ctx.getImageData(0, 0, 1, 1).data].join(',');
+}
+
+test(
+  'Firefox keeps styles, sync storage and a cross-tile template across reload',
+  { timeout: 45000 },
+  async (t) => {
+    const { send, context, errors, fixtures, evaluate, until } = await startFirefox(t);
+    await until(ready);
+    const style = await evaluate(() => {
+      const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+      const panel = root.querySelector('#bm-overlay');
+      return [
+        getComputedStyle(panel).position,
+        panel.offsetWidth,
+        getComputedStyle(root.querySelector('#bm-input-tx')).appearance,
+      ].join(',');
+    });
+    assert.equal(style, 'fixed,320,textfield');
+    await evaluate(() => chrome.storage.sync.set({ mmSmokeTest: 'saved' }));
+    const png = await evaluate(upload);
+    for (const x of [1000, 1001])
+      fixtures.set(origin + 'files/s0/tiles/' + x + '/1001.png', {
+        mime: 'image/png',
+        body: { type: 'base64', value: png },
+      });
+    await until(
+      () =>
+        !document
+          .querySelector('marukyu-marble-ui')
+          .shadowRoot.querySelector('#bm-input-file-template').files.length
+    );
+    assert.equal(await evaluate(sample, 1000, 2998), '3000,0,0,0,255');
+    await send('browsingContext.reload', { context, wait: 'complete' });
+    await until(ready);
+    assert.equal(
+      await evaluate(async () => (await chrome.storage.sync.get('mmSmokeTest')).mmSmokeTest),
+      'saved'
+    );
+    assert.equal(await evaluate(sample, 1001, 1), '3000,0,0,0,255');
+    assert.equal(await evaluate(sample, 1001, 4), '3000,255,255,255,255');
+    assert.deepEqual(errors, []);
+  }
+);
