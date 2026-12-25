@@ -44,7 +44,7 @@ function isFavorited(location) {
 </script>
 
 <template>
-  <div class="mm-location-scrollbar [--mm-scroll-size:8px] [&::-webkit-scrollbar-thumb:hover]:bg-mm-text-secondary/70 max-h-75 overflow-y-auto">
+  <div aria-live="polite" class="mm-location-scrollbar [--mm-scroll-size:8px] [&::-webkit-scrollbar-thumb:hover]:bg-mm-text-secondary/70 max-h-75 overflow-y-auto">
     <!-- Loading -->
     <div v-if="isLoading" class="p-6 text-center text-sm text-mm-blue">
       Searching...

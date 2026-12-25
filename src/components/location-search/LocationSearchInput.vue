@@ -9,74 +9,77 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { ref, watch } from 'vue';
+
+import { ref, onMounted } from 'vue';
 import BaseInput from '@/components/common/BaseInput.vue';
 import { useLocationSearchStore } from '@/stores/locationSearchStore.js';
+import { endpoint } from '@/utils/placeSearch.js';
 
-const locationSearchStore = useLocationSearchStore();
-
+const search = useLocationSearchStore();
+const host = new URL(endpoint).hostname;
 const inputRef = ref(null);
-const localQuery = ref('');
 
-// Sync with store
-watch(() => locationSearchStore.query, (newQuery) => {
-  if (localQuery.value !== newQuery) {
-    localQuery.value = newQuery;
-  }
-});
-
-function handleInput() {
-  locationSearchStore.debouncedSearch(localQuery.value);
-}
+onMounted(() => inputRef.value?.focus());
 
 function handleClear() {
-  localQuery.value = '';
-  locationSearchStore.clearAll();
+  search.clearAll();
   inputRef.value?.focus();
 }
 
+function handleInput(event) {
+  if (!event.isComposing) search.search(event.target.value);
+}
+
 function handleKeydown(event) {
-  // Prevent spacebar and other keys from interfering with map controls
+  if (event.isComposing || event.keyCode === 229) {
+    event.stopPropagation();
+    return;
+  }
+  if (event.key === 'Escape') return;
   event.stopPropagation();
-}
-
-function handleKeyup(event) {
-  event.stopPropagation();
-}
-
-function handleKeypress(event) {
-  event.stopPropagation();
-
   if (event.key === 'Enter') {
-    // Trigger immediate search on Enter
-    locationSearchStore.search(localQuery.value);
+    event.preventDefault();
+    search.search(event.target.value, true);
   }
 }
-
-defineExpose({
-  focus: () => inputRef.value?.focus?.(),
-});
 </script>
 
 <template>
   <div class="mb-3">
     <BaseInput
       ref="inputRef"
-      v-model="localQuery"
+      :model-value="search.query"
+      class="[&_input]:pr-10"
       placeholder="Search for a place..."
       @input="handleInput"
+      @compositionstart="search.cancelPending"
+      @compositionend="handleInput"
       @keydown="handleKeydown"
-      @keyup="handleKeyup"
-      @keypress="handleKeypress">
+      @keyup.stop
+      @keypress.stop
+    >
       <template #suffix>
         <button
-          v-if="localQuery"
-          class="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none bg-mm-bg-light/30 text-base leading-none text-mm-text-muted transition-all duration-200 ease-in-out hover:bg-mm-error/30 hover:text-red-300"
+          v-if="search.query"
+          type="button"
+          class="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-none bg-mm-bg-light/30 text-base leading-none text-mm-text-muted hover:bg-mm-error/30 hover:text-red-300"
           title="Clear search"
-          @click="handleClear">
+          aria-label="Clear search"
+          @click="handleClear"
+        >
           ✕
         </button>
       </template>
     </BaseInput>
+    <p class="mt-1 text-[11px] text-mm-text-secondary wrap-anywhere">
+      Searches go to {{ host }} ·
+      <a
+        class="underline"
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noopener noreferrer"
+        >© OpenStreetMap contributors</a
+      >
+    </p>
   </div>
 </template>
