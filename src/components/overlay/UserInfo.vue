@@ -21,6 +21,7 @@ const settingsStore = useSettingsStore();
 // Extract only the refs we need from user store
 const {
   userName,
+  isLoggedIn,
   dropletsFormatted,
   pixelsToNextLevel,
   pixelsToNextLevelFormatted,
@@ -69,10 +70,10 @@ const chargeStatus = computed(() => {
     <!-- Next Level -->
     <div v-if="showNextLevel" id="bm-user-nextlevel" class="col-span-2 flex items-center gap-1.5">
       <div id="bm-user-nextlevel-icon" v-html="icons.userIcon"></div>
-      <p v-if="pixelsToNextLevel" id="bm-user-nextlevel-content">
+      <p v-if="isLoggedIn" id="bm-user-nextlevel-content">
         Next level in <b>{{ pixelsToNextLevelFormatted }}</b> pixel{{ pixelsToNextLevel === 1 ? '' : 's' }}
       </p>
-      <p v-else id="bm-user-nextlevel-content">Next level in...</p>
+      <p v-else id="bm-user-nextlevel-content">Next level in <b>N/A</b></p>
     </div>
 
     <!-- Full Charge Timer -->

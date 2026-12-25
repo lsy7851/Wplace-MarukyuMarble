@@ -107,7 +107,7 @@ export function useApiMessages() {
       droplets: data.droplets,
       charges: data.charges,
       maxCharges: data.maxCharges,
-      nextChargeTime: data.nextChargeTime,
+      measuredAt: data.measuredAt,
       cooldownMs: data.cooldownMs,
       canPaint: data.canPaint,
     });
