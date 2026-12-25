@@ -241,6 +241,7 @@ export default defineUnlistedScript(() => {
 
   // 원본 fetch 저장 (페이지가 덮어쓰기 전에 즉시 저장)
   const originalFetch = window.fetch;
+  let latestAccountRequest = 0;
 
   // 원본 fetch가 없으면 종료
   if (typeof originalFetch !== 'function') {
@@ -251,108 +252,67 @@ export default defineUnlistedScript(() => {
   window.fetch = async function (...args) {
     // URL 추출
     const url = args[0] instanceof Request ? args[0].url : new URL(args[0], location.href).href;
-    const method = args[1]?.method || 'GET';
-
-    // 엔드포인트 추출
+    const parsedURL = new URL(url);
+    if (!/(^|\.)wplace\.(live|lol)$/.test(parsedURL.hostname)) {
+      return originalFetch.apply(this, args);
+    }
     const endpoint = extractEndpoint(url);
+    const accountRequest = endpoint === 'me' ? ++latestAccountRequest : null;
+    const response = await originalFetch.apply(this, args);
+    const contentType = response.headers.get('content-type') || '';
 
-    // 원본 fetch 실행
-    let response;
-    try {
-      response = await originalFetch.apply(this, args);
-    } catch (error) {
-      throw error; // 에러를 페이지에 전달
+    // A late /me response must never reinstate the previous account after logout.
+    if (endpoint === 'me') {
+      if (accountRequest !== latestAccountRequest) return response;
+      if (response.status === 401 || response.status === 403) {
+        notifyUI('USER_NOT_LOGGED_IN');
+        return response;
+      }
+      if (!response.ok || !contentType.includes('application/json')) return response;
+      const data = await response.clone().json().catch(() => null);
+      if (accountRequest !== latestAccountRequest) return response;
+      if (!data || (data.status && !String(data.status).startsWith('2')) ||
+          (data.id == null && !data.name)) {
+        notifyUI('USER_NOT_LOGGED_IN');
+        return response;
+      }
+      const charges = data.charges;
+      notifyUI('USER_INFO', {
+        id: data.id,
+        name: data.name,
+        level: data.level,
+        pixelsPainted: data.pixelsPainted,
+        droplets: data.droplets,
+        charges: typeof charges === 'number' ? charges : charges?.count,
+        maxCharges: charges?.max ?? data.maxCharges,
+        cooldownMs: charges?.cooldownMs ?? data.cooldownMs,
+        canPaint: data.canPaint,
+        measuredAt: Date.now(),
+      });
+      return response;
     }
 
-    // 응답 복제 (원본 손상 방지)
-    const clonedResponse = response.clone();
-
-    // Content-Type 확인
-    const contentType = clonedResponse.headers.get('content-type') || '';
-
-    // ===== JSON 응답 처리 =====
-    if (contentType.includes('application/json')) {
-      try {
-        const jsonData = await clonedResponse.json();
-
-        // 엔드포인트별 처리
-        switch (endpoint) {
-          case 'me':
-            // 사용자 정보 API
-            // 로그인 상태 확인
-            if (jsonData.status && jsonData.status.toString()[0] !== '2') {
-              notifyUI('USER_NOT_LOGGED_IN', {
-                status: jsonData.status
-              });
-              break;
-            }
-
-            // Extract charge data (API returns charges as object)
-            const chargesData = jsonData.charges || {};
-            const isChargesObject = typeof chargesData === 'object' && chargesData !== null && !Array.isArray(chargesData);
-
-            const currentCharges = isChargesObject ? chargesData.count : (chargesData || 0);
-            const maxCharges = isChargesObject ? chargesData.max : (jsonData.maxCharges || 1);
-            const cooldownMs = isChargesObject ? chargesData.cooldownMs : (jsonData.cooldownMs || null);
-
-            // Calculate nextChargeTime if not provided
-            // nextChargeTime = now + time until next charge
-            let nextChargeTime = jsonData.nextChargeTime;
-            if (!nextChargeTime && cooldownMs && currentCharges < maxCharges) {
-              // Calculate partial charge progress
-              const chargesNeeded = 1; // Time until next single charge
-              const fullCharges = Math.floor(currentCharges);
-              const partialCharge = currentCharges - fullCharges;
-              const timeUntilNextMs = cooldownMs * (1 - partialCharge);
-              nextChargeTime = new Date(Date.now() + timeUntilNextMs).toISOString();
-            }
-
-            notifyUI('USER_INFO', {
-              id: jsonData.id,
-              name: jsonData.name,
-              level: jsonData.level,
-              pixelsPainted: jsonData.pixelsPainted,
-              droplets: jsonData.droplets,
-              charges: currentCharges,
-              maxCharges: maxCharges,
-              nextChargeTime: nextChargeTime,
-              cooldownMs: cooldownMs,
-              canPaint: jsonData.canPaint ?? (currentCharges >= 1)
-            });
-            break;
-
-          case 'pixel': {
-            const { pathname, searchParams } = new URL(url);
-            const path = pathname.match(/\/pixel\/(\d+)\/(\d+)\/?$/);
-            const x = searchParams.get('x');
-            const y = searchParams.get('y');
-            if (!response.ok || !path || !/^\d+$/.test(x) || !/^\d+$/.test(y)) break;
-            const tileX = Number(path[1]), tileY = Number(path[2]);
-            const pixelX = Number(x), pixelY = Number(y);
-            if (isValidTileCoord(tileX, tileY, pixelX, pixelY)) {
-              notifyUI('PIXEL_DATA', { tileX, tileY, pixelX, pixelY });
-            }
-            break;
-          }
-
-          default:
-            // 기타 JSON 응답
-            break;
-        }
-
-      } catch {
-        // Ignore JSON parse errors
+    if (endpoint === 'pixel' && contentType.includes('application/json')) {
+      const path = parsedURL.pathname.match(/\/pixel\/(\d+)\/(\d+)\/?$/);
+      const x = parsedURL.searchParams.get('x');
+      const y = parsedURL.searchParams.get('y');
+      if (!response.ok || !path || !/^\d+$/.test(x) || !/^\d+$/.test(y)) return response;
+      const tileX = Number(path[1]), tileY = Number(path[2]);
+      const pixelX = Number(x), pixelY = Number(y);
+      if (isValidTileCoord(tileX, tileY, pixelX, pixelY)) {
+        notifyUI('PIXEL_DATA', { tileX, tileY, pixelX, pixelY });
       }
+      return response;
     }
 
     // ===== 이미지 응답 처리 =====
-    else if (contentType.includes('image/')) {
+    if (contentType.includes('image/')) {
       // Ignore other map imagery and raw board captures. Neither should
       // change the active server, progress, or the last displayed template.
-      const tileUrl = new URL(url);
+      const tileUrl = parsedURL;
       const match = tileUrl.pathname.match(/^(.*\/tiles)\/(\d+)\/(\d+)\.png$/i);
-      if (response.ok && match && /(^|\.)wplace\.(live|lol)$/.test(tileUrl.hostname)
-          && tileUrl.searchParams.get('raw') !== 'true') {
+      if (response.ok && match && tileUrl.searchParams.get('raw') !== 'true') {
+        const clonedResponse = response.clone();
         const tileX = Number(match[2]);
         const tileY = Number(match[3]);
         notifyUI('TILE_SERVER_DETECTED', { url: tileUrl.origin + match[1] });
