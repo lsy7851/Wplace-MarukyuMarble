@@ -79,7 +79,10 @@ function handleErrorMapToggle() {
       <div id="bm-contain-automation">
         <CoordinatesInput :class="{ 'hidden!': minimized }" />
         <ColorMenu :minimized="minimized" @request-maximize="minimized = false" />
-        <TemplateButtons :minimized="minimized" :icons="icons" />
+        <TemplateButtons
+          :minimized="minimized"
+          :icons="icons"
+          @open-settings="showSettingsModal = true" />
         <MiniProgressTracker :class="{ 'hidden!': minimized }" :minimized="minimized" />
         <StatusDisplay :class="{ 'hidden!': minimized }" :version="version" />
       </div>

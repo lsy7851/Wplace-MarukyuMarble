@@ -20,9 +20,12 @@ import { Template } from '@/models/Template';
 import { numberToEncoded } from '@/utils/encoding';
 import ManageTemplatesModal from '@/components/modals/ManageTemplatesModal.vue';
 import ColorFilterModal from '@/components/modals/ColorFilterModal.vue';
+import CompactColorList from '@/components/modals/CompactColorList.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 
+const emit = defineEmits(['open-settings']);
 const showColorFilterModal = ref(false);
+const showCompactList = ref(false);
 
 const props = defineProps({
   icons: {
@@ -213,7 +216,10 @@ const handleColorFilter = () => {
     <!-- Color Filter Modal -->
     <ColorFilterModal
       v-model="showColorFilterModal"
-      @close="showColorFilterModal = false" />
+      :compact-open="showCompactList"
+      @toggle-compact-list="showCompactList = !showCompactList"
+      @open-settings="emit('open-settings')" />
+    <CompactColorList v-model="showCompactList" />
 
     <!-- Manage Templates Modal -->
     <ManageTemplatesModal v-model="showManageModal" />

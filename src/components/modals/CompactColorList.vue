@@ -1,122 +1,3 @@
-<template>
-  <Transition name="modal-fade">
-    <div
-      v-if="modelValue"
-      id="bmcf-compact-list"
-      ref="compactRef"
-      :style="draggableStyle"
-      class="fixed w-60 bg-mm-bg-darkest border border-mm-bg-border rounded-xl shadow-[0_10px_25px_-5px_rgba(0,0,0,0.5)] z-9002 font-[Inter,-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,sans-serif] flex flex-col max-h-150">
-        <!-- Header -->
-        <div class="flex items-center justify-between px-3 py-2.5 bg-linear-to-br from-mm-bg-dark to-mm-bg-medium border-b border-mm-bg-border rounded-t-xl cursor-move select-none" ref="dragHandleRef">
-          <!-- Left Section -->
-          <div class="flex items-center gap-2 flex-1">
-            <!-- Collapse Arrow -->
-            <button
-              class="bg-transparent border-none text-mm-text-muted text-xs cursor-pointer p-1 flex items-center justify-center transition-transform duration-200 ease-in-out hover:text-mm-text-primary"
-              @click.stop="toggleCollapse">
-              {{ isCollapsed ? '►' : '▼' }}
-            </button>
-            <!-- Title -->
-            <h3 class="m-0 text-[0.95em] font-semibold text-mm-text-primary">Color Toggle</h3>
-          </div>
-
-          <!-- Close Button -->
-          <button class="bg-linear-to-br from-mm-error to-mm-error-dark border border-mm-error/30 text-white w-6 h-6 rounded-md cursor-pointer text-sm flex items-center justify-center transition-all duration-200 ease-in-out hover:scale-105 hover:shadow-[0_4px_12px_rgba(239,68,68,0.4)]" @click.stop="handleClose">✕</button>
-        </div>
-
-        <!-- Collapsible Content -->
-        <Transition name="collapse">
-          <div v-if="!isCollapsed" class="flex flex-col overflow-hidden">
-            <!-- Search -->
-            <div class="px-3 py-2.5 border-b border-mm-bg-border">
-              <BaseInput
-                v-model="compactSearch"
-                variant="compact"
-                placeholder="Search colors...">
-                <template #suffix>
-                  <button
-                    v-if="compactSearch"
-                    class="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-none text-mm-text-secondary cursor-pointer text-sm p-1 flex items-center justify-center hover:text-mm-text-dim"
-                    @click="compactSearch = ''">
-                    ✕
-                  </button>
-                </template>
-              </BaseInput>
-            </div>
-
-            <!-- Bulk Actions -->
-            <div class="flex gap-1.5 px-3 py-2 border-b border-mm-bg-border">
-              <BaseButton variant="bulk-danger" class="flex-1 h-7 text-[0.8em]" @click="handleDisableAll">
-                Disable All
-              </BaseButton>
-              <BaseButton variant="bulk-enable" class="flex-1 h-7 text-[0.8em]" @click="handleEnableAll">
-                Enable All
-              </BaseButton>
-            </div>
-
-            <!-- Sort -->
-            <div class="flex items-center gap-2 px-3 py-2 border-b border-mm-bg-border">
-              <label class="text-[0.8em] text-mm-text-muted font-semibold">Sort:</label>
-              <select v-model="compactSort" class="flex-1 h-7 px-2 py-1 rounded-md border border-mm-bg-muted bg-mm-bg-dark text-mm-text-primary text-[0.8em] cursor-pointer outline-none focus:border-mm-blue">
-                <option value="default">Default</option>
-                <option value="name">Name</option>
-                <option value="premium">Premium</option>
-                <option value="most-missing">Most Missing</option>
-                <option value="less-missing">Less Missing</option>
-                <option value="remaining">Remaining</option>
-                <option value="progress">Progress %</option>
-                <option value="most-painted">Most Painted</option>
-                <option value="less-painted">Less Painted</option>
-                <option value="enhanced">Enhanced Only</option>
-              </select>
-            </div>
-
-            <!-- Color List -->
-            <div class="mm-scrollbar max-h-75 overflow-y-auto p-2">
-              <div
-                v-for="color in sortedCompactColors"
-                :key="color.colorKey"
-                class="flex items-center gap-2 px-2 py-1.5 mb-1 bg-white/5 rounded-md transition-colors duration-200 ease-in-out hover:bg-white/8"
-                :data-color-rgb="color.colorKey"
-                :data-original-index="color.originalIndex"
-                :data-remaining="color.stats.needsCrosshair"
-                :data-painted="color.stats.painted"
-                :data-total="color.stats.totalRequired"
-                :data-progress="color.stats.percentage">
-                <!-- Color Swatch -->
-                <ColorSwatch :rgb="color.colorInfo.rgb" size="sm" />
-
-                <!-- Name & Stats -->
-                <div class="flex-1 min-w-0">
-                  <div class="text-[0.75em] font-semibold text-mm-text-primary whitespace-nowrap overflow-hidden text-ellipsis">{{ color.colorInfo.name }}</div>
-                  <div v-if="color.stats.totalRequired > 0" class="text-[0.65em] text-mm-text-secondary mt-0.5">
-                    {{ color.stats.painted }}/{{ color.stats.totalRequired }}
-                    <span class="text-emerald-400 font-semibold">({{ color.stats.percentage }}%)</span>
-                  </div>
-                  <div v-else class="text-[0.65em] text-mm-bg-light mt-0.5">Not Used</div>
-                </div>
-
-                <!-- Controls -->
-                <div class="flex items-center gap-1.5">
-                  <!-- Premium Icon -->
-                  <div v-if="!color.colorInfo.free" class="text-[10px] opacity-80">💧</div>
-
-                  <!-- Enhanced Checkbox -->
-                  <Checkbox
-                    :id="`compact-enhanced-${color.colorKey}`"
-                    :checked="color.isEnhanced"
-                    :disabled="color.isDisabled"
-                    size="sm"
-                    @change="handleToggleEnhanced(color.colorKey)" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </Transition>
-    </div>
-  </Transition>
-</template>
-
 <script setup>
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
@@ -128,184 +9,155 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { ref, computed, watch } from 'vue';
-import { useDraggable } from '@vueuse/core';
-import Checkbox from '@/components/common/Checkbox.vue';
-import ColorSwatch from '@/components/common/ColorSwatch.vue';
+
+import { computed, ref, useTemplateRef } from 'vue';
+import { useWindowSize } from '@vueuse/core';
+import ModalPanel from '@/components/modals/ModalPanel.vue';
 import BaseInput from '@/components/common/BaseInput.vue';
-import BaseButton from '@/components/common/BaseButton.vue';
-import { useColorFilter } from '@/composables/features/useColorFilter.js';
-import { useSettingsStore } from '@/stores/settingsStore.js';
+import ColorSwatch from '@/components/common/ColorSwatch.vue';
+import { filterColors, useColorFilter } from '@/composables/features/useColorFilter.js';
 import { useColorFilterStore } from '@/stores/colorFilterStore.js';
+import { useSettingsStore } from '@/stores/settingsStore.js';
 
-// Props
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    default: false
+const open = defineModel({ type: Boolean, default: false });
+const { width } = useWindowSize();
+const { colorData, setColorsEnabled, toggleColorEnabled, toggleColorEnhanced } = useColorFilter();
+const preferences = useColorFilterStore();
+const settings = useSettingsStore();
+const query = ref('');
+const search = useTemplateRef('search');
+const sort = computed({ get: () => settings.compactSort, set: settings.updateCompactSort });
+const collapsed = computed(() => preferences.compactCollapsed);
+
+// Keep the compact list's saved sort identifiers compatible with existing profiles.
+const sortModes = {
+  name: 'name-asc',
+  'most-missing': 'missing-desc',
+  'less-missing': 'missing-asc',
+  remaining: 'missing-desc',
+  progress: 'percentage-desc',
+  'most-painted': 'painted-desc',
+  'less-painted': 'painted-asc',
+};
+
+const colors = computed(() => {
+  const items = filterColors(colorData.value, query.value, sortModes[sort.value] ?? sort.value);
+  if (['most-missing', 'less-missing', 'less-painted'].includes(sort.value)) {
+    items.sort((a, b) => Number(!a.stats.totalRequired) - Number(!b.stats.totalRequired));
   }
+  return items;
 });
 
-// Emits
-const emit = defineEmits(['update:modelValue']);
-
-// Color filter composable
-const {
-  colorData,
-  toggleColorEnhanced,
-  enableAllColors,
-  disableAllColors,
-  saveSettings
-} = useColorFilter();
-
-// Color filter store
-const colorFilterStore = useColorFilterStore();
-const settingsStore = useSettingsStore();
-
-// State
-const compactSearch = ref('');
-const compactSort = ref(settingsStore.compactSort || 'default');
-const isCollapsed = ref(colorFilterStore.compactCollapsed || false);
-
-// Draggable setup
-const compactRef = ref(null);
-const dragHandleRef = ref(null);
-
-const { x, y, style: draggableStyle } = useDraggable(compactRef, {
-  initialValue: { x: window.innerWidth - 260, y: 100 },
-  preventDefault: true,
-  handle: dragHandleRef,
-});
-
-/**
- * Filtered and sorted colors for compact list
- */
-const sortedCompactColors = computed(() => {
-  let colors = colorData.value.map((c, index) => ({
-    ...c,
-    originalIndex: index
-  }));
-
-  // Search filter
-  if (compactSearch.value.trim()) {
-    const query = compactSearch.value.toLowerCase();
-    colors = colors.filter(c =>
-      c.colorInfo.name.toLowerCase().includes(query)
-    );
+function handleKey(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && search.value) {
+    event.preventDefault();
+    search.value.focus();
+    search.value.el.select();
+  } else if (event.key === 'Escape' && event.target === search.value?.el) {
+    query.value = '';
+    search.value.blur();
   }
-
-  // Sort
-  switch (compactSort.value) {
-    case 'name':
-      colors.sort((a, b) => a.colorInfo.name.localeCompare(b.colorInfo.name));
-      break;
-
-    case 'premium':
-      colors.sort((a, b) => {
-        const aFree = a.colorInfo.free ? 0 : 1;
-        const bFree = b.colorInfo.free ? 0 : 1;
-        if (bFree !== aFree) return bFree - aFree;
-        return b.stats.needsCrosshair - a.stats.needsCrosshair;
-      });
-      break;
-
-    case 'most-missing':
-      colors.sort((a, b) => b.stats.needsCrosshair - a.stats.needsCrosshair);
-      break;
-
-    case 'less-missing':
-      colors.sort((a, b) => a.stats.needsCrosshair - b.stats.needsCrosshair);
-      break;
-
-    case 'remaining':
-      colors.sort((a, b) => b.stats.needsCrosshair - a.stats.needsCrosshair);
-      break;
-
-    case 'progress':
-      colors.sort((a, b) => b.stats.percentage - a.stats.percentage);
-      break;
-
-    case 'most-painted':
-      colors.sort((a, b) => b.stats.painted - a.stats.painted);
-      break;
-
-    case 'less-painted':
-      colors.sort((a, b) => a.stats.painted - b.stats.painted);
-      break;
-
-    case 'enhanced':
-      colors = colors.filter(c => c.isEnhanced);
-      break;
-
-    default: // 'default'
-      // Keep original order
-      break;
-  }
-
-  return colors;
-});
-
-/**
- * Toggle collapse state
- */
-function toggleCollapse() {
-  isCollapsed.value = !isCollapsed.value;
-  colorFilterStore.updateCompactCollapsed(isCollapsed.value);
 }
-
-/**
- * Handle toggle enhanced for a color
- */
-function handleToggleEnhanced(colorKey) {
-  toggleColorEnhanced(colorKey);
-  saveSettings();
-}
-
-/**
- * Handle enable all
- */
-function handleEnableAll() {
-  enableAllColors();
-  saveSettings();
-}
-
-/**
- * Handle disable all
- */
-function handleDisableAll() {
-  disableAllColors();
-  saveSettings();
-}
-
-/**
- * Handle close
- */
-function handleClose() {
-  emit('update:modelValue', false);
-}
-
-// Save sort preference when it changes
-watch(compactSort, (newValue) => {
-  settingsStore.updateCompactSort(newValue);
-});
 </script>
 
-<style scoped>
-.collapse-enter-active,
-.collapse-leave-active {
-  transition: all 0.3s ease;
-  overflow: hidden;
-}
+<template>
+  <ModalPanel
+    id="bmcf-compact-list"
+    :open="open"
+    :initial-position="{ x: width - 264, y: 12 }"
+    aria-label="Color Toggle"
+    class="w-64 rounded-xl border border-mm-bg-border bg-mm-bg-darkest text-mm-text-primary shadow-xl"
+    @keydown.stop="handleKey"
+    @keyup.stop>
+    <div
+      data-drag-handle
+      class="flex shrink-0 touch-none cursor-move items-center gap-2 border-b border-mm-bg-border bg-mm-bg-medium px-2 py-1.5 select-none">
+      <button
+        class="size-7 cursor-pointer rounded-md text-xs hover:bg-white/10"
+        :aria-label="collapsed ? 'Expand color list' : 'Collapse color list'"
+        :aria-expanded="!collapsed"
+        @click="preferences.updateCompactCollapsed(!collapsed)">
+        {{ collapsed ? '▶' : '▼' }}
+      </button>
+      <h3 class="m-0 flex-1 text-sm font-semibold">Color Toggle</h3>
+      <button
+        class="size-7 cursor-pointer rounded-md bg-mm-error text-sm text-white hover:brightness-110"
+        aria-label="Close"
+        @click="open = false">✕</button>
+    </div>
 
-.collapse-enter-from,
-.collapse-leave-to {
-  max-height: 0;
-  opacity: 0;
-}
-
-.collapse-enter-to,
-.collapse-leave-from {
-  max-height: 500px;
-  opacity: 1;
-}
-</style>
+    <div v-if="!collapsed" class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain">
+      <div class="flex flex-col gap-2 border-b border-mm-bg-border p-2">
+        <BaseInput ref="search" v-model="query" variant="compact" placeholder="Search colors...">
+          <template #suffix>
+            <button
+              v-if="query"
+              aria-label="Clear search"
+              class="absolute top-1/2 right-1 size-6 -translate-y-1/2 cursor-pointer text-mm-text-secondary"
+              @click="query = ''">✕</button>
+          </template>
+        </BaseInput>
+        <div class="flex gap-2 text-xs font-semibold">
+          <button
+            class="min-h-8 flex-1 cursor-pointer rounded-md bg-mm-red text-white hover:brightness-110"
+            @click="setColorsEnabled(colorData, false)">Disable All</button>
+          <button
+            class="min-h-8 flex-1 cursor-pointer rounded-md bg-mm-success-dark text-white hover:brightness-110"
+            @click="setColorsEnabled(colorData, true)">Enable All</button>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-mm-text-muted">
+          Sort
+          <select
+            v-model="sort"
+            class="min-h-8 min-w-0 flex-1 rounded-md border border-mm-bg-muted bg-mm-bg-dark px-2 text-mm-text-primary">
+            <option value="default">Default</option>
+            <option value="name">Name</option>
+            <option value="premium">Premium</option>
+            <option value="most-missing">Most Missing</option>
+            <option value="less-missing">Least Missing</option>
+            <option value="remaining">Remaining</option>
+            <option value="progress">Progress %</option>
+            <option value="most-painted">Most Painted</option>
+            <option value="less-painted">Least Painted</option>
+            <option value="enhanced">Enhanced Only</option>
+          </select>
+        </label>
+      </div>
+      <div class="mm-scrollbar max-h-80 overflow-y-auto p-1.5">
+        <div
+          v-for="color in colors"
+          :key="color.colorKey"
+          :data-color-rgb="color.colorKey"
+          class="mb-1 flex items-center gap-1 rounded-md bg-white/5 pr-2 hover:bg-white/10"
+          :class="{ 'opacity-60': color.isDisabled }">
+          <button
+            :aria-label="`Show ${color.colorInfo.name}`"
+            :aria-pressed="!color.isDisabled"
+            class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 p-1.5 text-left"
+            @click="toggleColorEnabled(color.colorKey)">
+            <ColorSwatch :rgb="color.colorInfo.rgb" size="sm" />
+            <span class="min-w-0">
+              <span class="block truncate text-xs font-semibold" :class="{ 'line-through': color.isDisabled }">
+                {{ color.colorInfo.name }}
+              </span>
+              <span v-if="color.stats.totalRequired" class="block text-[10px] text-mm-text-muted">
+                {{ color.stats.painted.toLocaleString() }}/{{ color.stats.totalRequired.toLocaleString() }}
+                ({{ color.stats.percentage }}%) · {{ color.stats.needsCrosshair.toLocaleString() }} left
+              </span>
+              <span v-else class="block text-[10px] text-mm-text-secondary">Not Used</span>
+            </span>
+          </button>
+          <span v-if="!color.colorInfo.free" class="text-xs">💧</span>
+          <input
+            type="checkbox"
+            :aria-label="`Enhance ${color.colorInfo.name}`"
+            :checked="color.isEnhanced"
+            :disabled="color.isDisabled"
+            class="size-4 shrink-0 cursor-pointer accent-yellow-400 disabled:cursor-not-allowed"
+            @change="toggleColorEnhanced(color.colorKey)" />
+        </div>
+        <p v-if="!colors.length" class="p-2 text-center text-xs text-mm-text-muted">No matching colors</p>
+      </div>
+    </div>
+  </ModalPanel>
+</template>
