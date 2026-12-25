@@ -25,15 +25,20 @@ import StatusDisplay from './overlay/StatusDisplay.vue';
 import ActionButtons from './overlay/ActionButtons.vue';
 import LocationSearchModal from './modals/LocationSearchModal.vue';
 import SettingsModal from './modals/SettingsModal.vue';
-import WrongPixelsModal from './modals/WrongPixelsModal.vue';
+import PixelLocationsModal from '@/components/modals/PixelLocationsModal.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
-import { useTileCache } from '@/composables/storage/useTileCache.js';
 
 const narrowScreen = useMediaQuery('(max-width: 480px)');
 const minimized = ref(false);
 const version = '0.91.2';
 const showSettingsModal = ref(false);
-const showWrongPixelsModal = ref(false);
+const showLocations = ref(false);
+const pixelKind = ref('wrong');
+
+function openPixelLocations(kind) {
+  pixelKind.value = kind;
+  showLocations.value = true;
+}
 
 // Settings store
 const settingsStore = useSettingsStore();
@@ -43,14 +48,6 @@ const showTemplateHeader = computed(() => settingsStore.showTemplateHeader);
 
 // Mobile mode from store
 const mobileMode = computed(() => settingsStore.mobileMode);
-
-// Tile cache for invalidation on settings change
-const tileCache = useTileCache();
-
-// Handle error map toggle
-function handleErrorMapToggle() {
-  tileCache.invalidateForSettingsChange();
-}
 </script>
 
 <template>
@@ -89,15 +86,14 @@ function handleErrorMapToggle() {
     </div>
 
     <ActionButtons
-      :class="{ 'hidden!': minimized }"
+      :minimized="minimized"
       :icons="icons"
       :version="version"
       @open-settings="showSettingsModal = true"
-      @open-wrong-pixels="showWrongPixelsModal = true"
-      @toggle-error-map="handleErrorMapToggle" />
+      @open-pixels="openPixelLocations" />
   </FloatingPanel>
 
   <LocationSearchModal />
   <SettingsModal v-model="showSettingsModal" :mobile-mode="mobileMode" />
-  <WrongPixelsModal v-model="showWrongPixelsModal" :mobile-mode="mobileMode" />
+  <PixelLocationsModal v-model="showLocations" :kind="pixelKind" :mobile-mode="mobileMode" />
 </template>
