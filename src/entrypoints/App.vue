@@ -10,10 +10,12 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import Overlay from '@/components/Overlay.vue';
+import { usePaletteShortcuts } from '@/composables/ui/usePaletteShortcuts.js';
 import { useApiMessages } from '@/composables/ui/useApiMessages.js';
 
 // MapLibre displays the processed tiles. No separate screen-space canvas is needed.
 useApiMessages();
+usePaletteShortcuts();
 </script>
 
 <template>

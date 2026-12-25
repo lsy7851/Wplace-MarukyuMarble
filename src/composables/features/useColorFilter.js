@@ -113,6 +113,12 @@ export const useColorFilter = createSharedComposable(() => {
     );
   }
 
+  function enhanceOnly(key) {
+    const disabled = new Set(current.value?.disabledColors);
+    disabled.delete(key);
+    return saveFilters(disabled, [key], 'Highlighting only ' + findColorByKey(key)?.name);
+  }
+
   function disableAllEnhanced() {
     return saveFilters(current.value?.disabledColors, [], 'Disabled all color crosshairs.');
   }
@@ -125,5 +131,6 @@ export const useColorFilter = createSharedComposable(() => {
     toggleColorEnabled,
     toggleColorEnhanced,
     disableAllEnhanced,
+    enhanceOnly,
   };
 });

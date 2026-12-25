@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import PalettePicker from '@/components/color-filter/PalettePicker.vue';
 import { computed, ref } from 'vue';
 import { filterColors, useColorFilter } from '@/composables/features/useColorFilter.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
@@ -178,6 +179,7 @@ function onEnhancedChange(colorKey) {
 
         <!-- Enhanced checkbox -->
         <input
+          :aria-label="`Enhance ${color.colorInfo.name}`"
           :checked="color.isEnhanced"
           class="cursor-pointer accent-yellow-400 shrink-0"
           :class="mobileMode ? 'size-[14px]' : 'size-4'"
@@ -202,7 +204,7 @@ function onEnhancedChange(colorKey) {
           </span>
           <span class="text-[#888]">({{ color.stats.percentage }}%)</span>
           <span class="text-mm-orange-light font-bold">{{ formatNumber(color.stats.needsCrosshair) }}</span>
-          <span v-if="!color.colorInfo.free" class="text-[10px] opacity-70 ml-auto">💧</span>
+          <PalettePicker :color="color" class="ml-auto" />
         </div>
       </div>
 

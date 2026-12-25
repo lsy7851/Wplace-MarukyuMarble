@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import PalettePicker from '@/components/color-filter/PalettePicker.vue';
 import { computed, ref, useTemplateRef } from 'vue';
 import { useWindowSize } from '@vueuse/core';
 import ModalPanel from '@/components/modals/ModalPanel.vue';
@@ -147,7 +148,7 @@ function handleKey(event) {
               <span v-else class="block text-[10px] text-mm-text-secondary">Not Used</span>
             </span>
           </button>
-          <span v-if="!color.colorInfo.free" class="text-xs">💧</span>
+          <PalettePicker :color="color" />
           <input
             type="checkbox"
             :aria-label="`Enhance ${color.colorInfo.name}`"
