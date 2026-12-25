@@ -14,6 +14,7 @@ import { createSharedComposable } from '@vueuse/core';
 import { paintColors, getColorKey, findColorByKey } from '@/utils/colorPalette.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
+import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 
 const unused = { totalRequired: 0, painted: 0, needsCrosshair: 0, wrong: 0, percentage: 0 };
@@ -53,9 +54,8 @@ export const useColorFilter = createSharedComposable(() => {
 
   // Read each imported layer independently. The shared controls edit only the
   // requested colors and leave other colors and hidden templates untouched.
-  const targets = computed(() =>
-    templates.enabledTemplates.length ? templates.enabledTemplates : templates.templates
-  );
+  const { tracked } = useDisplayedTemplates();
+  const targets = computed(() => tracked.value.length ? tracked.value : templates.templates);
   const colorData = computed(() =>
     paintColors.map((colorInfo) => {
       const colorKey = getColorKey(colorInfo.rgb);

@@ -21,6 +21,7 @@ import { tileToLatLng } from '@/utils/coordinates.js';
 import { storeToRefs } from 'pinia';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTemplateStore } from '@/stores/templateStore';
+import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useScreenshot } from '@/composables/features/useScreenshot';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB';
 import IconButton from '@/components/common/IconButton.vue';
@@ -79,6 +80,7 @@ const handleFlyTo = async () => {
   }
 };
 
+const { focused } = useDisplayedTemplates();
 const { takeTemplateScreenshot } = useScreenshot();
 
 const handleScreenshot = async () => {
@@ -86,27 +88,7 @@ const handleScreenshot = async () => {
 
   try {
     // SMART DETECTION: Get currently displayed template or first enabled template
-    let t = null;
-
-    // 1. Check actively displayed templates (if we had tracking for "currently displayed" - for now check enabled)
-    // Legacy code had `currentlyDisplayedTemplates` set. In new architecture, we might check `templateStore.templates`
-    // and see which ones are enabled.
-
-    // For now, let's look for the first enabled template
-    const enabledTemplates = templateStore.templates.filter(tpl => tpl.enabled);
-
-    if (enabledTemplates.length === 1) {
-      t = enabledTemplates[0];
-    } else if (enabledTemplates.length > 0) {
-      // If multiple enabled, pick the first one (or ideally the one under cursor if we could detect)
-      t = enabledTemplates[0];
-    }
-
-    // Fallback: Use first template if none enabled
-    if (!t && templateStore.templates.length > 0) {
-      t = templateStore.templates[0];
-    }
-
+    const t = focused.value ?? templateStore.enabledTemplates[0] ?? templateStore.templates[0];
     if (!t) {
       statusStore.handleDisplayError('No template loaded.');
       return;
