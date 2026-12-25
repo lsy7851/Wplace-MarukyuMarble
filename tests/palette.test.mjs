@@ -117,3 +117,53 @@ test('palette positioning and optional remaining counts follow a recreated paint
   await toggleBadges();
   assert.equal(await page.locator('.bm-left-badge').count(), 0);
 });
+
+test('a floating Wplace paint panel works without bottom helper classes or indexed IDs', async (t) => {
+  const html = `<style>.game-floating-panel {position:absolute; right:5px; bottom:10px} .game-color-swatch{width:40px;height:40px}</style>
+    <button class="game-color-swatch" style="background:black" id="unrelated"></button>
+    <div class="game-floating-panel game-paint-panel">
+      <div class="game-panel-surface">
+        <div class="paint-panel"><div class="paint-palette-scroll"><div class="paint-palette">
+          <button class="game-color-swatch" style="background:#aaa" aria-label="Gray"></button>
+          <button class="game-color-swatch" style="background:#000" aria-label="Ink"></button>
+          <button class="game-color-swatch" style="background:transparent" aria-label="Unknown"></button>
+        </div></div></div>
+      </div>
+    </div>`;
+  const page = await extension(t, { html });
+  await page.evaluate(() => chrome.storage.sync.set({ mmShowLeftOnColor: true }));
+  await page.reload();
+  await upload(page, await png(page, 3, 1, 'black', [[0, 0, '#aaa']]), [1, 2, 0, 0]);
+  const panel = page.locator('.game-paint-panel');
+  const move = panel.locator('#bm-button-move');
+  const black = panel.getByLabel('Ink');
+  const gray = panel.getByLabel('Gray');
+  await black.locator('.bm-left-badge').filter({ hasText: '2' }).waitFor();
+  assert.equal(await gray.locator('.bm-left-badge').innerText(), '1');
+  assert.equal(await page.locator('.bm-left-badge').count(), 2);
+  assert.equal(await black.evaluate((el) => getComputedStyle(el).position), 'relative');
+  await page.evaluate(() => {
+    window.selections = [];
+    document
+      .querySelector('.paint-palette')
+      .addEventListener('click', (event) =>
+        window.selections.push(event.target.getAttribute('aria-label'))
+      );
+  });
+  await page.keyboard.down('x');
+  await black.click();
+  await page.keyboard.up('x');
+  assert.ok(await page.getByRole('checkbox', { name: 'Enhance Black' }).isChecked());
+  const pick = page.getByRole('button', { name: 'Select Medium Gray in Wplace' });
+  await pick.click();
+  await gray.evaluate((el) => el.setAttribute('aria-disabled', 'true'));
+  await pick.click();
+  assert.deepEqual(await page.evaluate(() => window.selections), ['Gray']);
+  await gray.evaluate((el) => (el.style.background = 'white'));
+  await gray.locator('.bm-left-badge').waitFor({ state: 'detached' });
+  assert.equal(await black.locator('.bm-left-badge').innerText(), '2');
+  await move.click();
+  assert.equal((await panel.boundingBox()).y, 0);
+  await move.click();
+  assert.ok((await panel.boundingBox()).y > 500);
+});

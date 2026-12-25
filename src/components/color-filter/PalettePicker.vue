@@ -10,16 +10,15 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
-import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
+import { findSwatch } from '@/utils/wplacePalette.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 
 const props = defineProps({ color: { type: Object, required: true } });
 const status = useStatusStore();
 
 function selectColor() {
-  const index = colorPalette.findIndex((entry, id) => id > 0 && getColorKey(entry.rgb) === props.color.colorKey);
-  const button = document.querySelector(`button#color-${index}`);
-  if (!button || button.disabled) {
+  const button = findSwatch(props.color.colorKey);
+  if (!button) {
     status.handleDisplayStatus('Open the Wplace paint palette and check that this color is available.');
     return;
   }
