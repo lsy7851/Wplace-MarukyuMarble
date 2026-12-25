@@ -22,6 +22,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
+import { useColorFilterStore } from './colorFilterStore.js';
 import { STORAGE_KEYS } from './settings/storageKeys.js';
 import { createCrosshairSettings } from './settings/crosshairSettings.js';
 import { createUiSettings } from './settings/uiSettings.js';
@@ -59,20 +60,28 @@ export const useSettingsStore = defineStore('settings', () => {
   // Orchestration Actions
   // ========================================
 
+  function loadFromStorage(result) {
+    crosshair.loadFromStorage(result);
+    ui.loadFromStorage(result);
+    performance.loadFromStorage(result);
+    errorMap.loadFromStorage(result);
+  }
+
   async function loadSettings() {
     try {
-      const storageKeys = Object.values(STORAGE_KEYS);
-      const result = await chromeStorageCompat.sync.get(storageKeys);
-
-      crosshair.loadFromStorage(result);
-      ui.loadFromStorage(result);
-      performance.loadFromStorage(result);
-      errorMap.loadFromStorage(result);
-
-      isInitialized.value = true;
+      loadFromStorage(await chromeStorageCompat.sync.get(Object.values(STORAGE_KEYS)));
     } catch {
+      // Keep the defaults when storage is unavailable.
+    } finally {
       isInitialized.value = true;
     }
+  }
+
+  async function importPreferences(values) {
+    const filters = useColorFilterStore();
+    await chromeStorageCompat.sync.set(values);
+    loadFromStorage(values);
+    filters.loadFromStorage(values);
   }
 
   async function saveAllSettings() {
@@ -173,6 +182,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
     // Orchestration Actions
     loadSettings,
+    importPreferences,
     saveAllSettings,
     saveSetting,
     applySettings,

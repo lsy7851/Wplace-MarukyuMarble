@@ -71,6 +71,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { ref, computed, watch } from 'vue';
+import { CROSSHAIR_COLORS as predefinedColors } from '@/stores/settings/storageKeys.js';
 
 const props = defineProps({
   modelValue: {
@@ -80,18 +81,6 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['update:modelValue']);
-
-// Predefined colors
-const predefinedColors = [
-  { name: 'Red', rgb: [255, 0, 0], alpha: 255 },
-  { name: 'Blue', rgb: [64, 147, 228], alpha: 255 },
-  { name: 'Green', rgb: [0, 255, 0], alpha: 255 },
-  { name: 'Purple', rgb: [170, 56, 185], alpha: 255 },
-  { name: 'Yellow', rgb: [249, 221, 59], alpha: 255 },
-  { name: 'Orange', rgb: [255, 127, 39], alpha: 255 },
-  { name: 'Cyan', rgb: [96, 247, 242], alpha: 255 },
-  { name: 'Pink', rgb: [236, 31, 128], alpha: 255 },
-];
 
 const rgbInputClasses = [
   'w-full h-[18px] px-[4px] py-[2px] border border-mm-bg-light rounded-[4px] bg-mm-bg-border text-mm-text-primary text-[11px] text-center font-semibold outline-none transition-all duration-200 ease-[ease]',
