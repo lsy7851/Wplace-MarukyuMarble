@@ -22,7 +22,9 @@ export class Template {
     this.enabled = config.enabled ?? true;  // Visibility toggle
 
     // Image data
-    this.file = config.file || null;        // Original File/Blob
+    this.imageWidth = config.imageWidth;
+    this.imageHeight = config.imageHeight;
+    this.thumbnail = config.thumbnail || null;
     this.pixelCount = config.pixelCount || 0;    // Total pixels
     this.validPixelCount = config.validPixelCount || 0;    // Non-transparent
     this.transparentPixelCount = config.transparentPixelCount || 0;
@@ -56,6 +58,9 @@ export class Template {
       authorID: this.authorID,
       coords: this.coords,
       enabled: this.enabled,
+      imageWidth: this.imageWidth,
+      imageHeight: this.imageHeight,
+      thumbnail: this.thumbnail,
       pixelCount: this.pixelCount,
       validPixelCount: this.validPixelCount,
       transparentPixelCount: this.transparentPixelCount,
@@ -168,6 +173,29 @@ export class Template {
 
   // ========== Tile Key Utilities ==========
 
+  static getTilePrefix(tileX, tileY) {
+    return `${String(tileX).padStart(4, '0')},${String(tileY).padStart(4, '0')},`;
+  }
+
+  // Each region links a rectangle in the source image to a single Wplace tile.
+  static *regions([tx, ty, px, py], width, height) {
+    const size = Template.TILE_SIZE;
+    for (let y = 0; y < height;) {
+      const tileY = ty + Math.floor((py + y) / size);
+      const pixelY = (py + y) % size;
+      const h = Math.min(size - pixelY, height - y);
+      for (let x = 0; x < width;) {
+        const tileX = tx + Math.floor((px + x) / size);
+        const pixelX = (px + x) % size;
+        const w = Math.min(size - pixelX, width - x);
+        const key = Template.getTileKey(tileX, tileY, pixelX, pixelY);
+        yield { key, tileX, tileY, pixelX, pixelY, x, y, width: w, height: h };
+        x += w;
+      }
+      y += h;
+    }
+  }
+
   /**
    * Get tile key from coordinates
    * @param {number} tileX - Tile X coordinate
@@ -177,7 +205,7 @@ export class Template {
    * @returns {string} Tile key in format "XXXX,YYYY,XXX,YYY"
    */
   static getTileKey(tileX, tileY, pixelX, pixelY) {
-    return `${String(tileX).padStart(4, '0')},${String(tileY).padStart(4, '0')},${String(pixelX).padStart(3, '0')},${String(pixelY).padStart(3, '0')}`;
+    return `${Template.getTilePrefix(tileX, tileY)}${String(pixelX).padStart(3, '0')},${String(pixelY).padStart(3, '0')}`;
   }
 
   /**
@@ -200,6 +228,7 @@ export class Template {
    */
   static validateCoordinates(tileX, tileY, pixelX, pixelY) {
     return (
+      [tileX, tileY, pixelX, pixelY].every(Number.isInteger) &&
       tileX >= 0 && tileX <= 2047 &&
       tileY >= 0 && tileY <= 2047 &&
       pixelX >= 0 && pixelX <= 999 &&

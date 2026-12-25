@@ -57,17 +57,22 @@ export const useTemplateStore = defineStore('template', () => {
     if (error.value) throw new Error(error.value);
     if (!entries.length) return;
     const records = await db.addTemplates(
-      entries.map(({ template, tiles }) => ({
+      entries.map(({ template, tiles, replaceId }) => ({
+        replaceId,
         metadata: template.toJSON(),
         chunks: tiles,
       }))
     );
-    templates.value.push(...records.map(Template.fromJSON));
+    const replaced = new Set(entries.map((entry) => entry.replaceId).filter(Boolean));
+    templates.value = templates.value
+      .filter((template) => !replaced.has(template.id))
+      .concat(records.map(Template.fromJSON))
+      .sort((a, b) => a.sortID - b.sortID);
     libraryChanged();
   }
 
-  async function addTemplate(template, tiles) {
-    await addTemplates([{ template, tiles }]);
+  async function addTemplate(template, tiles, replaceId) {
+    await addTemplates([{ template, tiles, replaceId }]);
   }
 
   async function deleteTemplates(ids) {

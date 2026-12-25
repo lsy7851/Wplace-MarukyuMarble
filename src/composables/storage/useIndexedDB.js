@@ -104,9 +104,20 @@ async function addTemplates(entries) {
     const last = await records.index('by-order').openKeyCursor(null, 'prev');
     let next = (last?.key ?? -1) + 1;
     const saved = [];
-    for (const { metadata, chunks } of entries) {
+    for (const { metadata, chunks, replaceId } of entries) {
       if (!chunks.size) throw new Error('Template has no tiles');
-      const record = { ...metadata, sortID: next++ };
+      const previous = replaceId ? await records.get(replaceId) : null;
+      if (replaceId) {
+        if (
+          previous?.displayName !== metadata.displayName ||
+          previous.pixelCount !== metadata.pixelCount
+        ) {
+          throw new Error('The template changed in another tab. Reload before replacing it.');
+        }
+        await records.delete(replaceId);
+        await tiles.delete(tileRange(replaceId));
+      }
+      const record = { ...metadata, sortID: previous?.sortID ?? next++ };
       await records.add(record);
       for (const [key, blob] of chunks) {
         if (!blob?.size) throw new Error('Empty template tile');

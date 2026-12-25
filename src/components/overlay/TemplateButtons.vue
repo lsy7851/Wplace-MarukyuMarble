@@ -48,6 +48,8 @@ const { refreshTiles } = useTileRefresh();
 
 const fileInputRef = ref(null);
 const selectedFile = ref(null);
+const creating = ref(false);
+const progress = ref(0);
 const uploadFileName = ref('');
 const showManageModal = ref(false);
 
@@ -65,58 +67,43 @@ const handleFileChange = (event) => {
 
 const handleCreate = async () => {
   // Validate file selection
-  if (!selectedFile.value) {
+  if (creating.value) return;
+  const file = selectedFile.value;
+  if (!file) {
     statusStore.handleDisplayError('No file selected!');
     return;
   }
-
-  // Validate coordinate input
-  if (!coordinateStore.hasInputCoords) {
-    statusStore.handleDisplayError('Coordinates are malformed!');
+  const {tileX, tileY, pixelX, pixelY} = coordinateStore.inputCoordsObject;
+  const coords = [tileX, tileY, pixelX, pixelY];
+  if (!Template.validateCoordinates(...coords)) {
+    statusStore.handleDisplayError('Enter whole tile coordinates (0–2047) and pixel coordinates (0–999).');
     return;
   }
 
-  const file = selectedFile.value;
-  const coords = coordinateStore.inputCoordsObject;
-
-  // Additional validation: check if coordinates are valid numbers
-  if (coords.tileX === null || coords.tileY === null || coords.pixelX === null || coords.pixelY === null) {
-    statusStore.handleDisplayError('Please enter valid coordinates.');
-    return;
-  }
-
-  // Validate coordinate ranges
-  if (coords.tileX < 0 || coords.tileX > 2047 || coords.tileY < 0 || coords.tileY > 2047) {
-    statusStore.handleDisplayError('Tile coordinates must be between 0 and 2047.');
-    return;
-  }
-
-  if (coords.pixelX < 0 || coords.pixelX > 999 || coords.pixelY < 0 || coords.pixelY > 999) {
-    statusStore.handleDisplayError('Pixel coordinates must be between 0 and 999.');
-    return;
-  }
-
+  creating.value = true;
+  progress.value = 0;
   try {
-    const result = await createTemplateTiles(file, [ coords.tileX, coords.tileY, coords.pixelX, coords.pixelY ]);
-
-    const template = new Template({
-      id: `template-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      displayName: file.name.replace(/\.[^/.]+$/, ''),
-      sortID: templateStore.templates.length,
-      authorID: numberToEncoded(userStore.userId || 0),
-      coords: [ coords.tileX, coords.tileY, coords.pixelX, coords.pixelY ],
-      enabled: true,
-      pixelCount: result.pixelCount || 0,
-      validPixelCount: result.validPixelCount || 0,
-      transparentPixelCount: result.transparentPixelCount || 0,
-      colorPalette: result.colorPalette || {},
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+    const { tiles, ...metadata } = await createTemplateTiles(file, coords, {
+      onProgress: value => { progress.value = value; },
     });
-
-    await templateStore.addTemplate(template, result.tiles);
-    const [ tx, ty, px, py ] = template.coords;
-    statusStore.handleDisplayStatus(`✅ Template #${templateStore.templates.length} created at (${tx},${ty}) - ${template.validPixelCount} pixels`);
+    const displayName = file.name.replace(/\.[^/.]+$/, '') || file.name;
+    await templateStore.loadTemplates();
+    const duplicate = templateStore.templates.find(t =>
+      t.displayName === displayName && t.pixelCount === metadata.pixelCount);
+    if (duplicate && !confirm(`Replace "${displayName}" at ${duplicate.coords.join(', ')} with the new image? The name and pixel count match.`)) {
+      statusStore.handleDisplayStatus('Kept the existing template.');
+      return;
+    }
+    const template = new Template({
+      ...metadata,
+      id: crypto.randomUUID(),
+      displayName,
+      authorID: numberToEncoded(userStore.userId || 0),
+      coords,
+    });
+    await templateStore.addTemplate(template, tiles, duplicate?.id);
+    const action = duplicate ? 'replaced' : 'created';
+    statusStore.handleDisplayStatus(`Template "${displayName}" ${action} at (${tileX},${tileY}) - ${metadata.validPixelCount} pixels`);
 
     selectedFile.value = null;
     uploadFileName.value = '';
@@ -126,6 +113,8 @@ const handleCreate = async () => {
 
   } catch (error) {
     statusStore.handleDisplayError(`Failed to create template: ${error.message}`);
+  } finally {
+    creating.value = false;
   }
 };
 
@@ -164,6 +153,7 @@ const handleColorFilter = () => {
         v-if="!minimized"
         variant="primary"
         class="w-full h-full box-border"
+        :disabled="creating"
         @click="handleUploadClick">
         <span v-html="icons.uploadIcon"></span>
         <span v-if="uploadFileName" class="truncate" :title="uploadFileName">{{ uploadFileName }}</span>
@@ -185,11 +175,13 @@ const handleColorFilter = () => {
     <BaseButton
       v-if="!minimized"
       id="bm-button-create"
+      :disabled="creating"
+      :aria-busy="creating"
       variant="primary"
       class="row-start-2 col-start-1"
       @click="handleCreate">
       <span v-html="icons.createIcon"></span>
-      Create
+      {{ creating ? progress + '%' : 'Create' }}
     </BaseButton>
     <BaseButton
       v-if="!minimized"

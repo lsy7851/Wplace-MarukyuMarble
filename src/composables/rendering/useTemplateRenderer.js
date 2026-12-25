@@ -119,7 +119,7 @@ export function useTemplateRenderer() {
   async function findMatchingTemplates(tileX, tileY) {
     const matching = [];
 
-    const prefix = Template.getTileKey(tileX, tileY, 0, 0).slice(0, 10);
+    const prefix = Template.getTilePrefix(tileX, tileY);
     for (const template of templateStore.enabledTemplates) {
       const keys = await db.getTemplateTileKeys(template.id, prefix);
       for (const tileKey of keys) {
