@@ -55,7 +55,7 @@ export function useApiMessages() {
     // Only process messages from our API Interceptor
     if (message?.source !== MESSAGE_SOURCE) return;
 
-    const { type, data, timestamp } = message;
+    const { type, data } = message;
 
     // Distribute message to appropriate store
     switch (type) {
@@ -137,7 +137,12 @@ export function useApiMessages() {
 
     try {
       await ready;
+      const start = performance.now();
       const processedBlob = await renderer.drawTemplateOnTile(blob, [tileX, tileY]);
+      if (settings.debugLoggingEnabled) {
+        const elapsed = (performance.now() - start).toFixed(1);
+        console.info(`[Marukyu Marble] Tile processed in ${elapsed} ms (${processedBlob.size} bytes)`);
+      }
 
       window.postMessage({
         source: MESSAGE_SOURCE,

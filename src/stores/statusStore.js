@@ -62,7 +62,6 @@ export const useStatusStore = defineStore('status', () => {
     lastUpdated.value = Date.now();
 
     // Also log to console (matching legacy behavior)
-    console.info(`[MarukYu] ${text}`);
   }
 
   /**

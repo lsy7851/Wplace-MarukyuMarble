@@ -25,6 +25,7 @@ export function createUiSettings(saveSetting) {
   const showFullCharge = ref(DEFAULTS.showFullCharge);
   const showColorMenu = ref(DEFAULTS.showColorMenu);
   const showLeftOnColor = ref(DEFAULTS.showLeftOnColor);
+  const debugLoggingEnabled = ref(DEFAULTS.debugLoggingEnabled);
   const colorMenuHeight = ref(DEFAULTS.colorMenuHeight);
 
   // Navigation settings
@@ -74,6 +75,9 @@ export function createUiSettings(saveSetting) {
     if (result[STORAGE_KEYS.SHOW_LEFT_ON_COLOR] !== undefined) {
       showLeftOnColor.value = result[STORAGE_KEYS.SHOW_LEFT_ON_COLOR];
     }
+    if (result[STORAGE_KEYS.DEBUG_LOGGING_ENABLED] !== undefined) {
+      debugLoggingEnabled.value = result[STORAGE_KEYS.DEBUG_LOGGING_ENABLED];
+    }
     if (result[STORAGE_KEYS.COLOR_MENU_HEIGHT] !== undefined) {
       colorMenuHeight.value = result[STORAGE_KEYS.COLOR_MENU_HEIGHT];
     }
@@ -103,6 +107,7 @@ export function createUiSettings(saveSetting) {
       [STORAGE_KEYS.SHOW_FULL_CHARGE]: showFullCharge.value,
       [STORAGE_KEYS.SHOW_COLOR_MENU]: showColorMenu.value,
       [STORAGE_KEYS.SHOW_LEFT_ON_COLOR]: showLeftOnColor.value,
+      [STORAGE_KEYS.DEBUG_LOGGING_ENABLED]: debugLoggingEnabled.value,
       [STORAGE_KEYS.COLOR_MENU_HEIGHT]: colorMenuHeight.value,
       [STORAGE_KEYS.NAVIGATION_METHOD]: navigationMethod.value,
       [STORAGE_KEYS.TEMPLATE_COLOR_SORT]: templateColorSort.value,
@@ -124,6 +129,7 @@ export function createUiSettings(saveSetting) {
     showFullCharge.value = settings.showFullCharge;
     showColorMenu.value = settings.showColorMenu;
     showLeftOnColor.value = settings.showLeftOnColor;
+    debugLoggingEnabled.value = settings.debugLoggingEnabled;
     navigationMethod.value = settings.navigationMethod;
     templateColorSort.value = settings.templateColorSort;
     compactSort.value = settings.compactSort;
@@ -143,6 +149,7 @@ export function createUiSettings(saveSetting) {
     showFullCharge.value = DEFAULTS.showFullCharge;
     showColorMenu.value = DEFAULTS.showColorMenu;
     showLeftOnColor.value = DEFAULTS.showLeftOnColor;
+    debugLoggingEnabled.value = DEFAULTS.debugLoggingEnabled;
     colorMenuHeight.value = DEFAULTS.colorMenuHeight;
     navigationMethod.value = DEFAULTS.navigationMethod;
     templateColorSort.value = DEFAULTS.templateColorSort;
@@ -164,6 +171,7 @@ export function createUiSettings(saveSetting) {
       showFullCharge: showFullCharge.value,
       showColorMenu: showColorMenu.value,
       showLeftOnColor: showLeftOnColor.value,
+      debugLoggingEnabled: debugLoggingEnabled.value,
       navigationMethod: navigationMethod.value,
       templateColorSort: templateColorSort.value,
       compactSort: compactSort.value,
@@ -230,6 +238,7 @@ export function createUiSettings(saveSetting) {
     showFullCharge,
     showColorMenu,
     showLeftOnColor,
+    debugLoggingEnabled,
     colorMenuHeight,
     navigationMethod,
     templateColorSort,

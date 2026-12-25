@@ -64,10 +64,11 @@ const mobileMode = computed(() => settingsStore.mobileMode);
   <FloatingPanel
     id="bm-overlay"
     :top-bar="topSpace"
+    :full-drag="settingsStore.dragMode"
     :initial-position="{ x: narrowScreen ? 8 : 80, y: 10 }"
     class="z-9000 bg-linear-to-br from-mm-bg-darkest to-mm-bg-dark rounded-2xl border border-mm-bg-border shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] backdrop-blur-lg"
     :class="minimized ? 'w-[72px] p-1.5' : 'w-80 p-2'">
-    <div id="bm-contain-header" class="shrink-0">
+    <div id="bm-contain-header" class="shrink-0" :class="{ 'cursor-grab touch-none select-none': settingsStore.dragMode }">
       <DragBar :minimized="minimized" />
       <Title v-model:minimized="minimized" />
     </div>

@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MPL-2.0
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extension, mockTiles, png, tile } from './extension.mjs';
+
+test('drag mode controls the full overlay while inputs and the drag bar keep their behavior', async (t) => {
+  const page = await extension(t);
+  const left = async () => (await page.locator('#bm-overlay').boundingBox()).x;
+  const drag = async (selector) => {
+    const target = page.locator(selector);
+    await target.hover();
+    const bounds = await target.boundingBox();
+    const before = await left();
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width / 2 + 90, bounds.y + bounds.height / 2, {
+      steps: 6,
+    });
+    await page.mouse.up();
+    return (await left()) - before;
+  };
+  assert.ok((await drag('#bm-title-container h1')) > 80);
+  assert.equal(await drag('#bm-input-tx'), 0);
+  await page.locator('#bm-button-settings-direct').click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByText('Drag Bar Only', { exact: true }).click();
+  await settings.getByText('Apply Settings').click();
+  await settings.waitFor({ state: 'hidden' });
+  assert.equal(await drag('#bm-title-container h1'), 0);
+  assert.ok((await drag('#bm-bar-drag')) > 80);
+  await page.reload();
+  assert.equal(await drag('#bm-title-container h1'), 0);
+});
+
+test('a declined discard keeps the dialog and preview open and confirming restores visibility', async (t) => {
+  const page = await extension(t);
+  const name = page.locator('#bm-user-name');
+  await name.waitFor();
+  await page.locator('#bm-button-settings-direct').click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('checkbox', { name: 'Username' }).uncheck();
+  assert.equal(await name.count(), 0);
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.keyboard.press('Escape');
+  assert.ok(await settings.isVisible());
+  assert.equal(await name.count(), 0);
+  page.once('dialog', (dialog) => dialog.accept());
+  await settings.getByRole('button', { name: 'Close' }).click();
+  await settings.waitFor({ state: 'hidden' });
+  await name.waitFor();
+});
+
+test('debug output is opt-in and visibility and diagnostics survive a reload', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  const logs = [];
+  page.on('console', (message) => {
+    if (message.text().includes('[Marukyu Marble] Tile')) logs.push(message.text());
+  });
+  await tile(page, 2, 3);
+  assert.equal(logs.length, 0);
+  await page.locator('#bm-button-settings-direct').click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('checkbox', { name: 'Username' }).uncheck();
+  await settings.locator('#bm-debug-logging').check();
+  await settings.getByText('Apply Settings').click();
+  await settings.waitFor({ state: 'hidden' });
+  await page.reload();
+  await page.locator('#bm-overlay').waitFor();
+  await tile(page, 2, 3);
+  assert.equal(await page.locator('#bm-user-name').count(), 0);
+  assert.match(logs.at(-1) ?? '', /Tile processed in [\d.]+ ms \(\d+ bytes\)/);
+});
