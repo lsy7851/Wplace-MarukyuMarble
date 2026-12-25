@@ -28,9 +28,13 @@ export function useImportExport() {
     } catch {
       throw new Error('Choose a valid JSON file.');
     }
+    await importArchive(data, file.name);
+  }
+
+  async function importArchive(data, source) {
     const entries = await decodeArchive(data);
     await templates.addTemplates(entries);
-    status.handleDisplayStatus(`Imported ${entries.length} template(s) from ${file.name}.`);
+    status.handleDisplayStatus(`Imported ${entries.length} template(s) from ${source}.`);
   }
 
   async function exportToFile(
@@ -48,5 +52,5 @@ export function useImportExport() {
     return exportToFile([template], (name || 'template') + '.json');
   }
 
-  return { importFromFile, exportToFile, exportTemplate };
+  return { importFromFile, importArchive, exportToFile, exportTemplate };
 }

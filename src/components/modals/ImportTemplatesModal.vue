@@ -13,33 +13,55 @@
 import { ref, useTemplateRef, watch } from 'vue';
 import { useImportExport } from '@/composables/features/useImportExport.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
+import { hasSkirkBackup, readSkirkBackup } from '@/utils/skirkBackup.js';
 import BaseModal from '@/components/modals/BaseModal.vue';
 
 const open = defineModel({ type: Boolean, default: false });
 const input = useTemplateRef('input');
-const { importFromFile } = useImportExport();
+const { importFromFile, importArchive } = useImportExport();
 const settings = useSettingsStore();
 const dragging = ref(false);
 const busy = ref(false);
 const error = ref('');
+const backupAvailable = ref(false);
 
 watch(open, () => {
   dragging.value = false;
   error.value = '';
+  backupAvailable.value = open.value && hasSkirkBackup();
 });
 
-async function importFile(file) {
+function importFile(file) {
   dragging.value = false;
   if (!file || busy.value) return;
   if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {
     error.value = 'Choose a JSON file.';
     return;
   }
+  return importTemplates(() => importFromFile(file));
+}
+
+function importBackup() {
+  return importTemplates(async () => {
+    const data = readSkirkBackup();
+    const count = Object.keys(data.templates).length;
+    if (!count) throw new Error('The Skirk backup contains no templates.');
+    if (
+      !confirm(
+        `Add ${count} template(s) from this site's Skirk backup? This adds copies even if you already imported them. The backup will stay unchanged.`
+      )
+    )
+      return false;
+    await importArchive(data, 'the Skirk backup');
+  });
+}
+
+async function importTemplates(action) {
+  if (busy.value) return;
   busy.value = true;
   error.value = '';
   try {
-    await importFromFile(file);
-    open.value = false;
+    if ((await action()) !== false) open.value = false;
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -88,5 +110,14 @@ async function importFile(file) {
       @change="importFile($event.target.files[0])"
     />
     <p v-if="error" role="alert" class="mt-3 text-sm break-words text-red-300">{{ error }}</p>
+    <button
+      v-if="backupAvailable"
+      type="button"
+      :disabled="busy"
+      class="mt-3 w-full cursor-pointer rounded-md border border-mm-bg-muted px-3 py-2 text-sm text-mm-blue-light hover:bg-mm-bg-muted disabled:cursor-progress"
+      @click="importBackup"
+    >
+      Import local Skirk backup
+    </button>
   </BaseModal>
 </template>
