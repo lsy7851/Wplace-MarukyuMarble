@@ -51,6 +51,7 @@ function handleClose() {
     <BaseModal
       v-model="isOpen"
       title="🔍 Location Search"
+      :close-on-esc="!isAddLocationModalOpen"
       @close="handleClose">
       <!-- Header Actions -->
       <template #actions>

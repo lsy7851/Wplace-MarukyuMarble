@@ -8,172 +8,183 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-/**
- * Location Favorites Store - Manages favorite locations
- */
-import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
-import { chromeStorageCompat } from '@/utils/storageCompat.js';
 
-const STORAGE_KEY = 'bm-location-favorites';
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+import { chromeStorageCompat } from '@/utils/storageCompat.js';
+import { isValidLatLng } from '@/utils/coordinates.js';
+
+const key = 'bm-location-favorites';
+const part = (index) => key + ':' + index;
+const sync = chromeStorageCompat.sync;
+
+function normalize(location) {
+  const latitude = location?.lat;
+  const longitude = location?.lon ?? location?.lng;
+  if (!String(latitude ?? '').trim() || !String(longitude ?? '').trim()) return null;
+  const lat = Number(latitude),
+    lon = Number(longitude);
+  if (!isValidLatLng(lat, lon) || !location.primaryName) return null;
+  return {
+    lat,
+    lon,
+    primaryName: String(location.primaryName),
+    secondaryInfo: String(location.secondaryInfo || ''),
+    fullAddress: String(location.fullAddress || ''),
+    addedAt: location.addedAt ?? Date.now(),
+  };
+}
+
+function unique(records) {
+  const items = new Map();
+  for (const data of records) {
+    const record = normalize(data);
+    if (!record) continue;
+    const id = [record.lat, record.lon].join(',');
+    if (!items.has(id)) items.set(id, record);
+  }
+  return [...items.values()];
+}
+
+function readSkirkFavorites() {
+  try {
+    const records = JSON.parse(localStorage.getItem('bm-search-favorites'));
+    return Array.isArray(records) ? unique(records) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Group whole entries below the per-item sync quota, including UTF-8 names.
+// A single group keeps the original storage format for existing installations.
+function splitFavorites(items) {
+  const encoder = new TextEncoder();
+  const groups = [[]];
+  let used = 2;
+  for (const item of items) {
+    const bytes = encoder.encode(JSON.stringify(item)).length + 1;
+    if (bytes > 7800) throw new Error('A favorite is too large to sync. Shorten its name.');
+    if (used + bytes > 7800) {
+      groups.push([]);
+      used = 2;
+    }
+    groups.at(-1).push(item);
+    used += bytes;
+  }
+  return groups;
+}
 
 export const useLocationFavoritesStore = defineStore('locationFavorites', () => {
-  // State
   const favorites = ref([]);
+  const originals = ref([]);
   const isLoaded = ref(false);
   const filterQuery = ref('');
-
-  // Computed
+  const error = ref('');
+  let parts = 0;
+  let loading;
+  let pending = Promise.resolve();
   const count = computed(() => favorites.value.length);
-
-  /**
-   * Filter favorites by query
-   */
   const filteredFavorites = computed(() => {
-    const query = filterQuery.value.toLowerCase().trim();
-    if (!query) return favorites.value;
-
-    return favorites.value.filter(fav => {
-      const searchText = `${fav.primaryName || ''} ${fav.secondaryInfo || ''} ${fav.fullAddress || ''}`.toLowerCase();
-      return searchText.includes(query);
-    });
+    const text = filterQuery.value.toLowerCase().trim();
+    return favorites.value.filter((fav) =>
+      [fav.primaryName, fav.secondaryInfo, fav.fullAddress].join(' ').toLowerCase().includes(text)
+    );
   });
+  const importable = computed(() =>
+    originals.value.filter((fav) => !isFavorited(fav.lat, fav.lon))
+  );
 
-  /**
-   * Load favorites from storage (sync storage for cross-device sync)
-   */
+  async function readFavorites() {
+    const header = (await sync.get(key))[key] ?? [];
+    const count = header.parts ?? 0;
+    if (Array.isArray(header)) return { items: unique(header), count: 0 };
+    if (!Number.isInteger(count) || count < 1 || count > 512) throw new Error('Invalid favorites');
+    const keys = Array.from({ length: count }, (_, i) => part(i));
+    const groups = await sync.get(keys);
+    if (keys.some((k) => !Array.isArray(groups[k])))
+      throw new Error('Favorites are still syncing.');
+    return { items: unique(keys.flatMap((k) => groups[k])), count };
+  }
+
   async function loadFavorites() {
-    try {
-      const result = await chromeStorageCompat.sync.get(STORAGE_KEY);
-      const data = result[STORAGE_KEY];
-      favorites.value = Array.isArray(data) ? data : [];
-      isLoaded.value = true;
-    } catch {
-      favorites.value = [];
-      isLoaded.value = true;
-    }
+    originals.value = readSkirkFavorites();
+    if (loading) return loading;
+    loading = readFavorites()
+      .then((data) => {
+        favorites.value = data.items;
+        parts = data.count;
+        isLoaded.value = true;
+        error.value = '';
+      })
+      .catch(() => {
+        error.value = 'Could not load favorites. Reopen search to try again.';
+        isLoaded.value = false;
+      })
+      .finally(() => {
+        loading = undefined;
+      });
+    return loading;
   }
 
-  /**
-   * Save favorites to storage (sync storage for cross-device sync)
-   */
-  async function saveFavorites() {
-    try {
-      // Deep clone to plain objects to avoid DataCloneError with postMessage
-      const plainFavorites = JSON.parse(JSON.stringify(favorites.value));
-      await chromeStorageCompat.sync.set({ [STORAGE_KEY]: plainFavorites });
-    } catch {
-      // Ignore save errors
-    }
+  function change(makeList) {
+    pending = pending
+      .then(async () => {
+        if (!isLoaded.value) await loadFavorites();
+        if (!isLoaded.value) return false;
+        error.value = '';
+        const next = unique(makeList(favorites.value));
+        const groups = splitFavorites(next);
+        const count = groups.length === 1 ? 0 : groups.length;
+        const update = { [key]: count ? { parts: count } : next };
+        if (count)
+          groups.forEach((group, i) => {
+            update[part(i)] = group;
+          });
+        await sync.set(update);
+        favorites.value = next;
+        const obsolete = Array.from({ length: Math.max(0, parts - count) }, (_, i) =>
+          part(count + i)
+        );
+        parts = count;
+        if (obsolete.length) await sync.remove(obsolete);
+        return true;
+      })
+      .catch((e) => {
+        error.value = 'Could not sync favorites. ' + e.message;
+        return false;
+      });
+    return pending;
   }
 
-  /**
-   * Add location to favorites
-   * @param {Object} location
-   * @param {string} location.lat - Latitude
-   * @param {string} location.lon - Longitude
-   * @param {string} location.primaryName - Primary name
-   * @param {string} [location.secondaryInfo] - Secondary info
-   * @param {string} [location.fullAddress] - Full address
-   */
-  async function addFavorite(location) {
-    // Check if already exists
-    const exists = favorites.value.some(
-      fav => fav.lat === location.lat && fav.lon === location.lon
-    );
-
-    if (exists) {
-      return false;
-    }
-
-    favorites.value.push({
-      lat: location.lat,
-      lon: location.lon,
-      primaryName: location.primaryName,
-      secondaryInfo: location.secondaryInfo || '',
-      fullAddress: location.fullAddress || '',
-      addedAt: Date.now(),
-    });
-
-    await saveFavorites();
-    return true;
-  }
-
-  /**
-   * Remove location from favorites
-   * @param {string} lat
-   * @param {string} lon
-   */
-  async function removeFavorite(lat, lon) {
-    const initialLength = favorites.value.length;
-    favorites.value = favorites.value.filter(
-      fav => !(fav.lat === lat && fav.lon === lon)
-    );
-
-    if (favorites.value.length < initialLength) {
-      await saveFavorites();
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
-   * Check if location is favorited
-   * @param {string} lat
-   * @param {string} lon
-   * @returns {boolean}
-   */
   function isFavorited(lat, lon) {
-    return favorites.value.some(fav => fav.lat === lat && fav.lon === lon);
+    return favorites.value.some((fav) => fav.lat === Number(lat) && fav.lon === Number(lon));
   }
 
-  /**
-   * Toggle favorite status
-   * @param {Object} location
-   * @returns {Promise<boolean>} - true if added, false if removed
-   */
-  async function toggleFavorite(location) {
-    if (isFavorited(location.lat, location.lon)) {
-      await removeFavorite(location.lat, location.lon);
-      return false;
-    } else {
-      await addFavorite(location);
-      return true;
-    }
-  }
-
-  /**
-   * Clear all favorites
-   */
-  async function clearAllFavorites() {
-    favorites.value = [];
-    await saveFavorites();
-  }
-
-  /**
-   * Set filter query
-   * @param {string} query
-   */
-  function setFilterQuery(query) {
-    filterQuery.value = query;
+  function toggleFavorite(location) {
+    const record = normalize(location);
+    if (!record) return false;
+    return change((list) =>
+      isFavorited(record.lat, record.lon)
+        ? list.filter((fav) => fav.lat !== record.lat || fav.lon !== record.lon)
+        : [...list, record]
+    );
   }
 
   return {
-    // State
     favorites,
     filteredFavorites,
     isLoaded,
-    count,
     filterQuery,
-
-    // Actions
+    count,
+    error,
+    importable,
     loadFavorites,
-    addFavorite,
-    removeFavorite,
     isFavorited,
     toggleFavorite,
-    clearAllFavorites,
-    setFilterQuery,
+    addFavorite: (location) => change((list) => [...list, location]),
+    removeFavorite: (lat, lon) =>
+      change((list) => list.filter((item) => item.lat !== Number(lat) || item.lon !== Number(lon))),
+    clearAllFavorites: () => change(() => []),
+    importFavorites: () => change((list) => [...list, ...importable.value]),
   };
 });
