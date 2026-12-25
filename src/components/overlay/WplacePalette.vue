@@ -11,14 +11,11 @@
  */
 
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { useMutationObserver, useStyleTag } from '@vueuse/core';
+import { useMutationObserver } from '@vueuse/core';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
-import paletteStyles from '@/palette.css?inline';
 
-// These controls live on Wplace's own palette, outside the extension shadow root.
-useStyleTag(paletteStyles, { id: 'mm-native-palette-styles' });
 const settings = useSettingsStore();
 const { pixelStats } = useProgressTracking();
 const dock = shallowRef(null);

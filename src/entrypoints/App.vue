@@ -9,12 +9,16 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { useStyleTag } from '@vueuse/core';
 import WplacePalette from '@/components/overlay/WplacePalette.vue';
+import WplaceCoordinates from '@/components/overlay/WplaceCoordinates.vue';
+import hostStyles from '@/wplace.css?inline';
 import Overlay from '@/components/Overlay.vue';
 import { usePaletteShortcuts } from '@/composables/ui/usePaletteShortcuts.js';
 import { useApiMessages } from '@/composables/ui/useApiMessages.js';
 
 // MapLibre displays the processed tiles. No separate screen-space canvas is needed.
+useStyleTag(hostStyles, { id: 'mm-native-styles' });
 useApiMessages();
 usePaletteShortcuts();
 </script>
@@ -22,6 +26,7 @@ usePaletteShortcuts();
 <template>
   <Overlay />
   <WplacePalette />
+  <WplaceCoordinates />
 </template>
 
 <style>
