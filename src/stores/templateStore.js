@@ -8,296 +8,165 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
-import { Template } from '@/models/Template';
+import { computed, ref } from 'vue';
+import { Template } from '@/models/Template.js';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
-import { useIndexedDB } from '@/composables/storage/useIndexedDB';
-import { useStatusStore } from '@/stores/statusStore';
-import { chromeStorageCompat } from '@/utils/storageCompat.js';
+import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
+import { useStatusStore } from '@/stores/statusStore.js';
 
 export const useTemplateStore = defineStore('template', () => {
-  // State
-  const templates = ref([]);  // Array<Template>
-  const currentTemplateIndex = ref(-1);  // Selected template for UI
-  const tileProgress = ref(new Map());  // Map<tileCoords, ProgressStats>
+  const templates = ref([]);
+  const tileProgress = ref(new Map());
   const isLoading = ref(false);
   const error = ref(null);
-  const templatesShouldBeDrawn = ref(true);  // Should templates be drawn? (legacy: templateManager.templatesShouldBeDrawn)
-
-  // IndexedDB composable
   const db = useIndexedDB();
   const { refreshTiles } = useTileRefresh();
+  const status = useStatusStore();
+  const enabledTemplates = computed(() => templates.value.filter((template) => template.enabled));
+  let loading;
 
-  // Status store (lazy loaded to avoid circular dependency)
-  let statusStore = null;
-  function getStatusStore() {
-    if (!statusStore) {
-      statusStore = useStatusStore();
-    }
-    return statusStore;
-  }
-
-  // Computed
-  const enabledTemplates = computed(() => {
-    return templates.value.filter(t => t.enabled);
-  });
-
-  const sortedTemplates = computed(() => {
-    return [...templates.value].sort((a, b) => a.sortID - b.sortID);
-  });
-
-  const currentTemplate = computed(() => {
-    return templates.value[currentTemplateIndex.value] || null;
-  });
-
-  // Actions
-
-  /**
-   * Load templates from chrome.storage.sync
-   */
-  async function loadTemplates() {
+  function loadTemplates() {
+    if (loading) return loading;
     isLoading.value = true;
-    error.value = null;
-
-    try {
-      // Load metadata from chrome.storage.sync
-      const result = await chromeStorageCompat.sync.get('templates');
-      if (result.templates) {
-        templates.value = result.templates.map(t => Template.fromJSON(t));
-      }
-
-    } catch (e) {
-      error.value = `Failed to load templates: ${e.message}`;
-    } finally {
-      isLoading.value = false;
-    }
+    loading = db
+      .loadTemplates()
+      .then((records) => {
+        templates.value = records.map(Template.fromJSON);
+        error.value = null;
+      })
+      .catch((e) => {
+        error.value = 'Failed to load templates: ' + e.message;
+        status.handleDisplayError(error.value);
+      })
+      .finally(() => {
+        isLoading.value = false;
+      });
+    return loading;
   }
 
-  /**
-   * Save templates to chrome.storage.sync
-   */
-  async function saveTemplates() {
-    try {
-      // Save metadata only (no blobs)
-      const metadata = templates.value.map(t => t.toJSON());
-
-      // Deep clone via JSON to ensure structured clone compatibility
-      // This removes any non-serializable properties that might cause postMessage to fail
-      const cleanMetadata = JSON.parse(JSON.stringify(metadata));
-
-      await chromeStorageCompat.sync.set({ templates: cleanMetadata });
-    } catch (e) {
-      error.value = `Failed to save templates: ${e.message}`;
-      throw e;
-    }
-  }
-
-  /**
-   * Add a new template
-   * @param {Template} template - Template instance
-   * @param {Map|Object} tiles - Optional tiles Map or object {tileKey: blob}
-   */
-  async function addTemplate(template, tiles = null) {
-    try {
-      // Step 1: Add to templates array first (can be easily rolled back)
-      templates.value.push(template);
-
-      // Step 2: Save metadata to chrome.storage.sync (validate before heavy IndexedDB operations)
-      await saveTemplates();
-
-      // Step 3: Save tiles to IndexedDB (only after metadata is confirmed saved)
-      if (tiles) {
-        const tilesIterable = tiles instanceof Map ? tiles : Object.entries(tiles);
-        for (const [tileKey, blob] of tilesIterable) {
-          await db.saveTile(template.id, tileKey, blob);
-        }
-      }
-      // Only request new map tiles after the image chunks are available.
-      refreshTiles();
-    } catch (error) {
-      // Rollback: Remove from templates array if save failed
-      const index = templates.value.findIndex(t => t.id === template.id);
-      if (index !== -1) {
-        templates.value.splice(index, 1);
-      }
-
-      // Attempt to clean up any partially saved tiles from IndexedDB
-      try {
-        await db.deleteTemplateTiles(template.id);
-      } catch {
-        // Ignore cleanup errors
-      }
-
-      throw error;
-    }
-  }
-
-  /**
-   * Delete a template
-   * @param {number} index - Template index in array
-   */
-  async function deleteTemplate(index) {
-    const template = templates.value[index];
-    const templateName = template.displayName;
-
-    try {
-      // Delete tile blobs from IndexedDB
-      await db.deleteTemplateTiles(template.id);
-
-      // Remove from array
-      templates.value.splice(index, 1);
-
-      // Clear tile progress cache
-      tileProgress.value.clear();
-      refreshTiles();
-
-      await saveTemplates();
-
-      getStatusStore().handleDisplayStatus(`Successfully deleted template "${templateName}"`);
-    } catch (e) {
-      getStatusStore().handleDisplayError(`Failed to delete template. Check console for details.`);
-      throw e;
-    }
-  }
-
-  /**
-   * Set template enabled/disabled
-   * @param {number} index - Template index
-   * @param {boolean} enabled - New enabled state
-   */
-  async function setTemplateEnabled(index, enabled) {
-    if (index < 0 || index >= templates.value.length) return;
-
-    const templateName = templates.value[index].displayName;
-    templates.value[index].enabled = enabled;
+  function libraryChanged() {
     tileProgress.value.clear();
     refreshTiles();
-    await saveTemplates();
-
-    getStatusStore().handleDisplayStatus(`${enabled ? 'Enabled' : 'Disabled'} template "${templateName}"!`);
   }
 
-  /**
-   * Rename a template by index
-   * @param {number} index - Template index
-   * @param {string} newName - New display name
-   */
-  async function renameTemplate(index, newName) {
-    if (index < 0 || index >= templates.value.length) return;
-
-    templates.value[index].displayName = newName;
-    templates.value[index].updatedAt = new Date().toISOString();
-    await saveTemplates();
-
-    getStatusStore().handleDisplayStatus(`Renamed to "${newName}"`);
+  // Publish to Vue and invalidate the map only after the entire write commits.
+  async function addTemplates(entries) {
+    await loadTemplates();
+    if (error.value) throw new Error(error.value);
+    if (!entries.length) return;
+    const records = await db.addTemplates(
+      entries.map(({ template, tiles }) => ({
+        metadata: template.toJSON(),
+        chunks: tiles,
+      }))
+    );
+    templates.value.push(...records.map(Template.fromJSON));
+    libraryChanged();
   }
 
-  /**
-   * Rename a template by ID
-   * @param {string} id - Template ID
-   * @param {string} newName - New display name
-   */
-  async function renameTemplateById(id, newName) {
-    const index = templates.value.findIndex(t => t.id === id);
-    if (index === -1) {
-      throw new Error(`Template not found: ${id}`);
-    }
-    await renameTemplate(index, newName);
+  async function addTemplate(template, tiles) {
+    await addTemplates([{ template, tiles }]);
   }
 
-  /**
-   * Update template enabled state by ID
-   * @param {string} id - Template ID
-   * @param {boolean} enabled - New enabled state
-   */
+  async function deleteTemplates(ids) {
+    await db.deleteTemplates(ids);
+    templates.value = templates.value.filter((template) => !ids.includes(template.id));
+    libraryChanged();
+  }
+
+  async function deleteTemplate(index) {
+    const template = templates.value[index];
+    if (!template) return;
+    await deleteTemplates([template.id]);
+    status.handleDisplayStatus(`Successfully deleted template "${template.displayName}"`);
+  }
+
   async function updateTemplateState(id, enabled) {
-    const index = templates.value.findIndex(t => t.id === id);
-    if (index === -1) {
-      throw new Error(`Template not found: ${id}`);
+    const template = templates.value.find((t) => t.id === id);
+    if (!template) return;
+    await setTemplatesEnabled([id], enabled);
+    status.handleDisplayStatus(
+      `${enabled ? 'Enabled' : 'Disabled'} template "${template.displayName}"!`
+    );
+  }
+
+  async function setTemplatesEnabled(ids, enabled) {
+    const changes = { enabled, updatedAt: new Date().toISOString() };
+    await db.updateTemplates(ids, changes);
+    for (const template of templates.value) {
+      if (ids.includes(template.id)) Object.assign(template, changes);
     }
-    await setTemplateEnabled(index, enabled);
+    libraryChanged();
   }
 
-  /**
-   * Update template color filters
-   * @param {number} index - Template index
-   * @param {string[]} disabledColors - Array of "r,g,b" strings
-   * @param {string[]} enhancedColors - Array of "r,g,b" strings
-   */
+  async function renameTemplateById(id, displayName) {
+    const template = templates.value.find((t) => t.id === id);
+    if (!template) return;
+    const changes = { displayName, updatedAt: new Date().toISOString() };
+    await db.updateTemplates([id], changes);
+    Object.assign(template, changes);
+    status.handleDisplayStatus(`Renamed to "${displayName}"`);
+  }
+
+  // Keep fast, consecutive clicks responsive. IndexedDB commits writes in order,
+  // so the most recent successful snapshot is the rollback point on failure.
+  const colorWrites = new WeakMap();
   async function updateTemplateColors(index, disabledColors, enhancedColors) {
-    if (index < 0 || index >= templates.value.length) return;
-
-    templates.value[index].disabledColors = new Set(disabledColors);
-    templates.value[index].enhancedColors = new Set(enhancedColors);
-    templates.value[index].updatedAt = new Date().toISOString();
-    // Visibility filters do not change the recorded server pixels.
+    const template = templates.value[index];
+    if (!template) return;
+    let writes = colorWrites.get(template);
+    if (!writes) {
+      const { disabledColors, enhancedColors, updatedAt } = template;
+      writes = { saved: { disabledColors, enhancedColors, updatedAt } };
+      colorWrites.set(template, writes);
+    }
+    const changes = {
+      disabledColors: new Set(disabledColors),
+      enhancedColors: new Set(enhancedColors),
+      updatedAt: new Date().toISOString(),
+    };
+    writes.latest = changes;
+    Object.assign(template, changes);
     refreshTiles();
-    await saveTemplates();
+    try {
+      await db.updateTemplates([template.id], {
+        disabledColors: [...changes.disabledColors],
+        enhancedColors: [...changes.enhancedColors],
+        updatedAt: changes.updatedAt,
+      });
+      writes.saved = changes;
+    } catch (error) {
+      if (writes.latest === changes) {
+        Object.assign(template, writes.saved);
+        refreshTiles();
+      }
+      throw error;
+    } finally {
+      if (writes.latest === changes) colorWrites.delete(template);
+    }
   }
 
-  /**
-   * Set tile progress statistics
-   * @param {string} tileCoords - Tile coordinates as "x,y"
-   * @param {object} stats - Progress statistics
-   */
   function setTileProgress(tileCoords, stats) {
     tileProgress.value.set(tileCoords, stats);
   }
 
-  /**
-   * Clear tile progress cache
-   */
-  function clearTileProgress() {
-    tileProgress.value.clear();
-  }
-
-  /**
-   * Get template by ID
-   * @param {string} id - Template ID
-   * @returns {Template|null}
-   */
-  function getTemplateById(id) {
-    return templates.value.find(t => t.id === id) || null;
-  }
-
-  /**
-   * Set current template index
-   * @param {number} index - Template index
-   */
-  function setCurrentTemplateIndex(index) {
-    if (index >= -1 && index < templates.value.length) {
-      currentTemplateIndex.value = index;
-    }
-  }
-
   return {
-    // State
     templates,
-    currentTemplateIndex,
+    enabledTemplates,
     tileProgress,
     isLoading,
     error,
-    templatesShouldBeDrawn,
-
-    // Computed
-    enabledTemplates,
-    sortedTemplates,
-    currentTemplate,
-
-    // Actions
     loadTemplates,
-    saveTemplates,
     addTemplate,
+    addTemplates,
     deleteTemplate,
-    setTemplateEnabled,
-    renameTemplate,
+    deleteTemplates,
     renameTemplateById,
     updateTemplateState,
+    setTemplatesEnabled,
     updateTemplateColors,
     setTileProgress,
-    clearTileProgress,
-    getTemplateById,
-    setCurrentTemplateIndex
   };
 });

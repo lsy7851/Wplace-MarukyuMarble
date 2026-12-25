@@ -194,14 +194,14 @@ export function useImportExport() {
           updatedAt: new Date().toISOString()
         });
 
-        // Import tiles to IndexedDB
+        const tiles = new Map();
         for (const [tileKey, base64Data] of Object.entries(templateData.tiles)) {
           const blob = await base64ToBlob(base64Data);
-          await db.saveTile(template.id, tileKey, blob);
+          tiles.set(tileKey, blob);
         }
 
         // Add to store
-        await templateStore.addTemplate(template);
+        await templateStore.addTemplate(template, tiles);
         imported++;
       } catch {
         skipped++;
