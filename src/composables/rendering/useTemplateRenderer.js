@@ -70,9 +70,7 @@ export function useTemplateRenderer() {
 
     // Snapshot the original pixels once for progress, diagnostics and crosshairs.
     const server = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const filters = templateStore.templates[0];
-    if (!filters) return { blob: tileBlob };
-    const errorMap = createErrorMap(filters);
+    const errorMap = createErrorMap();
     const stats = createTileProgress();
     for (const { template, tileKey, coords } of matchingTemplates) {
       const chunk = await db.loadTile(template.id, tileKey);
@@ -83,8 +81,16 @@ export function useTemplateRenderer() {
         const layerCtx = layer.getContext('2d', { willReadFrequently: true });
         layerCtx.drawImage(bitmap, 0, 0);
         const image = layerCtx.getImageData(0, 0, layer.width, layer.height);
-        const enhancement = createEnhancement(filters, image, server, coords);
-        countPixelProgress(stats, server, image, coords, errorMap, enhancement);
+        const enhancement = createEnhancement(template, image, server, coords);
+        countPixelProgress(
+          stats,
+          server,
+          image,
+          coords,
+          errorMap,
+          enhancement,
+          template.disabledColors
+        );
         if (enhancement?.apply()) layerCtx.putImageData(image, 0, 0);
         ctx.drawImage(layer, coords.pixelX * drawMult, coords.pixelY * drawMult);
       } finally {
