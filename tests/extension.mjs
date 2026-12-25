@@ -92,3 +92,22 @@ export function tile(page, x, y, points = []) {
     return { width, samples };
   }, { x, y, points });
 }
+
+export async function downloadFile(page, button) {
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const data of stream) chunks.push(data);
+  return { name: download.suggestedFilename(), buffer: Buffer.concat(chunks) };
+}
+
+export async function importFile(page, data, name = 'templates.json') {
+  await page.locator('#bm-button-import').click();
+  const dialog = page.getByRole('dialog', { name: 'Import Templates' });
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    dialog.locator('#bm-import-drop').click(),
+  ]);
+  await picker.setFiles({ name, buffer: Buffer.from(JSON.stringify(data)), mimeType: 'application/json' });
+  await dialog.waitFor({state:'hidden'});
+}
