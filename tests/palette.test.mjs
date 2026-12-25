@@ -93,7 +93,7 @@ test('palette positioning and optional remaining counts follow a recreated paint
   };
   await toggleBadges();
   assert.equal(await badge.innerText(), '2');
-  const styles = await page.locator('#mm-native-palette-styles').textContent();
+  const styles = await page.locator('#mm-native-styles').textContent();
   assert.doesNotMatch(styles, /@property|@layer properties/);
   assert.equal(await badge.evaluate((el) => getComputedStyle(el).position), 'absolute');
   assert.equal(await badge.evaluate((el) => getComputedStyle(el).pointerEvents), 'none');

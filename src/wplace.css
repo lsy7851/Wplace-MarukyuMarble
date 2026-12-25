@@ -1,7 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 @reference 'tailwindcss';
 
-/* Only Wplace's own palette is outside the shadow root. Do not inject a reset. */
+/* Host controls are outside the extension shadow root. Do not inject a reset. */
+.selected-pixel ~ #bm-display-coords {
+  @apply block px-[12px] pb-[4px] text-[12px] [line-height:1.4] [font-variant-numeric:tabular-nums] select-text;
+}
+
 button[id^='color-']:has(> .bm-left-badge[data-mm-relative]) {
   @apply relative;
 }

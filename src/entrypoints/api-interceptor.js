@@ -242,6 +242,7 @@ export default defineUnlistedScript(() => {
   // 원본 fetch 저장 (페이지가 덮어쓰기 전에 즉시 저장)
   const originalFetch = window.fetch;
   let latestAccountRequest = 0;
+  let latestPixelRequest = 0;
 
   // 원본 fetch가 없으면 종료
   if (typeof originalFetch !== 'function') {
@@ -258,6 +259,7 @@ export default defineUnlistedScript(() => {
     }
     const endpoint = extractEndpoint(url);
     const accountRequest = endpoint === 'me' ? ++latestAccountRequest : null;
+    const pixelRequest = endpoint === 'pixel' ? ++latestPixelRequest : null;
     const response = await originalFetch.apply(this, args);
     const contentType = response.headers.get('content-type') || '';
 
@@ -297,6 +299,8 @@ export default defineUnlistedScript(() => {
       const x = parsedURL.searchParams.get('x');
       const y = parsedURL.searchParams.get('y');
       if (!response.ok || !path || !/^\d+$/.test(x) || !/^\d+$/.test(y)) return response;
+      const pixel = await response.clone().json().catch(() => null);
+      if (!pixel || pixelRequest !== latestPixelRequest) return response;
       const tileX = Number(path[1]), tileY = Number(path[2]);
       const pixelX = Number(x), pixelY = Number(y);
       if (isValidTileCoord(tileX, tileY, pixelX, pixelY)) {
