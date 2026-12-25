@@ -15,6 +15,8 @@ import { useUserStore } from '@/stores/userStore';
 import { useCoordinateStore } from '@/stores/coordinateStore';
 import { useStatusStore } from '@/stores/statusStore';
 import { useImageProcessing } from '@/composables/features/useImageProcessing';
+import { useSettingsStore } from '@/stores/settingsStore.js';
+import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTileCache } from '@/composables/storage/useTileCache';
 import { Template } from '@/models/Template';
 import { numberToEncoded } from '@/utils/encoding';
@@ -40,10 +42,11 @@ const userStore = useUserStore();
 const coordinateStore = useCoordinateStore();
 const statusStore = useStatusStore();
 const { createTemplateTiles } = useImageProcessing();
-const tileCache = useTileCache();
+const { paused: isPaused, stats: cacheStats } = useTileCache();
+const settings = useSettingsStore();
+const { refreshTiles } = useTileRefresh();
 
 const fileInputRef = ref(null);
-const isPaused = ref(false);
 const selectedFile = ref(null);
 const uploadFileName = ref('');
 const showManageModal = ref(false);
@@ -130,9 +133,19 @@ const handleManage = () => {
   showManageModal.value = true;
 };
 
-const handlePause = () => {
-  isPaused.value = tileCache.togglePause();
-};
+async function handlePause() {
+  const paused = !isPaused.value;
+  try {
+    const saving = settings.updateTileRefreshPaused(paused);
+    if (!paused) refreshTiles();
+    await saving;
+    statusStore.handleDisplayStatus(paused
+      ? `Tile refresh paused. Showing ${cacheStats.value.frozen} saved tiles.`
+      : 'Tile refresh resumed.');
+  } catch {
+    statusStore.handleDisplayError('Could not save the tile refresh setting.');
+  }
+}
 
 const handleColorFilter = () => {
   showColorFilterModal.value = !showColorFilterModal.value;
@@ -191,12 +204,14 @@ const handleColorFilter = () => {
       v-if="!minimized"
       id="bm-button-pause-tiles"
       class="row-start-2 col-start-3 flex min-w-0 items-center justify-center gap-1 rounded border-none px-1 py-0.5 text-[0.85rem] cursor-pointer transition-all duration-300 ease-[ease] hover:-translate-y-px"
+      :aria-pressed="isPaused"
+      :title="isPaused ? 'Resume tile updates' : 'Pause tile updates'"
       :class="isPaused
         ? 'bg-mm-success-light hover:bg-[#45a049] active:bg-[#3d8b40] focus-visible:bg-[#3d8b40]'
         : 'bg-mm-blue-btn-active hover:bg-[#f57c00] active:bg-[#ef6c00] focus-visible:bg-[#ef6c00]'"
       @click="handlePause">
-      <span class="inline-flex items-center leading-0 mm-icon" v-html="icons.pauseIcon"></span>
-      Pause
+      <span class="inline-flex items-center leading-0 mm-icon" v-html="isPaused ? icons.playIcon : icons.pauseIcon"></span>
+      {{ isPaused ? 'Resume' : 'Pause' }}
     </button>
 
     <!-- Row 3: Color Filter button (spans all 3 columns) -->

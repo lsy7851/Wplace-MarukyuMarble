@@ -15,7 +15,6 @@ import { paintColors, getColorKey, findColorByKey } from '@/utils/colorPalette.j
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
-import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 
 const unused = { totalRequired: 0, painted: 0, needsCrosshair: 0, wrong: 0, percentage: 0 };
 const fields = {
@@ -50,7 +49,6 @@ export function filterColors(colors, query, sort) {
 export const useColorFilter = createSharedComposable(() => {
   const templates = useTemplateStore();
   const status = useStatusStore();
-  const { refreshTiles } = useTileRefresh();
   const { pixelStats, aggregatedProgress } = useProgressTracking();
 
   // The renderer uses the first template's filters for every enabled layer.
@@ -77,11 +75,7 @@ export const useColorFilter = createSharedComposable(() => {
       return;
     }
     try {
-      // Invalidate synchronously with the reactive change. A request can arrive
-      // while the extension storage bridge is still writing the new filters.
-      const saving = templates.updateTemplateColors(0, disabled, enhanced);
-      refreshTiles();
-      await saving;
+      await templates.updateTemplateColors(0, disabled, enhanced);
       status.handleDisplayStatus(message);
     } catch {
       status.handleDisplayError('Could not save color filters.');

@@ -159,7 +159,11 @@
         <p class="text-xs text-mm-text-secondary mb-3 leading-[1.4] m-0">
           Cache processed tiles to reduce lag when revisiting areas. Automatically detects canvas changes.
         </p>
-        <div class="flex gap-2 p-1 bg-mm-bg-darkest rounded-lg border border-mm-bg-muted">
+        <div id="bm-cache-stats" class="mb-3 rounded-md bg-mm-bg-darkest px-3 py-2 font-mono text-xs text-mm-text-muted">
+          <div>Cache {{ cacheStats.enabled ? 'enabled' : 'disabled' }} · {{ cacheStats.size }}/{{ cacheStats.maxSize }} tiles</div>
+          <div>Session hits {{ cacheStats.hits }} · misses {{ cacheStats.misses }}</div>
+        </div>
+        <div id="bm-cache-toggle" class="flex gap-2 p-1 bg-mm-bg-darkest rounded-lg border border-mm-bg-muted">
           <BaseButton variant="toggle" :active="!tempSettings.smartCacheEnabled" @click="tempSettings.smartCacheEnabled = false">OFF</BaseButton>
           <BaseButton variant="toggle" :active="tempSettings.smartCacheEnabled" @click="tempSettings.smartCacheEnabled = true">ON</BaseButton>
         </div>
@@ -194,6 +198,7 @@ import CrosshairColorSection from '@/components/settings/CrosshairColorSection.v
 import CrosshairAlphaSection from '@/components/settings/CrosshairAlphaSection.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
+import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 
 // Props
@@ -213,6 +218,7 @@ const emit = defineEmits([ 'update:modelValue' ]);
 
 // Store
 const settingsStore = useSettingsStore();
+const { stats: cacheStats } = useTileCache();
 
 // Local state
 const isOpen = computed({

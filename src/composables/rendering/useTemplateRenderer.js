@@ -43,7 +43,7 @@ export function useTemplateRenderer() {
    * Core rendering function (without cache)
    * @param {Blob} tileBlob - Canvas tile from Wplace API
    * @param {[number, number]} tileCoords - [tileX, tileY]
-   * @returns {Promise<Blob>} Modified tile with templates overlaid
+   * @returns {Promise<{blob: Blob, progress?: object}>} Render result and observations
    */
   async function renderTileCore(tileBlob, tileCoords) {
     const [tileX, tileY] = tileCoords;
@@ -54,7 +54,7 @@ export function useTemplateRenderer() {
     const matchingTemplates = await findMatchingTemplates(tileX, tileY);
 
     if (matchingTemplates.length === 0) {
-      return tileBlob;
+      return { blob: tileBlob };
     }
 
     // STEP 2: Create canvas
@@ -73,7 +73,7 @@ export function useTemplateRenderer() {
     // Snapshot the original pixels once for progress, diagnostics and crosshairs.
     const server = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const filters = templateStore.templates[0];
-    if (!filters) return tileBlob;
+    if (!filters) return { blob: tileBlob };
     const errorMap = createErrorMap(filters);
     const stats = createTileProgress();
     for (const { template, tileKey, coords } of matchingTemplates) {
@@ -89,8 +89,7 @@ export function useTemplateRenderer() {
     }
 
     errorMap?.draw(ctx);
-    templateStore.setTileProgress(tileCoords.join(','), stats);
-    return canvas.convertToBlob({ type: 'image/png' });
+    return { blob: await canvas.convertToBlob({ type: 'image/png' }), progress: stats };
   }
 
   /**
@@ -102,22 +101,12 @@ export function useTemplateRenderer() {
    * @returns {Promise<Blob>} Modified tile with templates overlaid
    */
   async function drawTemplateOnTile(tileBlob, tileCoords) {
-    if (!templateStore.templatesShouldBeDrawn) {
+    if (!templateStore.templatesShouldBeDrawn || !templateStore.enabledTemplates.length) {
       return tileBlob;
     }
-
-    const cachedResult = tileCache.get(tileCoords, tileBlob);
-    if (cachedResult) {
-      return cachedResult;
-    }
-
-    if (tileCache.paused.value) {
-      return tileBlob;
-    }
-
-    const result = await renderTileCore(tileBlob, tileCoords);
-    tileCache.set(tileCoords, tileBlob, result);
-    return result;
+    const { blob, progress } = await tileCache.processTile(tileBlob, tileCoords, renderTileCore);
+    if (progress) templateStore.setTileProgress(tileCoords.join(','), progress);
+    return blob;
   }
 
   /**
@@ -175,12 +164,5 @@ export function useTemplateRenderer() {
     );
   }
 
-  // Register the core renderer for force refresh capability
-  tileCache.setOriginalRenderer(renderTileCore);
-
-  return {
-    drawTemplateOnTile,
-    renderTileCore,
-    tileCache,
-  };
+  return { drawTemplateOnTile };
 }

@@ -11,6 +11,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { Template } from '@/models/Template';
+import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB';
 import { useStatusStore } from '@/stores/statusStore';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
@@ -26,6 +27,7 @@ export const useTemplateStore = defineStore('template', () => {
 
   // IndexedDB composable
   const db = useIndexedDB();
+  const { refreshTiles } = useTileRefresh();
 
   // Status store (lazy loaded to avoid circular dependency)
   let statusStore = null;
@@ -111,6 +113,8 @@ export const useTemplateStore = defineStore('template', () => {
           await db.saveTile(template.id, tileKey, blob);
         }
       }
+      // Only request new map tiles after the image chunks are available.
+      refreshTiles();
     } catch (error) {
       // Rollback: Remove from templates array if save failed
       const index = templates.value.findIndex(t => t.id === template.id);
@@ -146,6 +150,7 @@ export const useTemplateStore = defineStore('template', () => {
 
       // Clear tile progress cache
       tileProgress.value.clear();
+      refreshTiles();
 
       await saveTemplates();
 
@@ -167,6 +172,7 @@ export const useTemplateStore = defineStore('template', () => {
     const templateName = templates.value[index].displayName;
     templates.value[index].enabled = enabled;
     tileProgress.value.clear();
+    refreshTiles();
     await saveTemplates();
 
     getStatusStore().handleDisplayStatus(`${enabled ? 'Enabled' : 'Disabled'} template "${templateName}"!`);
@@ -226,6 +232,7 @@ export const useTemplateStore = defineStore('template', () => {
     templates.value[index].enhancedColors = new Set(enhancedColors);
     templates.value[index].updatedAt = new Date().toISOString();
     // Visibility filters do not change the recorded server pixels.
+    refreshTiles();
     await saveTemplates();
   }
 
