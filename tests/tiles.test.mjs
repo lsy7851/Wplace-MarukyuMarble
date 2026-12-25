@@ -20,3 +20,18 @@ test('a template crossing a tile boundary survives a reload', async t => {
     width: 3000, samples: [black, white],
   });
 });
+
+test('the page has one map canvas and a single tile renderer', async t => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await page.evaluate(() => {
+    window.tileReplies = 0;
+    window.addEventListener('message', event => {
+      if (event.data?.type === 'TILE_PROCESSED') window.tileReplies++;
+    });
+  });
+  await tile(page, 101, 201);
+  assert.equal(await page.evaluate(() => window.tileReplies), 1);
+  assert.equal(await page.locator('#map canvas').count(), 1);
+  assert.equal(await page.locator('marukyu-marble-ui').count(), 1);
+});

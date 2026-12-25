@@ -13,6 +13,9 @@
  * Receives messages from API Interceptor (MAIN world) and distributes to appropriate stores
  */
 import { onMounted, onUnmounted } from 'vue';
+import { until } from '@vueuse/core';
+import { useSettingsStore } from '@/stores/settingsStore.js';
+import { useTemplateStore } from '@/stores/templateStore.js';
 import { useUserStore } from '@/stores/userStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useServerStore } from '@/stores/serverStore.js';
@@ -29,6 +32,15 @@ export function useApiMessages() {
   const coordStore = useCoordinateStore();
   const serverStore = useServerStore();
   const renderer = useTemplateRenderer();
+  const settings = useSettingsStore();
+  const ready = Promise.all([
+    useTemplateStore().loadTemplates(),
+    until(() => settings.isInitialized).toBe(true),
+  ]);
+
+  function announceReady() {
+    window.postMessage({ source: 'marukyu-marble-isolated', type: 'UI_READY' }, '*');
+  }
 
   /**
    * Handle incoming messages from MAIN world API Interceptor
@@ -41,13 +53,14 @@ export function useApiMessages() {
     const message = event.data;
 
     // Only process messages from our API Interceptor
-    if (message.source !== MESSAGE_SOURCE) return;
+    if (message?.source !== MESSAGE_SOURCE) return;
 
     const { type, data, timestamp } = message;
 
     // Distribute message to appropriate store
     switch (type) {
       case 'INTERCEPTOR_READY':
+        announceReady();
         break;
 
       case 'USER_INFO':
@@ -123,6 +136,7 @@ export function useApiMessages() {
     const { blobID, tileX, tileY, blob } = message;
 
     try {
+      await ready;
       const processedBlob = await renderer.drawTemplateOnTile(blob, [tileX, tileY]);
 
       window.postMessage({
@@ -155,6 +169,7 @@ export function useApiMessages() {
   // Setup listener on component mount
   onMounted(() => {
     window.addEventListener('message', handleMessage);
+    announceReady();
   });
 
   // Cleanup listener on component unmount

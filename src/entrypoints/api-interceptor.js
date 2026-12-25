@@ -38,6 +38,15 @@ export default defineUnlistedScript(() => {
 
   // ===== Tile processing queue (Promise-based) =====
   const tileBlobQueue = new Map();
+  let uiReady = false;
+  const pendingInfo = new Map();
+
+  // The interceptor can run before Vue mounts. Keep just the latest value per topic.
+  function notifyUI(type, data) {
+    if (uiReady) return sendToIsolated(type, data);
+    const topic = type.startsWith('USER_') ? 'user' : type;
+    pendingInfo.set(topic, { type, data });
+  }
 
   // ===== ISOLATED world로부터 메시지 수신 =====
   window.addEventListener('message', (event) => {
@@ -45,13 +54,22 @@ export default defineUnlistedScript(() => {
     if (event.source !== window) return;
 
     const message = event.data;
+    if (!message) return;
 
     // Handle messages from both ISOLATED world and Vue app (MAIN world)
     if (message.source === 'marukyu-marble-isolated') {
       // Messages from ISOLATED world (content script)
       switch (message.type) {
-        case 'INIT_SETTINGS':
-          // TODO: MAIN world에서 설정 사용
+        case 'UI_READY':
+          uiReady = true;
+          for (const { type, data } of pendingInfo.values()) sendToIsolated(type, data);
+          pendingInfo.clear();
+          for (const entry of tileBlobQueue.values()) {
+            if (entry.request) {
+              window.postMessage(entry.request, '*');
+              delete entry.request;
+            }
+          }
           break;
 
         case 'FLY_TO':
@@ -299,7 +317,7 @@ export default defineUnlistedScript(() => {
             // 사용자 정보 API
             // 로그인 상태 확인
             if (jsonData.status && jsonData.status.toString()[0] !== '2') {
-              sendToIsolated('USER_NOT_LOGGED_IN', {
+              notifyUI('USER_NOT_LOGGED_IN', {
                 status: jsonData.status
               });
               break;
@@ -325,7 +343,7 @@ export default defineUnlistedScript(() => {
               nextChargeTime = new Date(Date.now() + timeUntilNextMs).toISOString();
             }
 
-            sendToIsolated('USER_INFO', {
+            notifyUI('USER_INFO', {
               id: jsonData.id,
               name: jsonData.name,
               level: jsonData.level,
@@ -351,7 +369,7 @@ export default defineUnlistedScript(() => {
               const tileX = pathParts[0];
               const tileY = pathParts[1];
 
-              sendToIsolated('PIXEL_DATA', {
+              notifyUI('PIXEL_DATA', {
                 tileX: parseInt(tileX, 10),
                 tileY: parseInt(tileY, 10),
                 pixelX: parseInt(x, 10),
@@ -392,7 +410,7 @@ export default defineUnlistedScript(() => {
           const baseUrl = url.substring(0, url.indexOf('/tiles/') + 6); // include '/tiles'
 
           // Send base URL to ISOLATED world (only once or periodically, handled by receiver)
-          sendToIsolated('TILE_SERVER_DETECTED', {
+          notifyUI('TILE_SERVER_DETECTED', {
             url: baseUrl
           });
 
@@ -423,15 +441,13 @@ export default defineUnlistedScript(() => {
           // Get original blob and send to Vue app for processing
           clonedResponse.blob()
             .then(blob => {
-              window.postMessage({
-                source: MESSAGE_SOURCE,
-                type: 'TILE_RENDER_REQUEST',
-                blobID,
-                tileX,
-                tileY,
-                blob,
-                url
-              }, '*');
+              const entry = tileBlobQueue.get(blobID);
+              if (!entry) return;
+              const request = {
+                source: MESSAGE_SOURCE, type: 'TILE_RENDER_REQUEST', blobID, tileX, tileY, blob, url,
+              };
+              if (uiReady) window.postMessage(request, '*');
+              else entry.request = request;
             })
             .catch(error => {
               tileBlobQueue.delete(blobID);
