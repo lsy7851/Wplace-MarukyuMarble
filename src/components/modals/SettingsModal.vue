@@ -99,10 +99,17 @@
         <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
           Show a compact progress tracker below the Color Filter button.
         </div>
-        <Checkbox v-model="tempSettings.miniTrackerEnabled">
+        <Checkbox id="bm-mini-tracker-enabled" v-model="tempSettings.miniTrackerEnabled">
           <span class="text-mm-text-muted font-semibold text-[13px]">{{
               tempSettings.miniTrackerEnabled ? 'Enabled' : 'Disabled'
             }}</span>
+        </Checkbox>
+      </div>
+
+      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
+        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Top Progress Bar</h3>
+        <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled">
+          <span class="text-[13px] text-mm-text-muted">Show progress at the top of the map</span>
         </Checkbox>
       </div>
 
@@ -119,11 +126,11 @@
 
       <!-- Collapse Mini Template -->
       <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">Collapse Mini Template:</div>
+        <div class="text-sm font-semibold text-mm-text-muted mb-2">Hide Tracker When Minimized</div>
         <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-          Hide mini tracker when template section is collapsed.
+          Hide the mini tracker when the overlay is minimized.
         </div>
-        <Checkbox v-model="tempSettings.collapseMinEnabled">
+        <Checkbox id="bm-collapse-min" v-model="tempSettings.collapseMinEnabled">
           <span class="text-mm-text-muted font-semibold text-[13px]">{{
               tempSettings.collapseMinEnabled ? 'Enabled' : 'Disabled'
             }}</span>
