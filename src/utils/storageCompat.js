@@ -36,7 +36,7 @@ const pendingRequests = new Map();
 // ISOLATED world로부터의 응답 수신
 window.addEventListener('message', (event) => {
   if (event.source !== window) return;
-  if (event.data.source !== RESPONSE_SOURCE) return;
+  if (event.data?.source !== RESPONSE_SOURCE) return;
 
   const { id, success, data, error } = event.data;
 
