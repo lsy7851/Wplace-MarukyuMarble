@@ -17,7 +17,6 @@ import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 import ImportTemplatesModal from '@/components/modals/ImportTemplatesModal.vue';
-import { tileToLatLng } from '@/utils/coordinates.js';
 import { storeToRefs } from 'pinia';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTemplateStore } from '@/stores/templateStore';
@@ -43,7 +42,7 @@ const coordinateStore = useCoordinateStore();
 const settingsStoreInstance = useSettingsStore();
 const statusStore = useStatusStore();
 const { errorMapEnabled } = storeToRefs(settingsStoreInstance);
-const { navigateToLocation } = useNavigation();
+const { flyToCoordinates } = useNavigation();
 const showImport = ref(false);
 
 const handleColorConverter = () => {
@@ -54,31 +53,14 @@ const handleSearch = () => {
   locationSearchStore.toggle();
 };
 
-const handleFlyTo = async () => {
-  // Get current coordinates from store
-  const coords = coordinateStore.coordsObject;
-
-  // Check if coordinates are available
-  if (!coordinateStore.hasCoords) {
-    statusStore.handleDisplayError('Coordinates are malformed!');
-    return;
-  }
-
+async function handleFlyTo() {
+  const { tileX, tileY, pixelX, pixelY } = coordinateStore.inputCoordsObject;
   try {
-    // Convert tile/pixel coordinates to lat/lng
-    const { lat, lng } = tileToLatLng(
-      coords.tileX,
-      coords.tileY,
-      coords.pixelX,
-      coords.pixelY,
-    );
-
-    // Navigate to the location using settings-based navigation method
-    await navigateToLocation(lat, lng, 13.62);
+    await flyToCoordinates([tileX, tileY, pixelX, pixelY]);
   } catch (error) {
-    statusStore.handleDisplayError(`Failed to navigate: ${error.message}`);
+    statusStore.handleDisplayError('Failed to navigate. ' + error.message);
   }
-};
+}
 
 const { focused } = useDisplayedTemplates();
 const { saveTemplateScreenshot } = useScreenshot();

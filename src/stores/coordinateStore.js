@@ -14,6 +14,7 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { isValidTileCoord } from '@/utils/coordinates.js';
 
 export const useCoordinateStore = defineStore('coordinate', () => {
   // Detected coordinates (from canvas click)
@@ -28,24 +29,7 @@ export const useCoordinateStore = defineStore('coordinate', () => {
   const inputPixelX = ref();
   const inputPixelY = ref();
 
-  const hasCoords = computed(() => {
-    return tileX.value !== undefined && tileY.value !== undefined &&
-      pixelX.value !== undefined && pixelY.value !== undefined;
-  });
-
-  const hasInputCoords = computed(() => {
-    return inputTileX.value !== undefined && inputTileX.value !== '' &&
-      inputTileY.value !== undefined && inputTileY.value !== '' &&
-      inputPixelX.value !== undefined && inputPixelX.value !== '' &&
-      inputPixelY.value !== undefined && inputPixelY.value !== '';
-  });
-
-  const coordsObject = computed(() => ({
-    tileX: tileX.value ?? null,
-    tileY: tileY.value ?? null,
-    pixelX: pixelX.value ?? null,
-    pixelY: pixelY.value ?? null,
-  }));
+  const hasCoords = computed(() => isValidTileCoord(tileX.value, tileY.value, pixelX.value, pixelY.value));
 
   const inputCoordsObject = computed(() => ({
     tileX: inputTileX.value !== undefined && inputTileX.value !== '' ? Number(inputTileX.value) : null,
@@ -55,16 +39,7 @@ export const useCoordinateStore = defineStore('coordinate', () => {
   }));
 
   const setCoords = ({ tileX: tx, tileY: ty, pixelX: px, pixelY: py }) => {
-    // Validate coordinates
-    if (
-      typeof tx !== 'number' ||
-      typeof ty !== 'number' ||
-      typeof px !== 'number' ||
-      typeof py !== 'number'
-    ) {
-      return;
-    }
-
+    if (!isValidTileCoord(tx, ty, px, py)) return;
     tileX.value = tx;
     tileY.value = ty;
     pixelX.value = px;
@@ -110,7 +85,6 @@ export const useCoordinateStore = defineStore('coordinate', () => {
     pixelX,
     pixelY,
     hasCoords,
-    coordsObject,
     setCoords,
     clearCoords,
     // Input coordinates
@@ -118,7 +92,6 @@ export const useCoordinateStore = defineStore('coordinate', () => {
     inputTileY,
     inputPixelX,
     inputPixelY,
-    hasInputCoords,
     inputCoordsObject,
     setInputCoords,
     clearInputCoords,
