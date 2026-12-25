@@ -29,6 +29,7 @@
     "zip:firefox": "wxt zip -b firefox",
     "postinstall": "wxt prepare",
     "test": "wxt build && node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:firefox": "wxt build -b firefox && node --test tests/firefox.mjs",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/"
   },
