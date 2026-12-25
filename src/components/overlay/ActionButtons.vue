@@ -19,12 +19,14 @@ import { useNavigation } from '@/composables/ui/useNavigation.js';
 import { useImportExport } from '@/composables/features/useImportExport.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { storeToRefs } from 'pinia';
+import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTemplateStore } from '@/stores/templateStore';
 import { useScreenshot } from '@/composables/features/useScreenshot';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB';
 import IconButton from '@/components/common/IconButton.vue';
 
 const props = defineProps({
+  minimized: Boolean,
   icons: {
     type: Object,
     required: true,
@@ -221,19 +223,17 @@ const handleImport = () => {
   input.click();
 };
 
-const emit = defineEmits([ 'open-settings', 'open-wrong-pixels', 'toggle-error-map' ]);
+const emit = defineEmits(['open-settings', 'open-pixels']);
+const { refreshTiles } = useTileRefresh();
 
 const handleSettings = () => {
   emit('open-settings');
 };
 
-const handleWrongPixels = () => {
-  emit('open-wrong-pixels');
-};
-
 const handleErrorMapToggle = async () => {
-  const newState = await settingsStoreInstance.toggleErrorMapMode();
-  emit('toggle-error-map', newState);
+  const saving = settingsStoreInstance.toggleErrorMapMode();
+  refreshTiles();
+  const newState = await saving;
 
   // Status message for error map toggle
   if (newState) {
@@ -246,26 +246,32 @@ const handleErrorMapToggle = async () => {
 
 <template>
   <div id="bm-contain-buttons-action" class="shrink-0 mt-2">
-    <div class="flex flex-wrap justify-between gap-1 items-center">
+    <div
+      class="flex flex-wrap items-center gap-1"
+      :class="minimized ? 'flex-col' : 'justify-between pointer-coarse:grid pointer-coarse:grid-cols-5 pointer-coarse:justify-items-center'">
       <IconButton
+        v-if="!minimized"
         id="bm-button-convert"
         title="Template Color Converter"
         @click="handleColorConverter"
       >🎨</IconButton>
 
       <IconButton
+        v-if="!minimized"
         id="bm-search"
         title="Location Search"
         @click="handleSearch"
       >🔍</IconButton>
 
       <IconButton
+        v-if="!minimized"
         id="bm-button-flyto"
         title="Fly to current coordinates"
         @click="handleFlyTo"
       >🗺️</IconButton>
 
       <IconButton
+        v-if="!minimized"
         id="bm-button-screenshot"
         title="Screenshot current template area (auto-detects coordinates)"
         @click="handleScreenshot"
@@ -274,18 +280,26 @@ const handleErrorMapToggle = async () => {
       <IconButton
         id="bm-button-wrong-pixels"
         title="View Wrong Pixels Coordinates"
-        @click="handleWrongPixels"
+        @click="emit('open-pixels', 'wrong')"
       >❌</IconButton>
+
+      <IconButton
+        id="bm-button-missing-pixels"
+        title="View Missing Pixel Coordinates"
+        @click="emit('open-pixels', 'missing')"
+      >🔎</IconButton>
 
       <IconButton
         id="bm-button-error-map"
         title="Error Map View (Green=correct, Red=wrong)"
         :active="errorMapEnabled"
+        :aria-pressed="errorMapEnabled"
         active-class="bg-linear-to-br from-mm-success to-mm-success-dark! border-mm-success-dark! text-white! hover:from-mm-success-dark hover:to-mm-success-darker"
         @click="handleErrorMapToggle"
       >🗺️</IconButton>
 
       <IconButton
+        v-if="!minimized"
         id="bm-button-clear-storage"
         title="Clear All Storage"
         @click="handleClearStorage"
@@ -293,6 +307,7 @@ const handleErrorMapToggle = async () => {
       />
 
       <IconButton
+        v-if="!minimized"
         id="bm-button-import"
         title="Import Templates"
         @click="handleImport"
@@ -300,6 +315,7 @@ const handleErrorMapToggle = async () => {
       />
 
       <IconButton
+        v-if="!minimized"
         id="bm-button-settings-direct"
         title="Settings (Quick Access)"
         @click="handleSettings"
@@ -309,6 +325,7 @@ const handleErrorMapToggle = async () => {
 
     <!-- Footer -->
     <div
+      v-if="!minimized"
       class="mt-1.5 text-center select-text leading-3">
       <small class="text-mm-text-secondary text-[0.74em] opacity-85">
         Made by SwingTheVine, Seris0 | Fork lsy7851 | v{{ version }}
