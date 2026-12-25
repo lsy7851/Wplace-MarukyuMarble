@@ -8,6 +8,8 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { isValidTileCoord } from '@/utils/coordinates.js';
+
 /**
  * Template data model for Marukyu Marble
  * Represents a single pixel art template with all its metadata and tile data
@@ -227,12 +229,6 @@ export class Template {
    * @returns {boolean}
    */
   static validateCoordinates(tileX, tileY, pixelX, pixelY) {
-    return (
-      [tileX, tileY, pixelX, pixelY].every(Number.isInteger) &&
-      tileX >= 0 && tileX <= 2047 &&
-      tileY >= 0 && tileY <= 2047 &&
-      pixelX >= 0 && pixelX <= 999 &&
-      pixelY >= 0 && pixelY <= 999
-    );
+    return isValidTileCoord(tileX, tileY, pixelX, pixelY);
   }
 }

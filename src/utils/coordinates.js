@@ -255,14 +255,7 @@ export function isValidLatLng(lat, lng) {
  * @returns {boolean} True if valid
  */
 export function isValidTileCoord(tileX, tileY, pixelX, pixelY) {
-  if (typeof tileX !== 'number' || typeof tileY !== 'number' ||
-      typeof pixelX !== 'number' || typeof pixelY !== 'number') {
-    return false;
-  }
-
-  if (isNaN(tileX) || isNaN(tileY) || isNaN(pixelX) || isNaN(pixelY)) {
-    return false;
-  }
+  if (![tileX, tileY, pixelX, pixelY].every(Number.isInteger)) return false;
 
   const { MIN_TILE, MAX_TILE, MIN_PIXEL, MAX_PIXEL } = WPLACE_CONSTANTS;
 

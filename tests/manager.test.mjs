@@ -42,7 +42,7 @@ test('managing a template supports preview, rename cancellation, keyboard save a
   await panel.waitFor({ state: 'hidden' });
   const flights = await page.evaluate(() => window.flights);
   assert.equal(flights.length, 1);
-  assert.equal(flights[0].zoom, 13.62);
+  assert.equal(flights[0].zoom, 16);
   assert.deepEqual(flights[0].center, [0, 0]);
   assert.deepEqual(
     await page

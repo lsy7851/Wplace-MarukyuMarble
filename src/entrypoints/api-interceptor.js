@@ -29,6 +29,7 @@
  */
 
 import { defineUnlistedScript } from 'wxt/sandbox';
+import { isValidLatLng, isValidTileCoord } from '@/utils/coordinates.js';
 
 export default defineUnlistedScript(() => {
   'use strict';
@@ -223,53 +224,16 @@ export default defineUnlistedScript(() => {
     });
   })();
 
-  /**
-   * Handle flyTo request from ISOLATED world
-   * @param {Object} data - FlyTo parameters
-   * @param {number} data.lat - Latitude
-   * @param {number} data.lng - Longitude
-   * @param {number} [data.zoom=13.62] - Zoom level
-   */
-  function handleFlyTo(data) {
-    const { lat, lng, zoom = 13.62 } = data;
-
-    // Validate coordinates
-    if (typeof lat !== 'number' || typeof lng !== 'number') {
-      sendToIsolated('FLY_TO_ERROR', {
-        error: 'Invalid coordinates',
-        lat,
-        lng
-      });
-      return;
-    }
-
-    // Check if map is ready
-    if (!window.mmmap || typeof window.mmmap.flyTo !== 'function') {
-      sendToIsolated('FLY_TO_ERROR', {
-        error: 'Map not ready',
-        isMapDefined: !!window.mmmap,
-        hasFlyTo: !!(window.mmmap && typeof window.mmmap.flyTo === 'function')
-      });
-      return;
-    }
-
+  function handleFlyTo({ requestId, lat, lng, zoom = 16 } = {}) {
     try {
-      // Execute flyTo
-      window.mmmap.flyTo({
-        center: [lng, lat], // MapLibre uses [lng, lat] order
-        zoom: zoom
-      });
-
-      // Notify success
-      sendToIsolated('FLY_TO_SUCCESS', { lat, lng, zoom });
-
+      if (!isValidLatLng(lat, lng) || !Number.isFinite(zoom)) {
+        throw new Error('Invalid coordinates');
+      }
+      if (typeof window.mmmap?.flyTo !== 'function') throw new Error('Map not ready');
+      window.mmmap.flyTo({ center: [lng, lat], zoom });
+      sendToIsolated('FLY_TO_SUCCESS', { requestId, lat, lng, zoom });
     } catch (error) {
-      sendToIsolated('FLY_TO_ERROR', {
-        error: error.message,
-        lat,
-        lng,
-        zoom
-      });
+      sendToIsolated('FLY_TO_ERROR', { requestId, error: error.message });
     }
   }
 
@@ -357,29 +321,19 @@ export default defineUnlistedScript(() => {
             });
             break;
 
-          case 'pixel':
-            // 픽셀 데이터 API
-            try {
-              const urlObj = new URL(url);
-              const x = urlObj.searchParams.get('x');
-              const y = urlObj.searchParams.get('y');
-
-              // 타일 좌표 추출
-              const pathParts = urlObj.pathname.split('/').filter(s => s && !isNaN(Number(s)));
-              const tileX = pathParts[0];
-              const tileY = pathParts[1];
-
-              notifyUI('PIXEL_DATA', {
-                tileX: parseInt(tileX, 10),
-                tileY: parseInt(tileY, 10),
-                pixelX: parseInt(x, 10),
-                pixelY: parseInt(y, 10),
-                url: url
-              });
-            } catch {
-              // Ignore parse errors
+          case 'pixel': {
+            const { pathname, searchParams } = new URL(url);
+            const path = pathname.match(/\/pixel\/(\d+)\/(\d+)\/?$/);
+            const x = searchParams.get('x');
+            const y = searchParams.get('y');
+            if (!response.ok || !path || !/^\d+$/.test(x) || !/^\d+$/.test(y)) break;
+            const tileX = Number(path[1]), tileY = Number(path[2]);
+            const pixelX = Number(x), pixelY = Number(y);
+            if (isValidTileCoord(tileX, tileY, pixelX, pixelY)) {
+              notifyUI('PIXEL_DATA', { tileX, tileY, pixelX, pixelY });
             }
             break;
+          }
 
           default:
             // 기타 JSON 응답
