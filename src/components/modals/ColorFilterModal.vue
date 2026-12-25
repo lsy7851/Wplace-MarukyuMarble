@@ -26,13 +26,15 @@
             {{ viewMode === 'grid' ? '📋' : '⊞' }}
           </button>
           <button
-            :class="headerButtonClasses"
+            :class="[headerButtonClasses, compactOpen && 'ring-2 ring-mm-blue']"
+            :aria-pressed="compactOpen"
             title="Toggle Compact Color List"
             @click="handleCompactList">
             📌
           </button>
           <button
             :class="headerButtonClasses"
+            aria-label="Open settings"
             @click="handleSettings">
             <span v-html="settingsIcon"></span>
           </button>
@@ -257,6 +259,7 @@ const footerButtonClasses = [
 
 // Props
 const props = defineProps({
+  compactOpen: Boolean,
   modelValue: {
     type: Boolean,
     default: false,
