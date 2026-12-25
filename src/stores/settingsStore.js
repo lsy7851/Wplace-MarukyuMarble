@@ -158,8 +158,6 @@ export const useSettingsStore = defineStore('settings', () => {
     tileRefreshPaused: performance.tileRefreshPaused,
     smartCacheEnabled: performance.smartCacheEnabled,
     smartDetectionEnabled: performance.smartDetectionEnabled,
-    tileCacheVersion: performance.tileCacheVersion,
-    tileCacheStats: performance.tileCacheStats,
 
     // State - Error Map
     enhanceWrongColors: errorMap.enhanceWrongColors,
@@ -199,8 +197,6 @@ export const useSettingsStore = defineStore('settings', () => {
     updateTileRefreshPaused: performance.updateTileRefreshPaused,
     updateSmartCacheEnabled: performance.updateSmartCacheEnabled,
     updateSmartDetectionEnabled: performance.updateSmartDetectionEnabled,
-    updateTileCacheVersion: performance.updateTileCacheVersion,
-    updateTileCacheStats: performance.updateTileCacheStats,
 
     // Error Map Actions
     updateEnhanceWrongColors: errorMap.updateEnhanceWrongColors,

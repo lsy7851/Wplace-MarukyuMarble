@@ -34,8 +34,6 @@ export const STORAGE_KEYS = {
   TILE_REFRESH_PAUSED: `${KEY_PREFIX}TileRefreshPaused`,
   SMART_CACHE_ENABLED: `${KEY_PREFIX}SmartCacheEnabled`,
   SMART_DETECTION_ENABLED: `${KEY_PREFIX}SmartDetectionEnabled`,
-  TILE_CACHE_VERSION: `${KEY_PREFIX}TileCacheVersion`,
-  TILE_CACHE_STATS: `${KEY_PREFIX}TileCacheStats`,
 
   // Wrong color settings
   ENHANCE_WRONG_COLORS: `${KEY_PREFIX}EnhanceWrongColors`,
@@ -85,8 +83,6 @@ export const DEFAULTS = {
   tileRefreshPaused: false,
   smartCacheEnabled: true,
   smartDetectionEnabled: true,
-  tileCacheVersion: '1.0',
-  tileCacheStats: { hits: 0, misses: 0 },
 
   // Wrong color settings
   enhanceWrongColors: false,
