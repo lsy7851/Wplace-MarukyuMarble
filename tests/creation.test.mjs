@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: MPL-2.0
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extension, png, mockTiles, upload, tile } from './extension.mjs';
+
+async function records(page) {
+  return page.evaluate(async () => {
+    const read = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const db = await read(indexedDB.open('marukyu-marble'));
+    const data = await read(
+      db.transaction('templates').objectStore('templates').index('by-order').getAll()
+    );
+    db.close();
+    return data;
+  });
+}
+
+test('the four corners of a template land on the correct tiles and #deface is not paint', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await upload(
+    page,
+    await png(page, 2, 2, null, [
+      [0, 0, 'black'],
+      [1, 0, 'white'],
+      [0, 1, '#deface'],
+    ]),
+    [1, 2, 999, 999]
+  );
+  const [template] = await records(page);
+  assert.deepEqual(
+    [
+      template.imageWidth,
+      template.imageHeight,
+      template.pixelCount,
+      template.validPixelCount,
+      template.transparentPixelCount,
+    ],
+    [2, 2, 4, 3, 1]
+  );
+  assert.deepEqual(template.colorPalette, { '0,0,0': 1, '255,255,255': 1 });
+  assert.match(template.thumbnail, /^data:image\/png;base64,/);
+  assert.deepEqual(
+    (
+      await tile(page, 1, 2, [
+        [2998, 2998],
+        [2997, 2997],
+      ])
+    ).samples,
+    [
+      [0, 0, 0, 255],
+      [0, 0, 0, 0],
+    ]
+  );
+  assert.deepEqual((await tile(page, 2, 2, [[1, 2998]])).samples, [[255, 255, 255, 255]]);
+  assert.deepEqual(
+    (
+      await tile(page, 1, 3, [
+        [2997, 0],
+        [2998, 0],
+        [2998, 1],
+      ])
+    ).samples,
+    [
+      [0, 0, 0, 32],
+      [0, 0, 0, 0],
+      [0, 0, 0, 32],
+    ]
+  );
+  assert.deepEqual((await tile(page, 2, 3, [[1, 1]])).samples, [[0, 0, 0, 0]]);
+  assert.match(await page.locator('#bm-mini-tracker').innerText(), /0 \/ 2 pixels/);
+});
+
+test('confirming a duplicate reuses its order while cancellation or failure keeps the previous image', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await upload(page, await png(page, 2, 1, 'black'), [10, 11, 0, 0]);
+  await upload(page, await png(page, 1, 1, 'white'), [5, 6, 0, 0], 'other.png');
+  const before = await records(page);
+  const buffer = await png(page, 2, 1, 'white');
+  await page
+    .locator('#bm-input-file-template')
+    .setInputFiles({ name: 'fixture.png', buffer, mimeType: 'image/png' });
+  for (const [i, n] of [15, 16, 999, 0].entries())
+    await page.locator('#bm-contain-inputs input').nth(i).fill(String(n));
+  const click = async (accept) => {
+    page.once('dialog', (d) => (accept ? d.accept() : d.dismiss()));
+    await page.locator('#bm-button-create').click();
+    await page.locator('#bm-button-create[aria-busy="false"]').waitFor();
+  };
+  await click(false);
+  assert.deepEqual(await records(page), before);
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === 'template-tiles') {
+        IDBObjectStore.prototype.add = add;
+        throw new Error('replacement failure');
+      }
+      return add.apply(this, args);
+    };
+  });
+  await click(true);
+  assert.match(await page.locator('#bm-output-status').inputValue(), /replacement failure/);
+  assert.deepEqual(await records(page), before);
+  assert.deepEqual((await tile(page, 10, 11, [[1, 1]])).samples, [[0, 0, 0, 255]]);
+  await click(true);
+  const after = await records(page);
+  assert.equal(after.length, 2);
+  assert.equal(after[0].sortID, before[0].sortID);
+  assert.deepEqual(after[1], before[1]);
+  assert.deepEqual(after[0].coords, [15, 16, 999, 0]);
+  await page.reload();
+  assert.equal((await tile(page, 10, 11)).width, 1000);
+  assert.deepEqual((await tile(page, 16, 16, [[1, 1]])).samples, [[255, 255, 255, 255]]);
+});
+
+test('fractional coordinates and images beyond the map edge do not create broken tiles', async (t) => {
+  const page = await extension(t);
+  const buffer = await png(page, 2, 1, 'black');
+  await page
+    .locator('#bm-input-file-template')
+    .setInputFiles({ name: 'bounds.png', buffer, mimeType: 'image/png' });
+  for (const [i, n] of [2047, 2047, 0.5, 999].entries())
+    await page.locator('#bm-contain-inputs input').nth(i).fill(String(n));
+  await page.locator('#bm-button-create').click();
+  assert.match(await page.locator('#bm-output-status').inputValue(), /whole tile/);
+  await page.locator('#bm-input-px').fill('999');
+  await page.locator('#bm-button-create').click();
+  await page.locator('#bm-button-create[aria-busy="false"]').waitFor();
+  assert.match(await page.locator('#bm-output-status').inputValue(), /edge of the map/);
+  assert.deepEqual(await records(page), []);
+});
+
+test('all accepted raster types decode into locally generated PNG thumbnails', async (t) => {
+  const page = await extension(t);
+  const [jpeg, webp] = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 2;
+    c.height = 1;
+    c.getContext('2d').fillRect(0, 0, 2, 1);
+    return ['image/jpeg', 'image/webp'].map((type) => c.toDataURL(type).split(',')[1]);
+  });
+  const bmp = Buffer.alloc(58);
+  bmp.write('BM');
+  for (const [offset, n] of [
+    [2, 58],
+    [10, 54],
+    [14, 40],
+    [18, 1],
+    [22, 1],
+    [34, 4],
+  ])
+    bmp.writeUInt32LE(n, offset);
+  bmp.writeUInt16LE(1, 26);
+  bmp.writeUInt16LE(24, 28);
+  const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
+  for (const [format, buffer] of Object.entries({
+    bmp,
+    gif,
+    jpeg: Buffer.from(jpeg, 'base64'),
+    webp: Buffer.from(webp, 'base64'),
+    png: await png(page, 1, 1, 'white'),
+  })) {
+    const name = format + '.' + format;
+    await page
+      .locator('#bm-input-file-template')
+      .setInputFiles({ name, buffer, mimeType: 'image/' + format });
+    for (const input of await page.locator('#bm-contain-inputs input').all()) await input.fill('0');
+    await page.locator('#bm-button-create').click();
+    await page.locator('#bm-button-create[aria-busy="false"]').waitFor();
+    assert.match((await records(page)).at(-1)?.thumbnail ?? '', /^data:image\/png;base64,/, format);
+  }
+  assert.deepEqual(
+    (await records(page)).map((t) => t.displayName),
+    ['bmp', 'gif', 'jpeg', 'webp', 'png']
+  );
+});
