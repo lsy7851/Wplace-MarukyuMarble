@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extension, png, upload } from './extension.mjs';
+import { extension, png, upload, tile, mockTiles } from './extension.mjs';
 
 const palette = `<div class="fixed bottom-0" id="paint-panel" style="position:fixed;right:0;bottom:0">
   <div class="rounded-box"><header><h2>Paint</h2></header>
@@ -35,7 +35,7 @@ test('X-click exclusively enhances a native color and releases on keyup or blur'
   const checked = () =>
     menu
       .locator('input:checked')
-      .evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   await page.keyboard.down('x');
   await page.locator('#color-1 span').click();
   assert.deepEqual(await checked(), ['Enhance Black']);
@@ -64,4 +64,56 @@ test('X-click exclusively enhances a native color and releases on keyup or blur'
   ]);
   await page.locator('#bm-color-search').fill('');
   assert.deepEqual(await checked(), ['Enhance White']);
+});
+
+test('palette positioning and optional remaining counts follow a recreated paint panel', async (t) => {
+  const page = await extension(t, { html: palette });
+  await mockTiles(
+    page,
+    await png(page, 1000, 1000, null, [
+      [0, 0, 'black'],
+      [2, 0, 'white'],
+    ])
+  );
+  await upload(page, await png(page, 3, 1, 'black', [[2, 0, 'white']]), [1, 2, 0, 0]);
+  const panel = page.locator('#paint-panel');
+  const move = page.locator('#bm-button-move');
+  assert.ok((await panel.boundingBox()).y > 500);
+  await move.click();
+  assert.equal((await panel.boundingBox()).y, 0);
+  assert.match(await move.innerText(), /↓/);
+  const badge = page.locator('#color-1 .bm-left-badge');
+  assert.equal(await badge.count(), 0);
+  const toggleBadges = async () => {
+    await page.locator('#bm-button-settings-direct').click();
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await page.locator('#bm-show-left-on-color').click();
+    await settings.getByText('Apply Settings').click();
+    await settings.waitFor({ state: 'hidden' });
+  };
+  await toggleBadges();
+  assert.equal(await badge.innerText(), '2');
+  const styles = await page.locator('#mm-native-palette-styles').textContent();
+  assert.doesNotMatch(styles, /@property|@layer properties/);
+  assert.equal(await badge.evaluate((el) => getComputedStyle(el).position), 'absolute');
+  assert.equal(await badge.evaluate((el) => getComputedStyle(el).pointerEvents), 'none');
+  assert.equal(await page.locator('#color-0 .bm-left-badge').count(), 0);
+  assert.equal(await page.locator('#color-5 .bm-left-badge').innerText(), '1');
+  await tile(page, 1, 2);
+  assert.equal(await badge.innerText(), '1');
+  assert.equal(await page.locator('#color-5 .bm-left-badge').count(), 0);
+  await panel.evaluate((el, html) => {
+    el.outerHTML = html;
+  }, palette);
+  await move.waitFor();
+  assert.equal(await move.count(), 1);
+  assert.equal(await badge.count(), 1);
+  assert.equal((await panel.boundingBox()).y, 0);
+  await move.click();
+  assert.ok((await panel.boundingBox()).y > 500);
+  await page.reload();
+  await badge.waitFor();
+  assert.equal(await badge.innerText(), '2');
+  await toggleBadges();
+  assert.equal(await page.locator('.bm-left-badge').count(), 0);
 });

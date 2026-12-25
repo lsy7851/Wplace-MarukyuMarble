@@ -149,6 +149,7 @@ export const useSettingsStore = defineStore('settings', () => {
     showNextLevel: ui.showNextLevel,
     showFullCharge: ui.showFullCharge,
     showColorMenu: ui.showColorMenu,
+    showLeftOnColor: ui.showLeftOnColor,
     colorMenuHeight: ui.colorMenuHeight,
     navigationMethod: ui.navigationMethod,
     templateColorSort: ui.templateColorSort,
