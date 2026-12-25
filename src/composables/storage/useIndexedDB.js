@@ -117,7 +117,18 @@ async function addTemplates(entries) {
         await records.delete(replaceId);
         await tiles.delete(tileRange(replaceId));
       }
-      const record = { ...metadata, sortID: previous?.sortID ?? next++ };
+      // Retain an imported order when free and allocate a new one on collision.
+      let sortID = previous?.sortID ?? metadata.sortID;
+      if (
+        !Number.isSafeInteger(sortID) ||
+        sortID < 0 ||
+        sortID >= Number.MAX_SAFE_INTEGER ||
+        (!previous && (await records.index('by-order').getKey(sortID)) !== undefined)
+      ) {
+        sortID = next;
+      }
+      next = Math.max(next, sortID + 1);
+      const record = { ...metadata, sortID };
       await records.add(record);
       for (const [key, blob] of chunks) {
         if (!blob?.size) throw new Error('Empty template tile');

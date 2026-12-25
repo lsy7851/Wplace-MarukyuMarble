@@ -9,14 +9,14 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { defineProps } from 'vue';
+import { ref } from 'vue';
 import { useLocationSearchStore } from '@/stores/locationSearchStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
-import { useImportExport } from '@/composables/features/useImportExport.js';
+import ImportTemplatesModal from '@/components/modals/ImportTemplatesModal.vue';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { storeToRefs } from 'pinia';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
@@ -43,7 +43,7 @@ const settingsStoreInstance = useSettingsStore();
 const statusStore = useStatusStore();
 const { errorMapEnabled } = storeToRefs(settingsStoreInstance);
 const { navigateToLocation } = useNavigation();
-const { importFromFile } = useImportExport();
+const showImport = ref(false);
 
 const handleColorConverter = () => {
   window.open('https://pepoafonso.github.io/color_converter_wplace/', '_blank', 'noopener noreferrer');
@@ -150,27 +150,6 @@ const handleClearStorage = async () => {
   }
 };
 
-const handleImport = () => {
-  // Create hidden file input
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.json';
-
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    try {
-      const result = await importFromFile(file);
-      statusStore.handleDisplayStatus(`✅ Import Complete! Imported: ${result.imported} template(s), Skipped: ${result.skipped}`);
-    } catch (error) {
-      statusStore.handleDisplayError(`Import failed: ${error.message}`);
-    }
-  };
-
-  input.click();
-};
-
 const emit = defineEmits(['open-settings', 'open-pixels']);
 const { refreshTiles } = useTileRefresh();
 
@@ -193,6 +172,7 @@ const handleErrorMapToggle = async () => {
 </script>
 
 <template>
+  <ImportTemplatesModal v-model="showImport" />
   <div id="bm-contain-buttons-action" class="shrink-0 mt-2">
     <div
       class="flex flex-wrap items-center gap-1"
@@ -258,7 +238,7 @@ const handleErrorMapToggle = async () => {
         v-if="!minimized"
         id="bm-button-import"
         title="Import Templates"
-        @click="handleImport"
+        @click="showImport = true"
         v-html="icons.uploadIcon"
       />
 
