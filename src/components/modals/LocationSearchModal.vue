@@ -40,9 +40,6 @@ function closeAddLocationModal() {
   isAddLocationModalOpen.value = false;
 }
 
-function handleClose() {
-  locationSearchStore.close();
-}
 </script>
 
 <template>
@@ -51,8 +48,7 @@ function handleClose() {
     <BaseModal
       v-model="isOpen"
       title="🔍 Location Search"
-      :close-on-esc="!isAddLocationModalOpen"
-      @close="handleClose">
+      :close-on-esc="!isAddLocationModalOpen">
       <!-- Header Actions -->
       <template #actions>
         <button

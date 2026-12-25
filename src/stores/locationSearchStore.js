@@ -8,188 +8,100 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-/**
- * Location Search Store - Manages location search state and modal visibility
- */
+
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { searchLocation, parseNominatimResult } from '@/utils/nominatim.js';
-
-// Debounce timeout
-let searchTimeout = null;
-const DEBOUNCE_DELAY = 500; // ms
+import { searchPlaces } from '@/utils/placeSearch.js';
 
 export const useLocationSearchStore = defineStore('locationSearch', () => {
-  // Modal visibility
   const isOpen = ref(false);
-
-  // Search state
   const query = ref('');
   const results = ref([]);
   const isLoading = ref(false);
-  const error = ref(null);
-
-  // Computed
+  const error = ref('');
   const hasResults = computed(() => results.value.length > 0);
-  const hasQuery = computed(() => query.value.trim().length > 0);
+  const hasQuery = computed(() => Boolean(query.value.trim()));
 
-  /**
-   * Open location search modal
-   */
-  function open() {
-    isOpen.value = true;
+  const cache = new Map();
+  let timer;
+  let request;
+  let nextRequest = 0;
+
+  function cancelPending() {
+    clearTimeout(timer);
+    request?.abort();
+    request = undefined;
+    isLoading.value = false;
   }
 
-  /**
-   * Close location search modal
-   */
+  function clearAll() {
+    cancelPending();
+    query.value = '';
+    results.value = [];
+    error.value = '';
+  }
+
   function close() {
+    clearAll();
     isOpen.value = false;
   }
 
-  /**
-   * Toggle location search modal
-   */
-  function toggle() {
-    isOpen.value = !isOpen.value;
-  }
-
-  /**
-   * Set search query
-   * @param {string} newQuery
-   */
-  function setQuery(newQuery) {
-    query.value = newQuery;
-  }
-
-  /**
-   * Set search results
-   * @param {Array} newResults
-   */
-  function setResults(newResults) {
-    results.value = newResults;
-    error.value = null;
-  }
-
-  /**
-   * Set loading state
-   * @param {boolean} loading
-   */
-  function setLoading(loading) {
-    isLoading.value = loading;
-  }
-
-  /**
-   * Set error
-   * @param {Error|string} err
-   */
-  function setError(err) {
-    error.value = err;
-    isLoading.value = false;
-  }
-
-  /**
-   * Clear search results
-   */
-  function clearResults() {
-    results.value = [];
-    error.value = null;
-  }
-
-  /**
-   * Clear search query and results
-   */
-  function clearAll() {
-    query.value = '';
-    results.value = [];
-    error.value = null;
-    isLoading.value = false;
-  }
-
-  /**
-   * Perform location search
-   * @param {string} searchQuery - Search query
-   */
-  async function search(searchQuery) {
-    // Clear previous results if query is empty
-    if (!searchQuery || !searchQuery.trim()) {
-      clearResults();
-      return;
-    }
-
-    query.value = searchQuery;
-    isLoading.value = true;
-    error.value = null;
-
+  async function run(text) {
+    nextRequest = Date.now() + 1250;
+    const controller = new AbortController();
+    request = controller;
+    const timeout = setTimeout(() => controller.abort(), 10000);
     try {
-      const apiResults = await searchLocation(searchQuery, { limit: 5 });
-
-      // Parse results into standardized format and normalize lat/lng naming
-      const parsedResults = apiResults.map(result => {
-        const parsed = parseNominatimResult(result);
-        // Nominatim uses 'lon' but we use 'lng' consistently
-        return {
-          ...parsed,
-          lng: parsed.lon || parsed.lng,
-        };
-      });
-
-      results.value = parsedResults;
-      error.value = null;
-
-    } catch (err) {
-      error.value = err.message || 'Search failed';
-      results.value = [];
+      const places = await searchPlaces(text, controller.signal);
+      if (request !== controller) return;
+      if (cache.size >= 20) cache.delete(cache.keys().next().value);
+      cache.set(text, places);
+      results.value = places;
+    } catch {
+      if (request === controller) error.value = 'Could not search places. Press Enter to retry.';
     } finally {
-      isLoading.value = false;
+      clearTimeout(timeout);
+      if (request === controller) {
+        request = undefined;
+        isLoading.value = false;
+      }
     }
   }
 
-  /**
-   * Perform debounced search
-   * @param {string} searchQuery - Search query
-   */
-  function debouncedSearch(searchQuery) {
-    // Clear previous timeout
-    if (searchTimeout) {
-      clearTimeout(searchTimeout);
-    }
-
-    // Clear results immediately if query is empty
-    if (!searchQuery || !searchQuery.trim()) {
-      clearResults();
-      query.value = '';
+  function search(value, immediate = false) {
+    const text = value.trim();
+    if (request && query.value.trim() === text) {
+      query.value = value;
       return;
     }
-
-    // Set query immediately for UI feedback
-    query.value = searchQuery;
-
-    // Debounce actual search
-    searchTimeout = setTimeout(() => {
-      search(searchQuery);
-    }, DEBOUNCE_DELAY);
+    clearAll();
+    query.value = value;
+    if (!text) return;
+    if (cache.has(text)) {
+      results.value = cache.get(text);
+      return;
+    }
+    isLoading.value = true;
+    const delay = Math.max(immediate ? 0 : 650, nextRequest - Date.now());
+    timer = setTimeout(() => run(text), delay);
   }
 
+  function open() {
+    isOpen.value = true;
+  }
   return {
-    // Modal state
     isOpen,
     open,
     close,
-    toggle,
-
-    // Search state
+    toggle: () => (isOpen.value ? close() : open()),
     query,
     results,
     isLoading,
     error,
     hasResults,
     hasQuery,
-
-    // Actions
     search,
-    debouncedSearch,
-    clearResults,
+    cancelPending,
     clearAll,
   };
 });
