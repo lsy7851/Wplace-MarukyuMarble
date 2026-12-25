@@ -63,3 +63,19 @@ the Firefox executable to override it. The check has been run with Firefox 162.0
 The test launches a headless browser in a temporary profile, uses WebDriver BiDi to install the
 unpacked MV2 build for that session and serves local Wplace fixtures. It checks the panel styles,
 extension storage and exact tile pixels across a reload. It does not require a Firefox account.
+
+### Optional Skirk Marble compatibility check
+
+Use a local checkout of [Skirk Marble 1.0.0](https://github.com/Seris0/Wplace-SkirkMarble/tree/2a285e85e6ad76ca22b462c72de7c4e5d7631892).
+For a fresh checkout on macOS or Linux, run the following from the extension repository.
+
+```bash
+git clone https://github.com/Seris0/Wplace-SkirkMarble.git ../skirk-reference
+git -C ../skirk-reference checkout --detach 2a285e85e6ad76ca22b462c72de7c4e5d7631892
+SKIRK_SOURCE=../skirk-reference pnpm test:skirk
+```
+
+The command runs the reference template manager in an isolated Chromium fixture. It checks that
+a six-tile archive survives import, reload and export with identical PNGs. It also renders a
+new Marukyu template in Skirk across a tile boundary. The reference checkout is only used by
+this optional test.
