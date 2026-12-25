@@ -154,33 +154,19 @@ export function latLngToTile(lat, lng) {
  * parseWplaceUrl('https://wplace.live/?lat=-19.03&lng=-42.42&zoom=16')
  * // Returns: { lat: -19.03, lng: -42.42, zoom: 16 }
  */
-export function parseWplaceUrl(url) {
-  if (!url || typeof url !== 'string') {
-    return null;
-  }
-
-  try {
-    const latMatch = url.match(/lat=([^&]+)/);
-    const lngMatch = url.match(/lng=([^&]+)/);
-    const zoomMatch = url.match(/zoom=([^&]+)/);
-
-    if (!latMatch || !lngMatch) {
-      return null;
-    }
-
-    const lat = parseFloat(latMatch[1]);
-    const lng = parseFloat(lngMatch[1]);
-    const zoom = zoomMatch ? parseFloat(zoomMatch[1]) : undefined;
-
-    if (!isValidLatLng(lat, lng)) {
-      return null;
-    }
-
-    return { lat, lng, ...(zoom !== undefined && !isNaN(zoom) && { zoom }) };
-
-  } catch {
-    return null;
-  }
+export function parseWplaceUrl(value) {
+  if (!isWplaceUrl(value)) return null;
+  const params = new URL(value).searchParams;
+  const decimal = key => {
+    const text = params.get(key)?.trim();
+    if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return NaN;
+    return Number(text);
+  };
+  const lat = decimal('lat');
+  const lng = decimal('lng');
+  const zoom = decimal('zoom');
+  if (!isValidLatLng(lat, lng)) return null;
+  return { lat, lng, ...(Number.isFinite(zoom) && { zoom }) };
 }
 
 /**
@@ -272,11 +258,12 @@ export function isValidTileCoord(tileX, tileY, pixelX, pixelY) {
  * @returns {boolean} True if valid Wplace URL
  */
 export function isWplaceUrl(url) {
-  if (!url || typeof url !== 'string') {
+  try {
+    const { protocol, hostname } = new URL(url);
+    return ['http:', 'https:'].includes(protocol) && /(^|\.)wplace\.(live|lol)$/.test(hostname);
+  } catch {
     return false;
   }
-
-  return url.includes('wplace.live') || url.includes('wplace.lol');
 }
 
 // ============================================================================

@@ -9,85 +9,58 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { computed } from 'vue';
 
-const props = defineProps({
-  /**
-   * Location data
-   */
-  location: {
-    type: Object,
-    required: true,
-  },
-  /**
-   * Is location favorited
-   */
-  isFavorited: {
-    type: Boolean,
-    default: false,
-  },
-  /**
-   * Show favorite star
-   */
-  showFavorite: {
-    type: Boolean,
-    default: true,
-  },
-  /**
-   * Show remove button (for favorites list)
-   */
-  showRemove: {
-    type: Boolean,
-    default: false,
-  },
+defineProps({
+  location: { type: Object, required: true },
+  isFavorited: Boolean,
+  showRemove: Boolean,
 });
-
-const emit = defineEmits(['click', 'toggle-favorite', 'remove']);
-
-const primaryName = computed(() => props.location.primaryName || 'Unknown');
-const secondaryInfo = computed(() => props.location.secondaryInfo || '');
-const fullAddress = computed(() => props.location.fullAddress || '');
-
-function handleClick() {
-  emit('click', props.location);
-}
-
-function handleFavoriteClick(event) {
-  event.stopPropagation();
-  emit('toggle-favorite', props.location);
-}
-
-function handleRemoveClick(event) {
-  event.stopPropagation();
-  emit('remove', props.location);
-}
+defineEmits(['click', 'toggle-favorite', 'remove']);
 </script>
 
 <template>
   <div
-    class="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 bg-mm-bg-darkest/40 p-3 transition-all duration-200 ease-in-out hover:translate-x-0.5 hover:border-mm-bg-border hover:bg-mm-bg-border/55"
-    @click="handleClick">
-    <div class="min-w-0 flex-1">
-      <div class="mb-1 text-sm font-semibold text-mm-text-primary">{{ primaryName }}</div>
-      <div v-if="secondaryInfo" class="mb-0.5 text-xs text-mm-text-muted">{{ secondaryInfo }}</div>
-      <div v-if="fullAddress" class="truncate text-[11px] text-mm-text-secondary">{{ fullAddress }}</div>
-    </div>
-
-    <span
-      v-if="showFavorite"
-      class="cursor-pointer select-none text-xl text-mm-bg-light transition-all duration-200 ease-in-out hover:scale-120 hover:text-mm-warning"
-      :class="{ 'text-mm-warning': isFavorited }"
-      :title="isFavorited ? 'Remove from favorites' : 'Add to favorites'"
-      @click="handleFavoriteClick">
-      ★
-    </span>
-
-    <span
+    class="flex items-center gap-3 rounded-lg border border-white/10 bg-mm-bg-darkest/40 p-3 transition-colors hover:bg-mm-bg-border/55"
+  >
+    <button
+      type="button"
+      class="min-w-0 flex-1 cursor-pointer text-left wrap-anywhere"
+      :title="'Go to ' + location.primaryName"
+      @click="$emit('click', location)"
+    >
+      <span class="mb-1 block text-sm font-semibold text-mm-text-primary">{{
+        location.primaryName
+      }}</span>
+      <span v-if="location.secondaryInfo" class="mb-0.5 block text-xs text-mm-text-muted">{{
+        location.secondaryInfo
+      }}</span>
+      <span
+        v-if="!showRemove && location.fullAddress"
+        class="block truncate text-[11px] text-mm-text-secondary"
+        >{{ location.fullAddress }}</span
+      >
+    </button>
+    <button
       v-if="showRemove"
-      class="cursor-pointer select-none text-2xl font-bold leading-none text-mm-bg-light transition-all duration-200 ease-in-out hover:scale-120 hover:text-mm-error"
+      type="button"
+      class="size-8 shrink-0 cursor-pointer text-2xl font-bold text-mm-text-secondary hover:text-mm-error"
       title="Remove from favorites"
-      @click="handleRemoveClick">
+      :aria-label="'Remove ' + location.primaryName + ' from favorites'"
+      @click="$emit('remove', location)"
+    >
       ×
-    </span>
+    </button>
+    <button
+      v-else
+      type="button"
+      class="size-8 shrink-0 cursor-pointer text-xl transition-colors hover:text-mm-warning"
+      :class="isFavorited ? 'text-mm-warning' : 'text-mm-text-secondary'"
+      :aria-pressed="isFavorited"
+      :aria-label="isFavorited ? 'Remove from favorites' : 'Add to favorites'"
+      :title="isFavorited ? 'Remove from favorites' : 'Add to favorites'"
+      @click="$emit('toggle-favorite', location)"
+    >
+      ★
+    </button>
   </div>
 </template>

@@ -25,8 +25,13 @@ const error = computed(() => locationSearchStore.error);
 const hasQuery = computed(() => locationSearchStore.hasQuery);
 const hasResults = computed(() => locationSearchStore.hasResults);
 
-function handleLocationClick(location) {
-  navigateToLocation(parseFloat(location.lat), parseFloat(location.lon));
+async function handleLocationClick(location) {
+  try {
+    await navigateToLocation(Number(location.lat), Number(location.lon));
+    locationSearchStore.close();
+  } catch (e) {
+    locationSearchStore.error = e.message;
+  }
 }
 
 async function handleToggleFavorite(location) {

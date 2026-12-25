@@ -9,156 +9,120 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useLocationFavoritesStore } from '@/stores/locationFavoritesStore.js';
 import { parseWplaceUrl } from '@/utils/coordinates.js';
 import BaseModal from './BaseModal.vue';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    default: false,
-  },
-});
-
-const emit = defineEmits([ 'update:modelValue' ]);
-
-const favoritesStore = useLocationFavoritesStore();
-
+const open = defineModel({ type: Boolean, default: false });
+const favorites = useLocationFavoritesStore();
 const locationName = ref('');
 const locationLink = ref('');
-const locationLat = ref('');
-const locationLon = ref('');
-const linkStatus = ref(''); // 'valid', 'invalid', or ''
+const saving = ref(false);
+const parsed = computed(() => parseWplaceUrl(locationLink.value));
+const duplicate = computed(
+  () => parsed.value && favorites.isFavorited(parsed.value.lat, parsed.value.lng)
+);
 
-// Watch link input and parse coordinates
-watch(locationLink, (link) => {
-  if (!link.trim()) {
-    locationLat.value = '';
-    locationLon.value = '';
-    linkStatus.value = '';
-    return;
-  }
-
-  const parsed = parseWplaceUrl(link);
-
-  if (parsed) {
-    locationLat.value = String(parsed.lat);
-    locationLon.value = String(parsed.lng);
-    linkStatus.value = 'valid';
-  } else {
-    locationLat.value = '';
-    locationLon.value = '';
-    linkStatus.value = 'invalid';
-  }
-});
-
-function close() {
-  emit('update:modelValue', false);
-}
-
-function resetForm() {
+watch(open, () => {
   locationName.value = '';
   locationLink.value = '';
-  locationLat.value = '';
-  locationLon.value = '';
-  linkStatus.value = '';
-}
-
-function handleCancel() {
-  resetForm();
-  close();
-}
+});
 
 async function handleSave() {
   const name = locationName.value.trim();
-  const lat = locationLat.value.trim();
-  const lon = locationLon.value.trim();
-
-  if (!name || !lat || !lon) {
-    alert('Please fill all fields');
-    return;
-  }
-
-  if (isNaN(parseFloat(lat)) || isNaN(parseFloat(lon))) {
-    alert('Please enter valid coordinates');
-    return;
-  }
-
-  const locationData = {
-    lat: lat,
-    lon: lon,
+  if (saving.value || !name || !parsed.value || duplicate.value) return;
+  const { lat, lng } = parsed.value;
+  saving.value = true;
+  const saved = await favorites.addFavorite({
+    lat,
+    lon: lng,
     primaryName: name,
-    secondaryInfo: `Custom Location (${lat}, ${lon})`,
-    fullAddress: '',
-  };
-
-  await favoritesStore.addFavorite(locationData);
-  resetForm();
-  close();
+    secondaryInfo: `Custom Location (${lat}, ${lng})`,
+  });
+  saving.value = false;
+  if (saved) open.value = false;
 }
-
-// Reset form when modal closes
-watch(() => props.modelValue, (isOpen) => {
-  if (!isOpen) {
-    resetForm();
-  }
-});
 </script>
 
 <template>
   <BaseModal
-    :model-value="modelValue"
+    v-model="open"
     title="Add Custom Location"
-    @update:model-value="emit('update:modelValue', $event)">
-    <div class="flex flex-col gap-4">
+    :show-close="!saving"
+    :close-on-esc="!saving"
+  >
+    <form class="flex flex-col gap-4" @submit.prevent="handleSave">
       <!-- Name Input -->
       <div class="flex flex-col gap-1.5">
-        <label class="text-[13px] font-semibold text-mm-text-muted" for="location-name">Name:</label>
+        <label class="text-[13px] font-semibold text-mm-text-muted" for="location-name"
+          >Name:</label
+        >
         <BaseInput
           id="location-name"
           v-model="locationName"
-          placeholder="e.g., My House, My Art, Work" />
+          placeholder="e.g., My House, My Art, Work"
+        />
       </div>
 
       <!-- Link Input -->
       <div class="flex flex-col gap-1.5">
-        <label class="text-[13px] font-semibold text-mm-text-muted" for="location-link">Paste wplace.live link:</label>
+        <label class="text-[13px] font-semibold text-mm-text-muted" for="location-link"
+          >Paste wplace.live link:</label
+        >
         <BaseInput
           id="location-link"
           v-model="locationLink"
-          placeholder="https://wplace.live/?lat=-19.037&lng=-42.420&zoom=16" />
+          placeholder="https://wplace.live/?lat=-19.037&lng=-42.420&zoom=16"
+        />
       </div>
 
       <!-- Coordinates (read-only) -->
       <div class="flex flex-row gap-3">
         <div class="min-w-0 flex-1 flex flex-col gap-1.5">
-          <label class="text-[13px] font-semibold text-mm-text-muted" for="location-lat">Latitude:</label>
+          <label class="text-[13px] font-semibold text-mm-text-muted" for="location-lat"
+            >Latitude:</label
+          >
           <BaseInput
             id="location-lat"
-            v-model="locationLat"
-            :class="{ 'border-green-500! text-green-400!': linkStatus === 'valid', 'border-mm-error! text-red-400!': linkStatus === 'invalid' }"
+            :model-value="parsed?.lat ?? ''"
             placeholder="e.g., -23.5506507"
-            readonly />
+            readonly
+          />
         </div>
         <div class="min-w-0 flex-1 flex flex-col gap-1.5">
-          <label class="text-[13px] font-semibold text-mm-text-muted" for="location-lon">Longitude:</label>
+          <label class="text-[13px] font-semibold text-mm-text-muted" for="location-lon"
+            >Longitude:</label
+          >
           <BaseInput
             id="location-lon"
-            v-model="locationLon"
-            :class="{ 'border-green-500! text-green-400!': linkStatus === 'valid', 'border-mm-error! text-red-400!': linkStatus === 'invalid' }"
+            :model-value="parsed?.lng ?? ''"
             placeholder="e.g., -46.6333824"
-            readonly />
+            readonly
+          />
         </div>
       </div>
 
-      <!-- Buttons -->
-      <div class="flex gap-3 justify-end mt-2">
-        <BaseButton variant="secondary" @click="handleCancel">Cancel</BaseButton>
-        <BaseButton variant="success" @click="handleSave">Save to Favorites</BaseButton>
+      <p v-if="locationLink && !parsed" role="alert" class="text-sm text-red-300">
+        Enter a Wplace link with a valid latitude and longitude.
+      </p>
+      <p v-else-if="duplicate" role="alert" class="text-sm text-mm-warning">
+        This location is already in your favorites.
+      </p>
+      <p v-else-if="favorites.error" role="alert" class="text-sm text-red-300">
+        {{ favorites.error }}
+      </p>
+      <div class="mt-2 flex flex-wrap justify-end gap-3">
+        <BaseButton variant="secondary" :disabled="saving" @click="open = false">Cancel</BaseButton>
+        <BaseButton
+          type="submit"
+          variant="success"
+          :disabled="saving || !parsed || !locationName.trim() || duplicate"
+          >Save to Favorites</BaseButton
+        >
       </div>
-    </div>
+    </form>
   </BaseModal>
 </template>
