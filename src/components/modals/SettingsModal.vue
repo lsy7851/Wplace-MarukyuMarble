@@ -175,6 +175,13 @@
           <span class="text-[13px] text-mm-text-muted">Log tile processing times in the browser console</span>
         </Checkbox>
       </div>
+      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
+        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Smart Template Detection</h3>
+        <Checkbox id="bm-smart-detection" v-model="tempSettings.smartDetectionEnabled">
+          <span class="text-[13px] text-mm-text-muted">Focus on a single visible template</span>
+        </Checkbox>
+        <p class="mt-2 text-xs text-mm-text-secondary">Progress, colors, pixel locations and screenshots follow the visible template. Otherwise, progress covers all enabled templates.</p>
+      </div>
       <!-- Smart Tile Cache -->
       <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
         <h3 class="text-sm font-semibold text-mm-text-muted mb-2 m-0">Tile Cache</h3>

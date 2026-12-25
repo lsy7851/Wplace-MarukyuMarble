@@ -11,7 +11,7 @@
 
 import { computed } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
-import { useTemplateStore } from '@/stores/templateStore.js';
+import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useColorFilterStore } from '@/stores/colorFilterStore.js';
 
 function percentage(painted, required) {
@@ -21,14 +21,13 @@ function percentage(painted, required) {
 }
 
 export const useProgressTracking = createSharedComposable(() => {
-  const templateStore = useTemplateStore();
+  const { tracked, progress } = useDisplayedTemplates();
   const preferences = useColorFilterStore();
 
   const pixelStats = computed(() => {
     // Palette totals include work in tiles that have not been visited yet.
     const stats = Object.create(null);
-    for (const template of templateStore.templates) {
-      if (!template.enabled) continue;
+    for (const template of tracked.value) {
       for (const [key, value] of Object.entries(template.colorPalette)) {
         // #deface is a checkerboard marker, not a paint target.
         if (key === '222,250,206' || key === 'transparent') continue;
@@ -39,8 +38,8 @@ export const useProgressTracking = createSharedComposable(() => {
       }
     }
 
-    // Each tile already combines all templates. Count each observation once.
-    for (const tile of templateStore.tileProgress.values()) {
+    // Count only observations belonging to the tracked template(s).
+    for (const tile of progress.value.values()) {
       for (const [key, observed] of Object.entries(tile.colorBreakdown)) {
         const color = stats[key];
         if (!color) continue;

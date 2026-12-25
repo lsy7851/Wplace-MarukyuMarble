@@ -13,7 +13,7 @@
 import { computed, ref } from 'vue';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import ColorSwatch from '@/components/common/ColorSwatch.vue';
-import { useTemplateStore } from '@/stores/templateStore.js';
+import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
@@ -24,7 +24,7 @@ const props = defineProps({
   kind: { type: String, required: true, validator: value => ['wrong', 'missing'].includes(value) },
   mobileMode: Boolean,
 });
-const templates = useTemplateStore();
+const { tracked, progress } = useDisplayedTemplates();
 const coordinates = useCoordinateStore();
 const status = useStatusStore();
 const { flyToCoordinates } = useNavigation();
@@ -35,7 +35,7 @@ const locations = computed(() => {
   if (!open.value) return [];
   const field = props.kind === 'wrong' ? 'firstWrongPixel' : 'firstMissingPixel';
   const rows = [];
-  for (const [tile, stats] of templates.tileProgress) {
+  for (const [tile, stats] of progress.value) {
     const [tileX, tileY] = tile.split(',').map(Number);
     for (const [key, color] of Object.entries(stats.colorBreakdown)) {
       const count = color[props.kind];
@@ -81,10 +81,10 @@ async function navigate(row) {
     </template>
 
     <div class="text-sm text-mm-text-secondary">
-      <p v-if="!templates.templates.some(template => template.enabled)" class="py-4 text-center">
+      <p v-if="!tracked.length" class="py-4 text-center">
         Create or enable a template to inspect pixels.
       </p>
-      <p v-else-if="!templates.tileProgress.size" class="py-4 text-center">
+      <p v-else-if="!progress.size" class="py-4 text-center">
         Move the map to an enabled template to load its tiles.
       </p>
       <p v-else-if="!locations.length" class="py-4 text-center">

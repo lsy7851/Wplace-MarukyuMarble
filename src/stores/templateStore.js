@@ -19,6 +19,7 @@ import { useStatusStore } from '@/stores/statusStore.js';
 export const useTemplateStore = defineStore('template', () => {
   const templates = ref([]);
   const tileProgress = ref(new Map());
+  const lastTile = ref(null);
   const isLoading = ref(false);
   const error = ref(null);
   const db = useIndexedDB();
@@ -47,6 +48,7 @@ export const useTemplateStore = defineStore('template', () => {
   }
 
   function libraryChanged() {
+    lastTile.value = null;
     tileProgress.value.clear();
     refreshTiles();
   }
@@ -156,13 +158,16 @@ export const useTemplateStore = defineStore('template', () => {
   }
 
   function setTileProgress(tileCoords, stats) {
-    tileProgress.value.set(tileCoords, stats);
+    // A cache hit has no new sample but still tells us which tile is displayed.
+    if (stats) tileProgress.value.set(tileCoords, stats);
+    lastTile.value = tileCoords;
   }
 
   return {
     templates,
     enabledTemplates,
     tileProgress,
+    lastTile,
     isLoading,
     error,
     loadTemplates,

@@ -12,6 +12,7 @@
     v-else-if="shouldShow"
     id="bm-mini-tracker"
     class="bg-[linear-gradient(135deg,#1e293b,#334155)] border border-mm-bg-muted rounded-xl px-4 py-3 mt-2 mm-short:py-2 mm-short:gap-1 mm-short:mt-1 text-mm-text-primary font-sans shadow-[0_4px_12px_rgba(0,0,0,0.3)] w-full text-[0.85rem] grid grid-cols-1 grid-rows-[auto_auto_auto_auto] gap-[6px] tracking-[-0.01em] box-border select-none cursor-default transition-all duration-200 ease-[cubic-bezier(0.4,0,0.2,1)] relative overflow-hidden before:absolute before:inset-0 before:pointer-events-none before:bg-[linear-gradient(135deg,rgba(59,130,246,0.1),rgba(16,185,129,0.1))] before:opacity-0 before:transition-opacity before:duration-200 before:ease-[ease] hover:before:opacity-100 hover:-translate-y-0.5 hover:shadow-[0_8px_25px_rgba(0,0,0,0.4)]">
+    <div v-if="focused && templates.enabledTemplates.length > 1" :title="focused.displayName" class="truncate text-xs font-semibold text-mm-blue-light">{{ focused.displayName }}</div>
     <div class="text-base font-bold w-full text-left text-mm-text-primary tracking-[-0.02em] leading-[1.2] relative z-1">
       {{ progressTitle }}
     </div>
@@ -40,6 +41,8 @@ import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import ProgressBar from '@/components/common/ProgressBar.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
+import { useTemplateStore } from '@/stores/templateStore.js';
+import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 
 // Props
@@ -52,6 +55,8 @@ const props = defineProps({
 
 // Stores
 const settingsStore = useSettingsStore();
+const templates = useTemplateStore();
+const { focused } = useDisplayedTemplates();
 
 // Progress tracking composable
 const { aggregatedProgress, formatNumber } = useProgressTracking();

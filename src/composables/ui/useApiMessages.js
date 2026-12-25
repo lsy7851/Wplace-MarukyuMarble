@@ -15,6 +15,7 @@
 import { onMounted, onUnmounted } from 'vue';
 import { until } from '@vueuse/core';
 import { useSettingsStore } from '@/stores/settingsStore.js';
+import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useUserStore } from '@/stores/userStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
@@ -33,6 +34,7 @@ export function useApiMessages() {
   const serverStore = useServerStore();
   const renderer = useTemplateRenderer();
   const settings = useSettingsStore();
+  const { connectMap } = useDisplayedTemplates();
   const ready = Promise.all([
     useTemplateStore().loadTemplates(),
     until(() => settings.isInitialized).toBe(true),
@@ -61,6 +63,10 @@ export function useApiMessages() {
     switch (type) {
       case 'INTERCEPTOR_READY':
         announceReady();
+        break;
+
+      case 'MAP_READY':
+        connectMap();
         break;
 
       case 'USER_INFO':
@@ -137,6 +143,7 @@ export function useApiMessages() {
 
     try {
       await ready;
+      connectMap();
       const start = performance.now();
       const processedBlob = await renderer.drawTemplateOnTile(blob, [tileX, tileY]);
       if (settings.debugLoggingEnabled) {
@@ -173,6 +180,7 @@ export function useApiMessages() {
 
   // Setup listener on component mount
   onMounted(() => {
+    connectMap();
     window.addEventListener('message', handleMessage);
     announceReady();
   });
