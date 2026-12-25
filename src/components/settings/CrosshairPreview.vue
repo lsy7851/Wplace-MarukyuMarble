@@ -1,74 +1,3 @@
-<template>
-  <div class="flex flex-col items-center gap-3">
-    <div
-      ref="previewRef"
-      class="relative flex size-15 items-center justify-center rounded-xl border-2 border-mm-bg-light shadow-[0_4px_12px_rgba(0,0,0,0.4)] transition-all duration-200 ease-in-out hover:scale-105 hover:shadow-[0_6px_20px_rgba(0,0,0,0.6)]"
-      :style="{ background: backgroundColor }">
-      <!-- Crosshair pattern -->
-      <div
-        class="grid h-full w-full gap-px bg-black/10"
-        :class="enhancedSize ? 'grid-cols-5 grid-rows-5' : 'grid-cols-3 grid-rows-3'">
-        <!-- Standard 3x3 pattern or Enhanced 5x5 pattern -->
-        <template v-if="!enhancedSize">
-          <!-- Row 1 -->
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-
-          <!-- Row 2 -->
-          <div :style="{ background: pixelColor }"></div>
-          <div class="box-border border-2 border-white/40 bg-black"></div>
-          <div :style="{ background: pixelColor }"></div>
-
-          <!-- Row 3 -->
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-        </template>
-
-        <template v-else>
-          <!-- Enhanced 5x5 pattern -->
-          <!-- Row 1 -->
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-
-          <!-- Row 2 -->
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-
-          <!-- Row 3 (center row) -->
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div class="box-border border-2 border-white/40 bg-black"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: pixelColor }"></div>
-
-          <!-- Row 4 -->
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-
-          <!-- Row 5 -->
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: pixelColor }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-          <div :style="{ background: borderEnabled ? borderColor : 'transparent' }"></div>
-        </template>
-      </div>
-    </div>
-    <div class="text-base font-bold tracking-tight text-mm-text-primary">{{ color.name }}</div>
-  </div>
-</template>
-
 <script setup>
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
@@ -80,37 +9,44 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+
 import { computed } from 'vue';
 
 const props = defineProps({
-  color: {
-    type: Object,
-    required: true,
-    validator: (value) => {
-      return value.rgb && Array.isArray(value.rgb) && value.rgb.length === 3 && typeof value.alpha === 'number';
-    },
-  },
-  border: {
-    type: Boolean,
-    default: false,
-  },
-  enhancedSize: {
-    type: Boolean,
-    default: false,
-  },
+  color: { type: Object, required: true },
+  border: Boolean,
+  enhancedSize: Boolean,
 });
 
-// Computed color values
-const pixelColor = computed(() => {
+const size = computed(() => props.enhancedSize ? 5 : 3);
+const pixels = computed(() => {
+  const center = Math.floor(size.value / 2);
   const { rgb, alpha } = props.color;
-  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha / 255})`;
-});
-
-const borderColor = computed(() => {
-  return 'rgba(0, 100, 255, 0.8)'; // Blue borders
-});
-
-const backgroundColor = computed(() => {
-  return '#475569'; // Slate-600
+  const color = `rgba(${rgb.join(',')}, ${alpha / 255})`;
+  return Array.from({ length: size.value ** 2 }, (_, index) => {
+    const x = Math.abs(index % size.value - center);
+    const y = Math.abs(Math.floor(index / size.value) - center);
+    if (!x && !y) return 'black';
+    if (!x || !y) return color;
+    if (x === 1 && y === 1 && props.border) return 'rgba(0,100,255,0.784)';
+    return 'transparent';
+  });
 });
 </script>
+
+<template>
+  <div class="flex flex-col items-center gap-3">
+    <div
+      id="bm-crosshair-preview"
+      class="grid size-15 gap-px overflow-hidden rounded-xl border-2 border-mm-bg-light bg-[#475569] shadow-md"
+      :class="enhancedSize ? 'grid-cols-5 grid-rows-5' : 'grid-cols-3 grid-rows-3'"
+      aria-hidden="true">
+      <div
+        v-for="(background, index) in pixels"
+        :key="index"
+        :style="{ background }"
+        :class="{ 'border-2 border-white/40': background === 'black' }" />
+    </div>
+    <div class="text-base font-bold tracking-tight text-mm-text-primary">{{ color.name }}</div>
+  </div>
+</template>

@@ -4,6 +4,7 @@
 
     <div class="flex flex-col gap-3">
       <input
+        aria-label="Crosshair opacity"
         :value="alpha"
         type="range"
         min="50"

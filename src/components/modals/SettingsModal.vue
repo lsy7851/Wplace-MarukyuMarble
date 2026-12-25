@@ -36,7 +36,7 @@
         <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
           Add subtle borders around corner pixels of the crosshair
         </div>
-        <Checkbox v-model="tempSettings.crosshairBorder">
+        <Checkbox id="bm-crosshair-border" v-model="tempSettings.crosshairBorder">
           <span class="text-mm-text-muted font-semibold text-[13px]">{{
               tempSettings.crosshairBorder ? 'Enabled' : 'Disabled'
             }}</span>
@@ -61,9 +61,9 @@
       <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
         <div class="text-sm font-semibold text-mm-text-muted mb-2">Crosshair Size:</div>
         <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-          Make crosshair 5x larger, extending beyond pixel boundaries
+          Extend crosshair arms beyond the target pixel
         </div>
-        <Checkbox v-model="tempSettings.crosshairEnhancedSize">
+        <Checkbox id="bm-crosshair-size" v-model="tempSettings.crosshairEnhancedSize">
           <span class="text-mm-text-muted font-semibold text-[13px]">{{
               tempSettings.crosshairEnhancedSize ? 'Enabled' : 'Disabled'
             }}</span>
@@ -81,7 +81,8 @@
             <input
               v-model.number="tempSettings.crosshairRadius"
               class="mm-slider min-w-0 flex-1 h-1.5 rounded-sm outline-none appearance-none bg-linear-to-r from-mm-bg-muted to-mm-bg-light cursor-pointer"
-              max="512"
+              max="32"
+              aria-label="Crosshair radius"
               min="12"
               type="range" />
             <div
@@ -198,6 +199,7 @@ import CrosshairColorSection from '@/components/settings/CrosshairColorSection.v
 import CrosshairAlphaSection from '@/components/settings/CrosshairAlphaSection.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
+import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 
@@ -219,6 +221,7 @@ const emit = defineEmits([ 'update:modelValue' ]);
 // Store
 const settingsStore = useSettingsStore();
 const { stats: cacheStats } = useTileCache();
+const { refreshTiles } = useTileRefresh();
 
 // Local state
 const isOpen = computed({
@@ -334,7 +337,11 @@ function handleCancel() {
  */
 async function handleApply() {
   try {
-    await settingsStore.applySettings(tempSettings.value);
+    const renderingChanged = ['crosshairColor', 'crosshairBorder', 'crosshairEnhancedSize', 'crosshairRadius']
+      .some(key => JSON.stringify(tempSettings.value[key]) !== JSON.stringify(originalSettings.value[key]));
+    const saving = settingsStore.applySettings(tempSettings.value);
+    if (renderingChanged) refreshTiles();
+    await saving;
     isOpen.value = false;
   } catch {
     alert('Failed to apply settings. Please try again.');

@@ -61,7 +61,7 @@ export const DEFAULTS = {
   },
   crosshairBorder: false,
   crosshairEnhancedSize: false,
-  crosshairRadius: 256,
+  crosshairRadius: 16,
 
   // UI
   miniTrackerEnabled: true,
