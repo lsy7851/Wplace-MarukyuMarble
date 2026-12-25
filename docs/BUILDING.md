@@ -43,3 +43,13 @@ Output will be in `.output/chrome-mv3/`.
 pnpm dev:firefox      # Development
 pnpm build:firefox    # Production
 ```
+
+## Browser regression tests
+
+Use Node 22 and install the development dependencies with `pnpm install --frozen-lockfile`.
+Install the matching test browser once with `pnpm exec playwright install chromium`.
+Run `pnpm test` to build the Chrome extension and test it in disposable Chromium profiles.
+
+Tests serve local HTML and PNG fixtures, block external requests and exercise the extension through
+its actual UI and intercepted tile responses. They require no Wplace account. For a focused rerun
+after building, use `node --test tests/tiles.test.mjs`.

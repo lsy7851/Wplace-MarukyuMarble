@@ -28,6 +28,7 @@
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
     "postinstall": "wxt prepare",
+    "test": "wxt build && node --test --test-concurrency=1 tests/*.test.mjs",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/"
   },
@@ -37,6 +38,7 @@
     "esbuild": "^0.25.0",
     "jsdoc": "^4.0.4",
     "minami": "^1.2.3",
+    "playwright": "1.62.1",
     "prettier": "^3.8.1",
     "tailwindcss": "^4.2.2",
     "terser": "^5.43.1",
