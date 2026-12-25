@@ -129,6 +129,7 @@ export function createUiSettings(saveSetting) {
     showNextLevel.value = DEFAULTS.showNextLevel;
     showFullCharge.value = DEFAULTS.showFullCharge;
     showColorMenu.value = DEFAULTS.showColorMenu;
+    colorMenuHeight.value = DEFAULTS.colorMenuHeight;
     navigationMethod.value = DEFAULTS.navigationMethod;
     templateColorSort.value = DEFAULTS.templateColorSort;
     compactSort.value = DEFAULTS.compactSort;

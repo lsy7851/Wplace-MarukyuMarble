@@ -2,7 +2,7 @@
   <!-- Grid View Item -->
   <div
     v-if="!listView"
-    class="relative box-border border-3 flex h-30 w-full flex-col items-center justify-center overflow-hidden rounded-lg p-[12px_8px_16px_8px] text-center transition-all duration-200 ease-in-out"
+    class="relative box-border border-3 flex min-h-30 w-full flex-col items-center justify-center overflow-hidden rounded-lg p-[12px_8px_16px_8px] text-center transition-all duration-200 ease-in-out"
     :class="color.isDisabled ? 'border-mm-red' : 'border-mm-success-light'"
     :style="{ background: `rgb(${color.colorInfo.rgb.join(',')})` }">
     <!-- Controls Container -->
@@ -67,7 +67,7 @@
   <!-- List View Item -->
   <div
     v-else
-    class="relative flex border-2 min-h-12.5 items-center gap-3 rounded-lg bg-white/5 p-[8px_12px] transition-all duration-200 ease-in-out hover:bg-white/8"
+    class="relative flex border-2 min-h-12.5 items-center gap-3 @max-[340px]:gap-2 @max-[340px]:px-2 rounded-lg bg-white/5 p-[8px_12px] transition-all duration-200 ease-in-out hover:bg-white/8"
     :class="color.isDisabled ? 'border-mm-red opacity-60' : 'border-mm-success-light'">
     <!-- Color Swatch -->
     <ColorSwatch :rgb="color.colorInfo.rgb" size="lg" />
@@ -75,9 +75,9 @@
     <!-- Info Container -->
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <!-- Top Row: Name + Main Stats -->
-      <div class="flex items-center gap-2">
-        <div class="text-[0.9em] font-semibold text-mm-text-primary">{{ color.colorInfo.name }}</div>
-        <div v-if="color.stats.totalRequired > 0" class="whitespace-nowrap text-[0.8em] text-mm-text-muted">
+      <div class="flex flex-wrap items-center gap-x-2">
+        <div class="wrap-anywhere text-[0.9em] font-semibold text-mm-text-primary">{{ color.colorInfo.name }}</div>
+        <div v-if="color.stats.totalRequired > 0" class="wrap-anywhere text-[0.8em] text-mm-text-muted">
           {{ color.stats.painted.toLocaleString() }}/{{ color.stats.totalRequired.toLocaleString() }} ({{ color.stats.percentage }}%)
         </div>
         <div v-else class="text-[0.8em] text-mm-text-secondary">Not Used</div>
@@ -95,7 +95,7 @@
     </div>
 
     <!-- Controls Container -->
-    <div class="z-2 flex shrink-0 items-center gap-2">
+    <div class="z-2 flex shrink-0 items-center gap-2 @max-[340px]:gap-1">
       <!-- Premium Icon -->
       <div v-if="!color.colorInfo.free" class="text-sm opacity-80">💧</div>
 

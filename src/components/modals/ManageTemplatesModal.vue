@@ -189,7 +189,7 @@ function formatPixelCount(template) {
     title="Manage Templates"
     @update:model-value="$emit('update:modelValue', $event)">
     <!-- Template List -->
-    <div class="mm-scrollbar [--mm-scroll-size:8px] flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
+    <div class="@container flex flex-col gap-3">
       <div
         v-if="templateStore.templates.length === 0"
         class="text-center py-10 px-5 text-mm-text-secondary">
@@ -200,7 +200,7 @@ function formatPixelCount(template) {
       <div
         v-for="template in templateStore.templates"
         :key="template.id"
-        class="flex justify-between items-center p-4 bg-mm-bg-border rounded-xl border border-mm-bg-muted gap-4">
+        class="flex flex-col @min-[380px]:flex-row @min-[380px]:items-center justify-between p-4 bg-mm-bg-border rounded-xl border border-mm-bg-muted gap-4">
         <!-- Template Info -->
         <div class="flex-1 min-w-0">
           <!-- Name Row with Rename -->
@@ -222,7 +222,7 @@ function formatPixelCount(template) {
             <input
               v-else
               v-model="editingTemplateName"
-              class="w-full font-semibold text-[1em] text-mm-text-primary border border-mm-bg-muted bg-[#1f2937] rounded-md px-2.5 py-1.5 outline-none focus:border-mm-blue focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2)]"
+              class="min-w-0 flex-1 font-semibold text-[1em] text-mm-text-primary border border-mm-bg-muted bg-[#1f2937] rounded-md px-2.5 py-1.5 outline-none focus:border-mm-blue focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2)]"
               type="text"
               @blur="finishRename(template, true)"
               @keydown="handleRenameKeydown($event, template)"
@@ -241,7 +241,7 @@ function formatPixelCount(template) {
         </div>
 
         <!-- Template Actions -->
-        <div class="flex gap-2 items-center shrink-0">
+        <div class="flex flex-wrap gap-2 items-center justify-end shrink-0">
           <!-- Export Button -->
           <BaseButton variant="action-success" title="Export this template as JSON" @click="handleExportTemplate(template)">
             <span v-html="icons.exportIcon"></span>

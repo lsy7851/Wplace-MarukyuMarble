@@ -34,7 +34,7 @@ defineEmits(['click']);
     :class="[
       // Base: square icon button
       'inline-flex items-center justify-center shrink-0',
-      'size-6 p-0 rounded',
+      'size-6 pointer-coarse:size-7 p-0 rounded',
       'border border-white',
       'bg-mm-blue-btn hover:bg-mm-blue-btn-hover active:bg-mm-blue-btn-active',
       'cursor-pointer text-inherit',

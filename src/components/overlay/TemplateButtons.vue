@@ -140,8 +140,8 @@ const handleColorFilter = () => {
   <div
     id="bm-contain-buttons-template"
     :class="minimized
-      ? 'absolute top-full left-1/2 -translate-x-1/2 mt-[12px] z-9002'
-      : 'grid grid-cols-3 grid-rows-[auto_auto_auto_auto] items-stretch gap-1 mt-2'">
+      ? 'flex justify-center mt-1'
+      : 'grid grid-cols-3 items-stretch gap-1 mt-2 max-[340px]:text-sm'">
     <!-- Upload Template Button (Row 1 - spans all 3 columns) -->
     <div class="col-span-3 row-start-1">
       <BaseButton
@@ -150,9 +150,7 @@ const handleColorFilter = () => {
         class="w-full h-full box-border"
         @click="handleUploadClick">
         <span v-html="icons.uploadIcon"></span>
-        <template v-if="uploadFileName">
-          {{ uploadFileName }}
-        </template>
+        <span v-if="uploadFileName" class="truncate" :title="uploadFileName">{{ uploadFileName }}</span>
         <template v-else>
           Upload Template
         </template>
@@ -206,7 +204,7 @@ const handleColorFilter = () => {
         ? 'w-[56px] h-[38px] p-0! rounded-[6px]! bg-transparent! bg-[linear-gradient(135deg,#8b5cf6,#3b82f6)] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.3)] [&_svg]:size-[18px]!'
         : 'w-full bg-[linear-gradient(45deg,#475569,#6366f1,#8b5cf6,#3b82f6,#64748b,#475569)] bg-size-[300%_300%]'"
       :title="minimized ? 'Color Filter' : ''"
-      class="col-span-3 font-bold relative overflow-hidden hover:scale-105 focus-visible:scale-105"
+      class="col-span-3 font-bold relative overflow-hidden hover:brightness-110 focus-visible:brightness-110"
       @click="handleColorFilter">
       <span v-html="icons.colorFilterIcon"></span>
       <span v-if="!minimized">Color Filter</span>
