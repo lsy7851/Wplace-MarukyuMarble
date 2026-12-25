@@ -46,8 +46,7 @@ export default defineConfig({
         // MAIN world unlisted scripts:
         // - api-interceptor.js: Intercepts fetch for API data
         // - vue-app.js: Vue app running in MAIN world for Vue DevTools detection
-        // WXT automatically makes unlisted scripts web accessible
-        resources: ['api-interceptor.js', 'vue-app.js', '*.css', '*.js'],
+        resources: ['api-interceptor.js', 'vue-app.js'],
         matches: ['*://*.wplace.live/*', '*://*.wplace.lol/*'],
       },
     ],

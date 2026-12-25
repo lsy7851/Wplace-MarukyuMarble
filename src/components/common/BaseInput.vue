@@ -77,7 +77,7 @@ const variantClasses = computed(() => {
     case 'compact':
       return 'h-8 py-1.5 pl-2.5 pr-7 rounded-lg text-[0.85em]';
     case 'coordinate':
-      return 'h-[2.2rem] px-2 rounded-lg text-[0.9rem] appearance-auto';
+      return 'h-[2.2rem] px-2 rounded-lg text-[0.9rem]';
     default:
       return 'px-3 py-2.5 rounded-lg';
   }
@@ -106,6 +106,7 @@ function handleInput(event) {
       :class="[
         baseClasses,
         variantClasses,
+        type === 'number' && 'mm-number',
         readonly && 'cursor-not-allowed',
         noValidationStyle && 'invalid:border-mm-bg-muted! invalid:shadow-none! invalid:outline-none!',
       ]"
@@ -118,16 +119,3 @@ function handleInput(event) {
     <slot name="suffix" />
   </div>
 </template>
-
-<style scoped>
-/* Spinner removal for number inputs */
-input[type="number"]::-webkit-outer-spin-button,
-input[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-input[type="number"] {
-  -moz-appearance: textfield;
-}
-</style>

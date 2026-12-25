@@ -71,7 +71,11 @@
       </div>
 
       <!-- Crosshair Radius (conditional) -->
-      <Transition name="slide-fade">
+      <Transition
+        enter-active-class="transition-all duration-300 ease-[ease-out]"
+        leave-active-class="transition-all duration-300 ease-[cubic-bezier(1,0.5,0.8,1)]"
+        enter-from-class="-translate-y-[10px] opacity-0"
+        leave-to-class="-translate-y-[10px] opacity-0">
         <div v-if="tempSettings.crosshairEnhancedSize" class="bg-mm-blue/5 border border-mm-blue/20 rounded-xl p-4 mb-4">
           <div class="text-sm font-semibold text-mm-text-muted mb-2">Crosshair Radius:</div>
           <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
@@ -315,19 +319,3 @@ async function handleApply() {
   }
 }
 </script>
-
-<style scoped>
-.slide-fade-enter-active {
-  transition: all 0.3s ease-out;
-}
-
-.slide-fade-leave-active {
-  transition: all 0.3s cubic-bezier(1, 0.5, 0.8, 1);
-}
-
-.slide-fade-enter-from,
-.slide-fade-leave-to {
-  transform: translateY(-10px);
-  opacity: 0;
-}
-</style>
