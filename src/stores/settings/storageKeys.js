@@ -30,6 +30,7 @@ export const STORAGE_KEYS = {
   SHOW_FULL_CHARGE: `${KEY_PREFIX}ShowFullCharge`,
   SHOW_COLOR_MENU: `${KEY_PREFIX}ShowColorMenu`,
   SHOW_LEFT_ON_COLOR: `${KEY_PREFIX}ShowLeftOnColor`,
+  DEBUG_LOGGING_ENABLED: `${KEY_PREFIX}DebugLoggingEnabled`,
   COLOR_MENU_HEIGHT: `${KEY_PREFIX}ColorMenuHeight`,
 
   // Performance settings
@@ -81,6 +82,7 @@ export const DEFAULTS = {
   showFullCharge: true,
   showColorMenu: true,
   showLeftOnColor: false,
+  debugLoggingEnabled: false,
   colorMenuHeight: null, // Follow the viewport until the user resizes the list.
 
   // Performance

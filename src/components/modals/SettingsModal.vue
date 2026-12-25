@@ -1,6 +1,6 @@
 <template>
   <BaseModal
-    v-model="isOpen"
+    :model-value="isOpen"
     :close-on-backdrop="false"
     :close-on-esc="true"
     :mobile-mode="mobileMode"
@@ -50,8 +50,8 @@
           <Checkbox
             v-for="item in visibilityItems"
             :key="item.key"
-            v-model="item.visible"
-            @change="updateVisibility(item.key, item.visible)">
+            :model-value="tempSettings[item.key]"
+            @update:model-value="updateVisibility(item.key, $event)">
             <span class="text-mm-text-secondary text-[10px]">{{ item.label }}</span>
           </Checkbox>
         </div>
@@ -169,6 +169,12 @@
         <p class="mt-2 text-xs text-mm-text-secondary">Hold X and click a Wplace color to highlight only that color.</p>
       </div>
 
+      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
+        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Debug Console Logging</h3>
+        <Checkbox id="bm-debug-logging" v-model="tempSettings.debugLoggingEnabled">
+          <span class="text-[13px] text-mm-text-muted">Log tile processing times in the browser console</span>
+        </Checkbox>
+      </div>
       <!-- Smart Tile Cache -->
       <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
         <h3 class="text-sm font-semibold text-mm-text-muted mb-2 m-0">Tile Cache</h3>
@@ -250,111 +256,50 @@ const tempSettings = ref({});
 // Original settings when modal opened (for change detection and Cancel restoration)
 const originalSettings = ref({});
 
-// Visibility keys that should be applied immediately
-const visibilityKeys = [
-  'showInformationHeader',
-  'showTemplateHeader',
-  'showUsername',
-  'showDroplets',
-  'showNextLevel',
-  'showFullCharge',
-  'showColorMenu',
+const visibilityItems = [
+  { key: 'showInformationHeader', label: 'Information Header' },
+  { key: 'showTemplateHeader', label: 'Template Header' },
+  { key: 'showUsername', label: 'Username' },
+  { key: 'showDroplets', label: 'Droplets' },
+  { key: 'showNextLevel', label: 'Next Level' },
+  { key: 'showFullCharge', label: 'Full Charge' },
+  { key: 'showColorMenu', label: 'Color Menu' },
 ];
 
-// Visibility items configuration (now using store-based state via tempSettings)
-const visibilityItemsConfig = [
-  { storeKey: 'showInformationHeader', label: 'Information Header', elementId: null },
-  { storeKey: 'showTemplateHeader', label: 'Template Header', elementId: null },
-  { storeKey: 'showUsername', label: 'Username', elementId: 'bm-user-name' },
-  { storeKey: 'showDroplets', label: 'Droplets', elementId: 'bm-user-droplets' },
-  { storeKey: 'showNextLevel', label: 'Next Level', elementId: 'bm-user-nextlevel' },
-  { storeKey: 'showFullCharge', label: 'Full Charge', elementId: 'bm-user-fullcharge' },
-  { storeKey: 'showColorMenu', label: 'Color Menu (Beta Test)', elementId: 'bm-color-menu' },
-];
-
-// Computed visibility items that sync with tempSettings
-const visibilityItems = computed(() =>
-  visibilityItemsConfig.map(item => ({
-    key: item.storeKey,
-    label: item.label,
-    elementId: item.elementId,
-    get visible() {
-      return tempSettings.value[item.storeKey] ?? true;
-    },
-    set visible(value) {
-      tempSettings.value[item.storeKey] = value;
-    },
-  })),
-);
-
-// Update visibility setting (applies immediately for visual feedback)
 function updateVisibility(key, visible) {
   tempSettings.value[key] = visible;
-
-  // Apply immediately to store for instant visual feedback
-  if (visibilityKeys.includes(key) && settingsStore[key] !== undefined) {
-    settingsStore[key] = visible;
-  }
+  settingsStore[key] = visible;
 }
 
-// Deep clone helper
-function deepClone(obj) {
-  return JSON.parse(JSON.stringify(obj));
-}
-
-// Watch modal open/close to sync temp settings
-watch(isOpen, (newVal) => {
-  if (newVal) {
-    // Modal opened - copy current settings to temp and save original for comparison
-    const currentSettings = settingsStore.getCurrentSettings();
-    tempSettings.value = deepClone(currentSettings);
-    originalSettings.value = deepClone(currentSettings);
+watch(isOpen, open => {
+  if (open) {
+    originalSettings.value = settingsStore.getCurrentSettings();
+    tempSettings.value = JSON.parse(JSON.stringify(originalSettings.value));
   }
 });
 
-// Check if settings have changed (compare with original, not current store)
-const hasChanges = computed(() => {
-  if (!tempSettings.value || Object.keys(tempSettings.value).length === 0) {
-    return false;
-  }
+const changes = computed(() => Object.entries(tempSettings.value).filter(([key, value]) =>
+  JSON.stringify(value) !== JSON.stringify(originalSettings.value[key])));
+const hasChanges = computed(() => changes.value.length > 0);
 
-  return JSON.stringify(tempSettings.value) !== JSON.stringify(originalSettings.value);
-});
-
-/**
- * Restore original visibility settings (called on Cancel)
- */
-function restoreVisibility() {
-  for (const key of visibilityKeys) {
-    if (originalSettings.value[key] !== undefined) {
+function handleCancel() {
+  if (hasChanges.value && !confirm('Discard changes? Any unsaved settings will be lost.')) return;
+  for (const { key } of visibilityItems) {
+    if (tempSettings.value[key] !== originalSettings.value[key]) {
       settingsStore[key] = originalSettings.value[key];
     }
   }
+  isOpen.value = false;
 }
 
-/**
- * Handle Cancel button
- */
-function handleCancel() {
-  if (hasChanges.value) {
-    if (confirm('Discard changes? Any unsaved settings will be lost.')) {
-      restoreVisibility();
-      isOpen.value = false;
-    }
-  } else {
-    restoreVisibility();
-    isOpen.value = false;
-  }
-}
-
-/**
- * Handle Apply button
- */
 async function handleApply() {
   try {
-    const renderingChanged = ['crosshairColor', 'crosshairBorder', 'crosshairEnhancedSize', 'crosshairRadius']
-      .some(key => JSON.stringify(tempSettings.value[key]) !== JSON.stringify(originalSettings.value[key]));
-    const saving = settingsStore.applySettings(tempSettings.value);
+    const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
+    // Other non-modal tools may have changed settings while this dialog was open.
+    const saving = settingsStore.applySettings({
+      ...settingsStore.getCurrentSettings(),
+      ...Object.fromEntries(changes.value),
+    });
     if (renderingChanged) refreshTiles();
     await saving;
     isOpen.value = false;

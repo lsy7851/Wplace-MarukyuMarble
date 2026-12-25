@@ -160,7 +160,7 @@ function onEnhancedChange(colorKey) {
 
     <!-- Color List -->
     <div
-      id="bm-color-list"
+      id="bm-color-list" data-no-drag
       ref="colorListRef"
       :style="{ maxHeight: listHeight }"
       class="flex flex-col overflow-y-auto [@media(750px<height<=800px)]:max-h-25 [@media(max-height:750px)]:max-h-16 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.3)_transparent]"
@@ -219,7 +219,7 @@ function onEnhancedChange(colorKey) {
 
     <!-- Resize Handle -->
     <div
-      id="bm-color-menu-resize-handle"
+      id="bm-color-menu-resize-handle" data-no-drag
       class="bg-white/5 touch-none select-none cursor-ns-resize rounded-b-md flex items-center justify-center transition-colors duration-200 hover:bg-white/10"
       :class="mobileMode ? 'h-[12px] mt-[2px]' : 'h-2 mt-1'"
       @pointerdown.prevent="onResizeStart"

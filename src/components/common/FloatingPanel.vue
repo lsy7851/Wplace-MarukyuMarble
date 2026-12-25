@@ -10,6 +10,7 @@ import { useDraggable, useElementSize, useWindowSize } from '@vueuse/core';
 const props = defineProps({
   initialPosition: Object,
   topBar: Object,
+  fullDrag: Boolean,
 });
 
 const gutter = 8;
@@ -21,7 +22,20 @@ const moved = ref(false);
 const { position, isDragging } = useDraggable(panel, {
   preventDefault: true,
   onStart(_, event) {
-    return !!event.target.closest('[data-drag-handle]') && !event.target.closest('button');
+    const { target } = event;
+    if (event.button !== 0 || !event.isPrimary) return false;
+    if (target.closest('button, input, label, textarea, select, a, [role="button"], [contenteditable], [data-no-drag]')) return false;
+    if (target.closest('[data-drag-handle]')) return true;
+    if (!props.fullDrag) return false;
+
+    // Preserve scrolling and custom controls inside the overlay on short screens.
+    for (let node = target; node && node !== panel.value; node = node.parentElement) {
+      const { cursor, overflowY, overflowX } = getComputedStyle(node);
+      if (['pointer', 'ns-resize', 'row-resize', 'text'].includes(cursor)) return false;
+      if (['auto', 'scroll'].includes(overflowY) && node.scrollHeight > node.clientHeight) return false;
+      if (['auto', 'scroll'].includes(overflowX) && node.scrollWidth > node.clientWidth) return false;
+    }
+    return true;
   },
   onMove() {
     moved.value = true;
