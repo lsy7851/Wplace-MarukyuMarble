@@ -125,3 +125,73 @@ test('malformed archives do not commit partial templates and the dialog remains 
   assert.equal(await page.getByTitle('Export this template as JSON').count(), 0);
   assert.equal(await page.getByText('바다', { exact: true }).count(), 0);
 });
+
+test('local Skirk backups are opt-in, additive and stay intact after single and chunked imports', async (t) => {
+  const page = await extension(t);
+  await upload(page, await png(page, 1, 1, 'black'), [10, 11, 0, 0]);
+  const source = await sample(page);
+  const json = JSON.stringify(source);
+  const open = page.locator('#bm-button-import');
+  const dialog = page.getByRole('dialog', { name: 'Import Templates' });
+  const copy = dialog.getByRole('button', { name: 'Import local Skirk backup' });
+  await open.click();
+  await dialog.waitFor();
+  assert.equal(await copy.count(), 0);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.evaluate((text) => localStorage.setItem('bmTemplates', text), json);
+  await open.click();
+  page.once('dialog', (d) => d.dismiss());
+  await copy.click();
+  assert.ok(await dialog.isVisible());
+  page.once('dialog', (d) => d.accept());
+  await copy.click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => localStorage.getItem('bmTemplates')), json);
+  source.templates['7 $Z'].name = 'Fragmented';
+  const other = JSON.stringify(source);
+  await page.evaluate((text) => {
+    localStorage.removeItem('bmTemplates');
+    localStorage.setItem('bmTemplates_chunkCount', '2');
+    localStorage.setItem('bmTemplates_part_0', text.slice(0, 180));
+    localStorage.setItem('bmTemplates_part_1', text.slice(180));
+  }, other);
+  await open.click();
+  page.once('dialog', (d) => d.accept());
+  await copy.click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.reload();
+  assert.equal(
+    await page.evaluate(() => localStorage.bmTemplates_part_0 + localStorage.bmTemplates_part_1),
+    other
+  );
+  await page.locator('#bm-button-manage').click();
+  for (const name of ['fixture', '바다', 'Fragmented'])
+    await page.getByText(name, { exact: true }).waitFor();
+  assert.equal(await page.getByTitle('Delete this template').count(), 3);
+});
+
+test('missing or unreadable Skirk backup parts do not overwrite the active library', async (t) => {
+  const page = await extension(t);
+  await upload(page, await png(page, 1, 1, 'black'), [0, 0, 0, 0]);
+  await page.evaluate(() => {
+    localStorage.setItem('bmTemplates_chunkCount', '2');
+    localStorage.setItem('bmTemplates_part_0', '{}');
+  });
+  await page.locator('#bm-button-import').click();
+  const dialog = page.getByRole('dialog', { name: 'Import Templates' });
+  const copy = dialog.getByRole('button', { name: 'Import local Skirk backup' });
+  await copy.click();
+  await dialog
+    .getByRole('alert')
+    .filter({ hasText: /Missing Skirk backup part 2/ })
+    .waitFor();
+  await page.evaluate(() => localStorage.setItem('bmTemplates_part_1', '!'));
+  await copy.click();
+  await dialog.getByText(/Could not read/).waitFor();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.reload();
+  await page.locator('#bm-button-manage').click();
+  await page.getByText('fixture', { exact: true }).waitFor();
+  assert.equal(await page.getByTitle('Delete this template').count(), 1);
+});
