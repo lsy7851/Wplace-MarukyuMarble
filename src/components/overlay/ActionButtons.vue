@@ -81,43 +81,22 @@ const handleFlyTo = async () => {
 };
 
 const { focused } = useDisplayedTemplates();
-const { takeTemplateScreenshot } = useScreenshot();
+const { saveTemplateScreenshot } = useScreenshot();
+const templates = useTemplateStore();
+const capturing = ref(false);
 
-const handleScreenshot = async () => {
-  const templateStore = useTemplateStore();
-
+async function handleScreenshot() {
+  if (capturing.value) return;
+  capturing.value = true;
   try {
-    // SMART DETECTION: Get currently displayed template or first enabled template
-    const t = focused.value ?? templateStore.enabledTemplates[0] ?? templateStore.templates[0];
-    if (!t) {
-      statusStore.handleDisplayError('No template loaded.');
-      return;
-    }
-
-    // Check for coordinates
-    if (!t.coords || t.coords.length !== 4) {
-      statusStore.handleDisplayError('Template coordinates not available.');
-      return;
-    }
-
-    const [ tx, ty, px, py ] = t.coords;
-    const width = t.imageWidth || t.width || 1000; // Fallback width
-    const height = t.imageHeight || t.height || 1000; // Fallback height
-
-    const blob = await takeTemplateScreenshot(t);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const ts = new Date().toISOString().replace(/[:.]/g, '-');
-    a.download = `wplace_template_area_${String(tx).padStart(4, '0')},${String(ty).padStart(4, '0')}_${ts}.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch (e) {
-    statusStore.handleDisplayError(`Failed to create screenshot: ${e.message}`);
+    const template = focused.value ?? templates.enabledTemplates[0] ?? templates.templates[0];
+    await saveTemplateScreenshot(template);
+  } catch (error) {
+    statusStore.handleDisplayError('Screenshot failed. ' + error.message);
+  } finally {
+    capturing.value = false;
   }
-};
+}
 
 const handleClearStorage = async () => {
   if (!confirm('Clear all Marukyu Marble data? This deletes your templates, synced settings, color filters and favorites. This cannot be undone.')) return;
@@ -183,6 +162,8 @@ const handleErrorMapToggle = async () => {
       <IconButton
         v-if="!minimized"
         id="bm-button-screenshot"
+        :disabled="capturing"
+        :aria-busy="capturing"
         title="Screenshot current template area (auto-detects coordinates)"
         @click="handleScreenshot"
       >📸</IconButton>

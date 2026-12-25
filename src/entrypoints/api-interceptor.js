@@ -286,7 +286,7 @@ export default defineUnlistedScript(() => {
   // fetch 오버라이드
   window.fetch = async function (...args) {
     // URL 추출
-    const url = (args[0] instanceof Request) ? args[0].url : args[0];
+    const url = args[0] instanceof Request ? args[0].url : new URL(args[0], location.href).href;
     const method = args[1]?.method || 'GET';
 
     // 엔드포인트 추출
@@ -393,33 +393,15 @@ export default defineUnlistedScript(() => {
 
     // ===== 이미지 응답 처리 =====
     else if (contentType.includes('image/')) {
-      // 타일 이미지인지 확인
-      // 스크린샷용 raw 요청(?raw=true)은 인터셉트하지 않음
-      if (url.includes('/tiles/') && !url.includes('?raw=true')) {
-        // URL에서 타일 좌표 추출
-        const urlObj = new URL(url);
-        const pathParts = urlObj.pathname.split('/');
-
-        // "tiles" 이후의 숫자 부분 찾기
-        const tilesIndex = pathParts.indexOf('tiles');
-        let tileX, tileY;
-
-        if (tilesIndex !== -1) {
-          // Detect Tile Server Base URL
-          // e.g. https://wplace.live/api/files/s0/tiles
-          const baseUrl = url.substring(0, url.indexOf('/tiles/') + 6); // include '/tiles'
-
-          // Send base URL to ISOLATED world (only once or periodically, handled by receiver)
-          notifyUI('TILE_SERVER_DETECTED', {
-            url: baseUrl
-          });
-
-          if (pathParts.length > tilesIndex + 2) {
-            // Format: .../tiles/[x]/[y].png (no zoom level)
-            tileX = parseInt(pathParts[tilesIndex + 1], 10);
-            tileY = parseInt(pathParts[tilesIndex + 2].split('.')[0], 10); // Remove .png
-          }
-        }
+      // Ignore other map imagery and raw board captures. Neither should
+      // change the active server, progress, or the last displayed template.
+      const tileUrl = new URL(url);
+      const match = tileUrl.pathname.match(/^(.*\/tiles)\/(\d+)\/(\d+)\.png$/i);
+      if (response.ok && match && /(^|\.)wplace\.(live|lol)$/.test(tileUrl.hostname)
+          && tileUrl.searchParams.get('raw') !== 'true') {
+        const tileX = Number(match[2]);
+        const tileY = Number(match[3]);
+        notifyUI('TILE_SERVER_DETECTED', { url: tileUrl.origin + match[1] });
 
         // Return Promise that resolves with processed blob
         return new Promise((resolve, reject) => {
