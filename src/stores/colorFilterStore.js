@@ -9,219 +9,75 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
-/**
- * Color Filter Store
- *
- * Central state management for color filter preferences
- * Uses chrome.storage.sync for cross-device synchronization
- *
- * Storage keys use 'mm' prefix (Marukyu Marble)
- */
-
 import { defineStore } from 'pinia';
-import { ref, watch } from 'vue';
+import { reactive, toRefs } from 'vue';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
+import { useStatusStore } from '@/stores/statusStore.js';
 
-// Storage key prefix
-const KEY_PREFIX = 'mm';
-
-// Storage keys
-const STORAGE_KEYS = {
-  EXCLUDED_COLORS: `${KEY_PREFIX}ExcludedColors`,
-  VIEW_MODE: `${KEY_PREFIX}ViewPreference`,
-  SORT_MODE: `${KEY_PREFIX}SortPreference`,
-  COMPACT_COLLAPSED: `${KEY_PREFIX}CompactCollapsed`,
-  COMPACT_SORT: `${KEY_PREFIX}CompactSort`,
+const keys = {
+  excludedColors: 'mmExcludedColors',
+  viewMode: 'mmViewPreference',
+  sortMode: 'mmSortPreference',
+  compactCollapsed: 'mmCompactCollapsed',
+  includeWrongPixels: 'mmIncludeWrongColors',
 };
 
-// Default values
-const DEFAULTS = {
-  excludedColors: [],
-  viewMode: 'grid',
-  sortMode: 'default',
-  compactCollapsed: false,
-  compactSort: 'default',
-};
+function defaults() {
+  return {
+    excludedColors: [],
+    viewMode: 'grid',
+    sortMode: 'default',
+    compactCollapsed: false,
+    includeWrongPixels: false,
+  };
+}
 
 export const useColorFilterStore = defineStore('colorFilter', () => {
-  // ========================================
-  // State
-  // ========================================
+  const preferences = reactive(defaults());
+  const status = useStatusStore();
+  const pending = new Set();
 
-  const excludedColors = ref([ ...DEFAULTS.excludedColors ]);
-  const viewMode = ref(DEFAULTS.viewMode);
-  const sortMode = ref(DEFAULTS.sortMode);
-  const compactCollapsed = ref(DEFAULTS.compactCollapsed);
-  const compactSort = ref(DEFAULTS.compactSort);
-
-  // Initialization flag
-  const isInitialized = ref(false);
-
-  // ========================================
-  // Actions
-  // ========================================
-
-  /**
-   * Load all settings from chrome.storage.sync
-   */
+  // A click during startup takes precedence over an older stored preference.
   async function loadSettings() {
     try {
-      const storageKeys = Object.values(STORAGE_KEYS);
-      const result = await chromeStorageCompat.sync.get(storageKeys);
-
-      if (result[STORAGE_KEYS.EXCLUDED_COLORS] !== undefined) {
-        excludedColors.value = result[STORAGE_KEYS.EXCLUDED_COLORS];
+      const stored = await chromeStorageCompat.sync.get(Object.values(keys));
+      for (const [name, key] of Object.entries(keys)) {
+        const value = stored[key];
+        if (pending.has(name)) continue;
+        if (Array.isArray(preferences[name])) {
+          if (Array.isArray(value)) preferences[name] = value;
+        } else if (typeof value === typeof preferences[name]) {
+          preferences[name] = value;
+        }
       }
-      if (result[STORAGE_KEYS.VIEW_MODE] !== undefined) {
-        viewMode.value = result[STORAGE_KEYS.VIEW_MODE];
-      }
-      if (result[STORAGE_KEYS.SORT_MODE] !== undefined) {
-        sortMode.value = result[STORAGE_KEYS.SORT_MODE];
-      }
-      if (result[STORAGE_KEYS.COMPACT_COLLAPSED] !== undefined) {
-        compactCollapsed.value = result[STORAGE_KEYS.COMPACT_COLLAPSED];
-      }
-      if (result[STORAGE_KEYS.COMPACT_SORT] !== undefined) {
-        compactSort.value = result[STORAGE_KEYS.COMPACT_SORT];
-      }
-
-      isInitialized.value = true;
     } catch {
-      isInitialized.value = true;
+      status.handleDisplayError('Could not load color filter preferences.');
     }
   }
 
-  /**
-   * Save all settings to chrome.storage.sync
-   */
-  async function saveAllSettings() {
+  async function update(changes) {
+    const values = {};
+    for (const [name, value] of Object.entries(changes)) {
+      pending.add(name);
+      preferences[name] = value;
+      // The storage bridge uses structured cloning and cannot transfer Vue proxies.
+      values[keys[name]] = Array.isArray(value) ? [...value] : value;
+    }
     try {
-      const plainSettings = {
-        [STORAGE_KEYS.EXCLUDED_COLORS]: JSON.parse(JSON.stringify(excludedColors.value)),
-        [STORAGE_KEYS.VIEW_MODE]: viewMode.value,
-        [STORAGE_KEYS.SORT_MODE]: sortMode.value,
-        [STORAGE_KEYS.COMPACT_COLLAPSED]: compactCollapsed.value,
-        [STORAGE_KEYS.COMPACT_SORT]: compactSort.value,
-      };
-
-      await chromeStorageCompat.sync.set(plainSettings);
-    } catch (error) {
-      throw error;
+      await chromeStorageCompat.sync.set(values);
+    } catch {
+      status.handleDisplayError('Could not save color filter preferences.');
     }
   }
 
-  /**
-   * Save individual setting
-   */
-  async function saveSetting(key, value) {
-    try {
-      const plainValue = typeof value === 'object' && value !== null
-        ? JSON.parse(JSON.stringify(value))
-        : value;
-
-      await chromeStorageCompat.sync.set({ [key]: plainValue });
-    } catch (error) {
-      throw error;
-    }
-  }
-
-  /**
-   * Update excluded colors
-   */
-  async function updateExcludedColors(colors) {
-    excludedColors.value = colors;
-    await saveSetting(STORAGE_KEYS.EXCLUDED_COLORS, colors);
-  }
-
-  /**
-   * Toggle color excluded state
-   */
-  async function toggleColorExcluded(colorKey) {
-    const index = excludedColors.value.indexOf(colorKey);
-    if (index > -1) {
-      excludedColors.value.splice(index, 1);
-    } else {
-      excludedColors.value.push(colorKey);
-    }
-    await saveSetting(STORAGE_KEYS.EXCLUDED_COLORS, excludedColors.value);
-  }
-
-  /**
-   * Update view mode
-   */
-  async function updateViewMode(mode) {
-    viewMode.value = mode;
-    await saveSetting(STORAGE_KEYS.VIEW_MODE, mode);
-  }
-
-  /**
-   * Update sort mode
-   */
-  async function updateSortMode(mode) {
-    sortMode.value = mode;
-    await saveSetting(STORAGE_KEYS.SORT_MODE, mode);
-  }
-
-  /**
-   * Update compact collapsed state
-   */
-  async function updateCompactCollapsed(collapsed) {
-    compactCollapsed.value = collapsed;
-    await saveSetting(STORAGE_KEYS.COMPACT_COLLAPSED, collapsed);
-  }
-
-  /**
-   * Update compact sort
-   */
-  async function updateCompactSort(sort) {
-    compactSort.value = sort;
-    await saveSetting(STORAGE_KEYS.COMPACT_SORT, sort);
-  }
-
-  /**
-   * Reset all settings to defaults
-   */
-  async function resetSettings() {
-    try {
-      excludedColors.value = [ ...DEFAULTS.excludedColors ];
-      viewMode.value = DEFAULTS.viewMode;
-      sortMode.value = DEFAULTS.sortMode;
-      compactCollapsed.value = DEFAULTS.compactCollapsed;
-      compactSort.value = DEFAULTS.compactSort;
-
-      await saveAllSettings();
-    } catch (error) {
-      throw error;
-    }
-  }
-
-  // ========================================
-  // Initialize on store creation
-  // ========================================
-
-  if (!isInitialized.value) {
-    loadSettings();
-  }
-
+  loadSettings();
   return {
-    // State
-    excludedColors,
-    viewMode,
-    sortMode,
-    compactCollapsed,
-    compactSort,
-    isInitialized,
-
-    // Actions
-    loadSettings,
-    saveAllSettings,
-    saveSetting,
-    updateExcludedColors,
-    toggleColorExcluded,
-    updateViewMode,
-    updateSortMode,
-    updateCompactCollapsed,
-    updateCompactSort,
-    resetSettings,
+    ...toRefs(preferences),
+    updateExcludedColors: (excludedColors) => update({ excludedColors }),
+    updateViewMode: (viewMode) => update({ viewMode }),
+    updateSortMode: (sortMode) => update({ sortMode }),
+    updateIncludeWrongPixels: (includeWrongPixels) => update({ includeWrongPixels }),
+    updateCompactCollapsed: (compactCollapsed) => update({ compactCollapsed }),
+    resetSettings: () => update(defaults()),
   };
 });

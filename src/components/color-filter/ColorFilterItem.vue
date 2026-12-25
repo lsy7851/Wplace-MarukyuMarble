@@ -5,32 +5,38 @@
     class="relative box-border border-3 flex min-h-30 w-full flex-col items-center justify-center overflow-hidden rounded-lg p-[12px_8px_16px_8px] text-center transition-all duration-200 ease-in-out"
     :class="color.isDisabled ? 'border-mm-red' : 'border-mm-success-light'"
     :style="{ background: `rgb(${color.colorInfo.rgb.join(',')})` }">
+    <button
+      type="button"
+      :aria-label="`Show ${color.colorInfo.name}`"
+      :aria-pressed="!color.isDisabled"
+      class="absolute inset-0 z-1 cursor-pointer"
+      @click="emit('toggle-enabled')" />
     <!-- Controls Container -->
     <div class="mt-1.5 flex w-full shrink-0 flex-col items-center gap-0.5">
       <!-- Click Area for Enable/Disable -->
-      <div class="relative flex h-5 w-full cursor-pointer items-center justify-center" @click="emit('toggle-enabled')">
+      <div class="relative flex h-5 w-full items-center justify-center">
         <!-- Disabled Overlay -->
         <div v-if="color.isDisabled" class="absolute inset-0 flex items-center justify-center rounded-[5px] bg-[rgba(244,67,54,0.3)] text-base font-bold text-white">✕</div>
       </div>
 
       <!-- Enhanced Checkbox -->
-      <div class="flex items-center justify-center gap-1 text-[0.65em] text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">
+      <div class="relative z-2 flex items-center justify-center gap-1 text-[0.65em] text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">
         <Checkbox
           :id="`enhanced-${color.colorKey}`"
           :checked="color.isEnhanced"
           :disabled="color.isDisabled"
           size="xs"
           @change="emit('toggle-enhanced')">
-          <span class="cursor-pointer select-none" @click.prevent="handleLabelClick">Enhanced</span>
+          <span class="cursor-pointer select-none">Enhanced</span>
         </Checkbox>
       </div>
     </div>
 
     <!-- Color Name -->
-    <div class="relative z-1 mb-1.5 shrink-0 text-center text-[0.75em] font-bold leading-tight text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">{{ color.colorInfo.name }}</div>
+    <div class="pointer-events-none relative z-1 mb-1.5 shrink-0 text-center text-[0.75em] font-bold leading-tight text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">{{ color.colorInfo.name }}</div>
 
     <!-- Pixel Stats -->
-    <div class="relative z-1 flex min-h-0 grow flex-col justify-center p-[4px_6px] text-center">
+    <div class="pointer-events-none relative z-1 flex min-h-0 grow flex-col justify-center p-[4px_6px] text-center">
       <template v-if="color.stats.totalRequired > 0">
         <div class="mb-px text-[0.6em] leading-tight text-white/90 [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">
           {{ color.stats.painted.toLocaleString() }}/{{ color.stats.totalRequired.toLocaleString() }} ({{ color.stats.percentage }}%)
@@ -114,14 +120,19 @@
         :checked="color.isEnhanced"
         :disabled="color.isDisabled"
         @change="emit('toggle-enhanced')">
-        <span class="whitespace-nowrap text-[0.75em] text-mm-text-dim" @click.prevent="handleLabelClick">Enhanced</span>
+        <span class="whitespace-nowrap text-[0.75em] text-mm-text-dim">Enhanced</span>
       </Checkbox>
     </div>
 
     <!-- Click Area for Enable/Disable (Overlay) -->
-    <div class="absolute inset-0 z-1 cursor-pointer" @click="emit('toggle-enabled')">
+    <button
+      type="button"
+      :aria-label="`Show ${color.colorInfo.name}`"
+      :aria-pressed="!color.isDisabled"
+      class="absolute inset-0 z-1 cursor-pointer"
+      @click="emit('toggle-enabled')">
       <div v-if="color.isDisabled" class="absolute inset-0 flex items-center justify-center rounded-lg bg-[rgba(244,67,54,0.2)] text-2xl font-bold text-white">✕</div>
-    </div>
+    </button>
   </div>
 </template>
 
@@ -142,7 +153,7 @@ import ColorSwatch from '@/components/common/ColorSwatch.vue';
 import ProgressBar from '@/components/common/ProgressBar.vue';
 
 // Props
-const props = defineProps({
+defineProps({
   color: {
     type: Object,
     required: true
@@ -155,13 +166,4 @@ const props = defineProps({
 
 // Emits
 const emit = defineEmits(['toggle-enabled', 'toggle-enhanced', 'toggle-excluded']);
-
-/**
- * Handle label click to toggle checkbox
- */
-function handleLabelClick() {
-  if (!props.color.isDisabled) {
-    emit('toggle-enhanced');
-  }
-}
 </script>

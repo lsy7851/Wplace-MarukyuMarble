@@ -10,7 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { computed, ref } from 'vue';
-import { useColorFilter } from '@/composables/features/useColorFilter.js';
+import { filterColors, useColorFilter } from '@/composables/features/useColorFilter.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 
 // Props
@@ -27,6 +27,13 @@ const colorFilter = useColorFilter();
 const settingsStore = useSettingsStore();
 
 // Visibility from store
+const searchQuery = ref('');
+const sortMode = computed({
+  get: () => settingsStore.templateColorSort,
+  set: settingsStore.updateTemplateColorSort,
+});
+const filteredColors = computed(() => filterColors(colorFilter.usedColors.value, searchQuery.value, sortMode.value));
+
 const showColorMenu = computed(() => settingsStore.showColorMenu);
 
 // Mobile mode from store
@@ -72,14 +79,7 @@ function onResizeEnd(event) {
 
 // Toggle all visible colors
 function toggleAllColors() {
-  // Check if all filtered colors are disabled
-  const allDisabled = colorFilter.filteredColors.value.every(c => c.isDisabled);
-
-  if (allDisabled) {
-    colorFilter.enableAllColors();
-  } else {
-    colorFilter.disableAllColors();
-  }
+  colorFilter.setColorsEnabled(filteredColors.value, filteredColors.value.every(color => color.isDisabled));
 }
 
 // Handle color item click (toggle enabled/disabled)
@@ -117,7 +117,7 @@ function onEnhancedChange(colorKey) {
       <div>
         <input
           id="bm-color-search"
-          v-model="colorFilter.searchQuery.value"
+          v-model="searchQuery"
           autocomplete="off"
           class="w-full min-w-0 border border-white/20 rounded bg-white/10 text-white"
           :class="mobileMode ? 'py-[6px] px-[8px] text-[10px] min-h-[32px]' : 'py-1 px-2 text-[11px]'"
@@ -130,7 +130,7 @@ function onEnhancedChange(colorKey) {
       <div>
         <select
           id="bm-color-sort"
-          v-model="colorFilter.sortMode.value"
+          v-model="sortMode"
           class="w-full min-w-0 border border-white/20 rounded bg-white/10 text-white [&>option]:bg-[#2a2a2a] [&>option]:text-white"
           :class="mobileMode ? 'py-[6px] px-[4px] text-[10px] min-h-[32px]' : 'py-1 px-1.5 text-[11px]'">
           <option value="default">Default</option>
@@ -165,7 +165,7 @@ function onEnhancedChange(colorKey) {
       class="flex flex-col overflow-y-auto [@media(750px<height<=800px)]:max-h-25 [@media(max-height:750px)]:max-h-16 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.3)_transparent]"
       :class="mobileMode ? 'gap-[2px] max-h-[120px]' : 'gap-0.75 max-h-35'">
       <div
-        v-for="color in colorFilter.filteredColors.value"
+        v-for="color in filteredColors"
         :key="color.colorKey"
         class="flex shrink-0 items-center border border-white/10 bg-white/5 leading-[1.3] transition-all duration-200 cursor-pointer hover:bg-white/10"
         :class="[
@@ -208,10 +208,10 @@ function onEnhancedChange(colorKey) {
 
       <!-- No colors message -->
       <p
-        v-if="colorFilter.filteredColors.value.length === 0"
+        v-if="filteredColors.length === 0"
         class="text-[#888] text-center"
         :class="mobileMode ? 'my-[4px] text-[9px]' : 'my-2 text-[10px]'">
-        {{ colorFilter.searchQuery.value ? 'No colors match your search' : 'No template colors available' }}
+        {{ searchQuery ? 'No colors match your search' : 'No template colors available' }}
       </p>
     </div>
 

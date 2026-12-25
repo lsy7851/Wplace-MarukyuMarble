@@ -336,6 +336,9 @@ export const colorPalette = [
   }
 ];
 
+// Palette entry zero is an eraser. Black is entry one and has the same RGB.
+export const paintColors = colorPalette.slice(1);
+
 /**
  * Get color key from RGB array
  * @param {number[]} rgb - RGB color array [r, g, b]
@@ -374,7 +377,7 @@ export function getRGBCSS(rgb) {
  */
 export function findColorByRGB(rgb) {
   const key = getColorKey(rgb);
-  return colorPalette.find(c => getColorKey(c.rgb) === key) || null;
+  return paintColors.find(c => getColorKey(c.rgb) === key) || null;
 }
 
 /**
@@ -383,5 +386,5 @@ export function findColorByRGB(rgb) {
  * @returns {object|null} Color info object or null if not found
  */
 export function findColorByKey(colorKey) {
-  return colorPalette.find(c => getColorKey(c.rgb) === colorKey) || null;
+  return paintColors.find(c => getColorKey(c.rgb) === colorKey) || null;
 }

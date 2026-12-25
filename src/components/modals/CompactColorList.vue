@@ -135,6 +135,7 @@ import ColorSwatch from '@/components/common/ColorSwatch.vue';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import { useColorFilter } from '@/composables/features/useColorFilter.js';
+import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useColorFilterStore } from '@/stores/colorFilterStore.js';
 
 // Props
@@ -159,10 +160,11 @@ const {
 
 // Color filter store
 const colorFilterStore = useColorFilterStore();
+const settingsStore = useSettingsStore();
 
 // State
 const compactSearch = ref('');
-const compactSort = ref(colorFilterStore.compactSort || 'default');
+const compactSort = ref(settingsStore.compactSort || 'default');
 const isCollapsed = ref(colorFilterStore.compactCollapsed || false);
 
 // Draggable setup
@@ -284,7 +286,7 @@ function handleClose() {
 
 // Save sort preference when it changes
 watch(compactSort, (newValue) => {
-  colorFilterStore.updateCompactSort(newValue);
+  settingsStore.updateCompactSort(newValue);
 });
 </script>
 
