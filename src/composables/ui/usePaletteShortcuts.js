@@ -13,6 +13,7 @@ import { onScopeDispose } from 'vue';
 import { useEventListener } from '@vueuse/core';
 import { useColorFilter } from '@/composables/features/useColorFilter.js';
 import { useStatusStore } from '@/stores/statusStore.js';
+import { swatchSelector, swatchColor } from '@/utils/wplacePalette.js';
 import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
 
 export function usePaletteShortcuts() {
@@ -71,13 +72,12 @@ export function usePaletteShortcuts() {
     'click',
     (event) => {
       if (!selecting) return;
-      const button = event.target.closest?.('button[id^="color-"]');
-      const id = button?.id.match(/^color-(\d+)$/)?.[1];
-      const color = colorPalette[id];
+      const button = event.target.closest?.(swatchSelector);
+      const color = swatchColor(button);
       if (!color) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (id === '0') {
+      if (color === colorPalette[0]) {
         status.handleDisplayStatus('The eraser cannot be highlighted.');
         return;
       }

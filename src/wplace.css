@@ -6,11 +6,11 @@
   @apply block px-[12px] pb-[4px] text-[12px] [line-height:1.4] [font-variant-numeric:tabular-nums] select-text;
 }
 
-button[id^='color-']:has(> .bm-left-badge[data-mm-relative]) {
+:is(button[id^='color-'], .game-paint-panel button.game-color-swatch):has(> .bm-left-badge[data-mm-relative]) {
   @apply relative;
 }
 
-button[id^='color-'] > .bm-left-badge {
+:is(button[id^='color-'], .game-paint-panel button.game-color-swatch) > .bm-left-badge {
   @apply pointer-events-none absolute right-[2px] bottom-[2px] z-[2] rounded-[6px] bg-[rgb(0_0_0/65%)] px-[4px] py-[2px] text-[10px] [line-height:1] [font-weight:800] text-[#fff] select-none;
 }
 
