@@ -55,6 +55,25 @@ export const STORAGE_KEYS = {
   COMPACT_SORT: `${KEY_PREFIX}CompactSort`,
 };
 
+export const FILTER_KEYS = {
+  excludedColors: 'mmExcludedColors',
+  viewMode: 'mmViewPreference',
+  sortMode: 'mmSortPreference',
+  compactCollapsed: 'mmCompactCollapsed',
+  includeWrongPixels: 'mmIncludeWrongColors',
+};
+
+export const CROSSHAIR_COLORS = [
+  { name: 'Red', rgb: [255, 0, 0], alpha: 255 },
+  { name: 'Blue', rgb: [64, 147, 228], alpha: 255 },
+  { name: 'Green', rgb: [0, 255, 0], alpha: 255 },
+  { name: 'Purple', rgb: [170, 56, 185], alpha: 255 },
+  { name: 'Yellow', rgb: [249, 221, 59], alpha: 255 },
+  { name: 'Orange', rgb: [255, 127, 39], alpha: 255 },
+  { name: 'Cyan', rgb: [96, 247, 242], alpha: 255 },
+  { name: 'Pink', rgb: [236, 31, 128], alpha: 255 },
+];
+
 export const DEFAULTS = {
   // Crosshair
   crosshairColor: {

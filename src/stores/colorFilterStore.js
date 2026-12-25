@@ -13,14 +13,7 @@ import { defineStore } from 'pinia';
 import { reactive, toRefs } from 'vue';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { useStatusStore } from '@/stores/statusStore.js';
-
-const keys = {
-  excludedColors: 'mmExcludedColors',
-  viewMode: 'mmViewPreference',
-  sortMode: 'mmSortPreference',
-  compactCollapsed: 'mmCompactCollapsed',
-  includeWrongPixels: 'mmIncludeWrongColors',
-};
+import { FILTER_KEYS as keys } from './settings/storageKeys.js';
 
 function defaults() {
   return {
@@ -41,17 +34,22 @@ export const useColorFilterStore = defineStore('colorFilter', () => {
   async function loadSettings() {
     try {
       const stored = await chromeStorageCompat.sync.get(Object.values(keys));
-      for (const [name, key] of Object.entries(keys)) {
-        const value = stored[key];
-        if (pending.has(name)) continue;
-        if (Array.isArray(preferences[name])) {
-          if (Array.isArray(value)) preferences[name] = value;
-        } else if (typeof value === typeof preferences[name]) {
-          preferences[name] = value;
-        }
-      }
+      loadFromStorage(stored, true);
     } catch {
       status.handleDisplayError('Could not load color filter preferences.');
+    }
+  }
+
+  function loadFromStorage(stored, initial = false) {
+    for (const [name, key] of Object.entries(keys)) {
+      const value = stored[key];
+      if (value === undefined || (initial && pending.has(name))) continue;
+      if (!initial) pending.add(name);
+      if (Array.isArray(preferences[name])) {
+        if (Array.isArray(value)) preferences[name] = value;
+      } else if (typeof value === typeof preferences[name]) {
+        preferences[name] = value;
+      }
     }
   }
 
@@ -73,6 +71,7 @@ export const useColorFilterStore = defineStore('colorFilter', () => {
   loadSettings();
   return {
     ...toRefs(preferences),
+    loadFromStorage,
     updateExcludedColors: (excludedColors) => update({ excludedColors }),
     updateViewMode: (viewMode) => update({ viewMode }),
     updateSortMode: (sortMode) => update({ sortMode }),

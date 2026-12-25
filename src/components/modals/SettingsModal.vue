@@ -8,6 +8,7 @@
     @close="handleCancel">
     <!-- Scrollable Content -->
     <div class="pr-1">
+      <SkirkPreferences :disabled="hasChanges" @imported="onPreferencesImported" />
       <!-- Instructions -->
       <p class="m-0 mb-5 text-sm text-mm-text-secondary text-center font-medium leading-[1.4]">
         Select the crosshair color that appears on highlighted template pixels:
@@ -229,6 +230,7 @@ import BaseModal from './BaseModal.vue';
 import CrosshairPreview from '@/components/settings/CrosshairPreview.vue';
 import CrosshairColorSection from '@/components/settings/CrosshairColorSection.vue';
 import CrosshairAlphaSection from '@/components/settings/CrosshairAlphaSection.vue';
+import SkirkPreferences from '@/components/settings/SkirkPreferences.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
@@ -292,6 +294,11 @@ watch(isOpen, open => {
 const changes = computed(() => Object.entries(tempSettings.value).filter(([key, value]) =>
   JSON.stringify(value) !== JSON.stringify(originalSettings.value[key])));
 const hasChanges = computed(() => changes.value.length > 0);
+
+function onPreferencesImported() {
+  refreshTiles();
+  isOpen.value = false;
+}
 
 function handleCancel() {
   if (hasChanges.value && !confirm('Discard changes? Any unsaved settings will be lost.')) return;
