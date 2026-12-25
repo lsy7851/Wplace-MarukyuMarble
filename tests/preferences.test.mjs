@@ -70,3 +70,24 @@ test('debug output is opt-in and visibility and diagnostics survive a reload', a
   assert.equal(await page.locator('#bm-user-name').count(), 0);
   assert.match(logs.at(-1) ?? '', /Tile processed in [\d.]+ ms \(\d+ bytes\)/);
 });
+
+test('the overlay has shadow styles even when the page cannot fetch extension CSS', async (t) => {
+  const page = await extension(t);
+  const result = await page.locator('#bm-overlay').evaluate((overlay) => {
+    const style = getComputedStyle(overlay);
+    return [
+      style.position,
+      style.display,
+      overlay.offsetWidth,
+      getComputedStyle(document.body).position,
+    ];
+  });
+  assert.deepEqual(result, ['fixed', 'flex', 320, 'static']);
+  assert.equal(
+    await page.locator('#bm-input-tx').evaluate((field) => getComputedStyle(field).appearance),
+    'textfield'
+  );
+  await page.evaluate(() => window.postMessage(null, '*'));
+  await page.locator('#bm-button-settings-direct').click();
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor();
+});

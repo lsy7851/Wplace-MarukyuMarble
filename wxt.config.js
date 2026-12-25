@@ -26,10 +26,14 @@ export default defineConfig({
     },
   }),
 
-  manifest: {
+  manifest: ({ browser }) => ({
     name: '⑨ Marukyu Marble',
     description: 'Wplace.live template overlay tool. Named after Marukyu from Touhou Project. Fan-made derivative work.',
     version: '0.91.2',
+    // Firefox needs a stable add-on ID to provide storage.sync between runs.
+    browser_specific_settings: browser === 'firefox' ? {
+      gecko: { id: '{6063830c-b527-43b8-b55a-4d1ea1e3e860}' },
+    } : undefined,
     permissions: [
       'storage',
     ],
@@ -42,10 +46,9 @@ export default defineConfig({
         // MAIN world unlisted scripts:
         // - api-interceptor.js: Intercepts fetch for API data
         // - vue-app.js: Vue app running in MAIN world for Vue DevTools detection
-        // WXT automatically makes unlisted scripts web accessible
-        resources: ['api-interceptor.js', 'vue-app.js', '*.css', '*.js'],
+        resources: ['api-interceptor.js', 'vue-app.js'],
         matches: ['*://*.wplace.live/*', '*://*.wplace.lol/*'],
       },
     ],
-  },
+  }),
 });

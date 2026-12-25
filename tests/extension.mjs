@@ -21,7 +21,12 @@ export async function extension(t, { width = 1366, height = 768, html = '' } = {
 
   await context.route('**/*', route => {
     const req = route.request();
-    if (req.url().startsWith('chrome-extension:')) return route.continue();
+    // Firefox MV2 injects the app without a script URL. Neither build may
+    // depend on fetching CSS from the page after the extension starts.
+    if (req.url().startsWith('chrome-extension:')) {
+      if (req.url().endsWith('.css')) return route.abort();
+      return route.continue();
+    }
     if (req.url() === 'https://wplace.live/' && req.isNavigationRequest()) {
       return route.fulfill({
         contentType: 'text/html; charset=utf-8',

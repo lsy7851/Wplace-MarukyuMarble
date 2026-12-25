@@ -13,12 +13,7 @@
  * @description Runs Vue app in MAIN world (page context) for Vue DevTools detection
  */
 
-/**
- * Vue App - MAIN World Unlisted Script
- *
- * NOTE: This imports App.vue here for execution in MAIN world.
- * CSS is extracted to assets/vue-app.css but will be manually injected by content.js
- */
+import styles from '@/style.css?inline';
 import { defineUnlistedScript } from 'wxt/sandbox';
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
@@ -140,34 +135,14 @@ export default defineUnlistedScript(() => {
     document.head.appendChild(style);
   }
 
-  // ===== Shadow DOM에 CSS 로드 =====
-  async function loadCSSIntoShadow(shadowRoot) {
-    // vue-app.css URL을 찾기 위해 현재 스크립트의 base URL 사용
-    const currentScript = document.querySelector('script[src*="vue-app.js"]');
-    if (!currentScript) return;
-
-    const baseUrl = new URL('.', currentScript.src).href;
-    const cssUrl = `${baseUrl}assets/vue-app.css`;
-
-    try {
-      const response = await fetch(cssUrl);
-      if (!response.ok) return;
-      let cssText = await response.text();
-
-      // Shadow DOM 내부에서는 :root가 매칭되지 않으므로 :host로 치환
-      cssText = cssText.replaceAll(':root', ':host');
-
-      // @property 규칙을 document 레벨에 등록
-      // (Shadow DOM 스타일시트에서는 @property가 등록되지 않으므로,
-      //  document 레벨에 호이스트하여 initial-value/inherits 시맨틱을 보존)
-      hoistPropertyRules(cssText);
-
-      const style = document.createElement('style');
-      style.textContent = cssText;
-      shadowRoot.prepend(style);
-    } catch {
-      // CSS load failed silently
-    }
+  // MV2 injects inline JavaScript without a script URL. Bundle the styles
+  // so both browsers mount the same shadow UI before its first frame.
+  function loadCSSIntoShadow(shadowRoot) {
+    const cssText = styles.replaceAll(':root', ':host');
+    hoistPropertyRules(cssText);
+    const style = document.createElement('style');
+    style.textContent = cssText;
+    shadowRoot.prepend(style);
   }
 
   // ===== Vue App 초기화 =====
@@ -191,7 +166,7 @@ export default defineUnlistedScript(() => {
     shadowRoot.appendChild(container);
 
     // CSS를 Shadow Root에 로드
-    await loadCSSIntoShadow(shadowRoot);
+    loadCSSIntoShadow(shadowRoot);
 
     // Pinia 생성
     const pinia = createPinia();

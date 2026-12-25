@@ -28,7 +28,3 @@ usePaletteShortcuts();
   <WplacePalette />
   <WplaceCoordinates />
 </template>
-
-<style>
-@import '@/style.css';
-</style>

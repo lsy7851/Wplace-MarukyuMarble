@@ -88,15 +88,16 @@ function setupStorageProxy() {
     const message = event.data;
 
     // Storage 요청만 처리
-    if (message.source !== STORAGE_REQUEST_SOURCE) return;
+    if (message?.source !== STORAGE_REQUEST_SOURCE) return;
 
     const { id, area, action, payload } = message;
 
     try {
       let result;
 
-      // Select storage area (local or sync)
-      const storageArea = area === 'sync' ? chrome.storage.sync : chrome.storage.local;
+      // Firefox exposes promises through browser.*. Chrome MV3 also supports them.
+      const storage = globalThis.browser?.storage ?? chrome.storage;
+      const storageArea = area === 'sync' ? storage.sync : storage.local;
 
       switch (action) {
         case 'get': {
