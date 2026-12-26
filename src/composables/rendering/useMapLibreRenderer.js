@@ -40,6 +40,7 @@ export function useMapLibreRenderer() {
   let ready = false;
   let active = false;
   let renderedIntoBoard = false;
+  let replacingBoard = false;
   let failed = false;
   let frozen = false;
   let revision = 0;
@@ -76,6 +77,7 @@ export function useMapLibreRenderer() {
       const refresh = active !== next && (active || renderedIntoBoard);
       if (active !== next) {
         active = next;
+        replacingBoard = active && refresh && typeof map.isSourceLoaded === 'function';
         cache.invalidateForSettingsChange();
         if (active) {
           renderedIntoBoard = false;
@@ -85,6 +87,16 @@ export function useMapLibreRenderer() {
         }
       }
       if (refresh && !explicit) refreshBoard(map);
+      // MapLibre keeps drawing expired raster textures until the replacement
+      // tiles arrive. Do not overlay a second set of dots on those textures.
+      if (replacingBoard) {
+        if (explicit && refresh) {
+          schedule();
+          return false;
+        }
+        if (!map.isSourceLoaded(anchor.source)) return active && !refresh;
+        replacingBoard = false;
+      }
       layers.update(visible ?? [], anchor?.before);
       return active && !refresh;
     } catch (error) {
@@ -104,6 +116,10 @@ export function useMapLibreRenderer() {
   function styleChanged() {
     anchor = undefined;
     schedule();
+  }
+
+  function checkReplacement() {
+    if (replacingBoard) schedule();
   }
 
   function reload(explicit) {
@@ -134,6 +150,8 @@ export function useMapLibreRenderer() {
     moveend: schedule,
     resize: schedule,
     styledata: styleChanged,
+    sourcedata: checkReplacement,
+    idle: checkReplacement,
     'style.load': styleChanged,
     webglcontextrestored: styleChanged,
     remove: disconnect,
@@ -151,6 +169,7 @@ export function useMapLibreRenderer() {
       cache.invalidateForSettingsChange();
     }
     active = false;
+    replacingBoard = false;
     failed = false;
     tiles = new Map();
   }

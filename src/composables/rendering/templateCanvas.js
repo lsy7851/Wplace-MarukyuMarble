@@ -45,6 +45,7 @@ export function pixelLayer(map) {
   // Raster tiles use rounded source zoom and may have a non-standard tile size.
   const minZoom = (source.minzoom ?? 0) - 0.5 + Math.log2((source.tileSize ?? 512) / 512);
   return {
+    source: layer.source,
     before: layers.slice(index + 1).find(({ id }) => !id.startsWith(PREFIX))?.id,
     hidden: layer.layout?.visibility === 'none' || layer.paint?.['raster-opacity'] === 0,
     minZoom: Math.max(minZoom, layer.minzoom ?? 0),

@@ -35,6 +35,24 @@ Tests serve local HTML and PNG fixtures, block external requests and exercise th
 its actual UI and intercepted tile responses. They require no Wplace account. For a focused rerun
 after building, use `node --test tests/tiles.test.mjs`.
 
+### MapLibre canvas checks
+
+`pnpm test` covers the independent canvas and composited raster paths with a local map fixture.
+To check the actual WebGL output, point `MAPLIBRE_DIST` at a local MapLibre GL JS distribution
+containing `maplibre-gl.js` and `maplibre-gl.css`. The following commands prepare version 5.21.1
+outside the checkout and run the extra tests on macOS or Linux.
+
+```bash
+maplibre_dir=$(mktemp -d)
+npm pack maplibre-gl@5.21.1 --ignore-scripts --pack-destination "$maplibre_dir"
+tar -xzf "$maplibre_dir/maplibre-gl-5.21.1.tgz" -C "$maplibre_dir"
+MAPLIBRE_DIST="$maplibre_dir/package/dist" pnpm test:maplibre
+```
+
+The tests read rendered pixels across a four-tile seam at two pixel ratios, move the camera,
+replace the style, cover templates with a hover layer and delay the board when leaving diagnostics.
+They use local tiles. The extension itself uses the map already running on Wplace.
+
 ### Wplace UI checks
 
 After `pnpm build`, run the overlay and native control checks together.
