@@ -210,3 +210,81 @@ test(
     assert.deepEqual(errors, []);
   }
 );
+
+test(
+  'Firefox restores a saved Wplace view alongside older favorites',
+  { timeout: 45000 },
+  async (t) => {
+    const { send, context, errors, evaluate, until } = await startFirefox(t);
+    await until(ready);
+    await evaluate(async () => {
+      await chrome.storage.sync.set({
+        'bm-location-favorites': [{ primaryName: 'Legacy', lat: 1, lon: 2 }],
+      });
+      window.mmmap = { getCenter: () => ({ lat: 0, lng: 126.91 }), getZoom: () => 16.375 };
+      document
+        .querySelector('marukyu-marble-ui')
+        .shadowRoot.querySelector('#bm-button-favorites')
+        .click();
+    });
+    await until(
+      () =>
+        !!document
+          .querySelector('marukyu-marble-ui')
+          .shadowRoot.querySelector('[title="Go to Legacy"]')
+    );
+    await evaluate(() => {
+      const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+      [...ui.querySelectorAll('[role="dialog"] button')]
+        .find((b) => b.textContent.trim() === 'Save current view')
+        .click();
+    });
+    await until(
+      () => !!document.querySelector('marukyu-marble-ui').shadowRoot.querySelector('#location-name')
+    );
+    await evaluate(async () => {
+      const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+      const input = ui.querySelector('#location-name');
+      input.value = 'Saved map';
+      input.dispatchEvent(new Event('input'));
+      await Promise.resolve();
+      input.form.requestSubmit();
+    });
+    await until(
+      () =>
+        !!document
+          .querySelector('marukyu-marble-ui')
+          .shadowRoot.querySelector('[title="Go to Saved map"]')
+    );
+    await send('browsingContext.reload', { context, wait: 'complete' });
+    await until(ready);
+    await evaluate(() => {
+      window.mmmap = {
+        flyTo: ({ center, zoom }) => {
+          window.lastView = [...center, zoom].join(',');
+        },
+      };
+      document
+        .querySelector('marukyu-marble-ui')
+        .shadowRoot.querySelector('#bm-button-favorites')
+        .click();
+    });
+    await until(
+      () =>
+        !!document
+          .querySelector('marukyu-marble-ui')
+          .shadowRoot.querySelector('[title="Go to Saved map"]')
+    );
+    assert.equal(
+      await evaluate(() => {
+        const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+        ui.querySelector('[title="Go to Saved map"]').click();
+        return ui.querySelectorAll('[title^="Go to "]').length;
+      }),
+      2
+    );
+    await until(() => Boolean(window.lastView));
+    assert.equal(await evaluate(() => window.lastView), '126.91,0,16.375');
+    assert.deepEqual(errors, []);
+  }
+);

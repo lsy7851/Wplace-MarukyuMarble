@@ -10,7 +10,6 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { ref } from 'vue';
-import { useLocationSearchStore } from '@/stores/locationSearchStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
@@ -37,7 +36,6 @@ const props = defineProps({
   },
 });
 
-const locationSearchStore = useLocationSearchStore();
 const coordinateStore = useCoordinateStore();
 const settingsStoreInstance = useSettingsStore();
 const statusStore = useStatusStore();
@@ -47,10 +45,6 @@ const showImport = ref(false);
 
 const handleColorConverter = () => {
   window.open('https://pepoafonso.github.io/color_converter_wplace/', '_blank', 'noopener noreferrer');
-};
-
-const handleSearch = () => {
-  locationSearchStore.toggle();
 };
 
 async function handleFlyTo() {
@@ -93,7 +87,7 @@ const handleClearStorage = async () => {
   }
 };
 
-const emit = defineEmits(['open-settings', 'open-pixels']);
+const emit = defineEmits(['open-settings', 'open-pixels', 'open-favorites']);
 const { refreshTiles } = useTileRefresh();
 
 const handleSettings = () => {
@@ -129,10 +123,11 @@ const handleErrorMapToggle = async () => {
 
       <IconButton
         v-if="!minimized"
-        id="bm-search"
-        title="Location Search"
-        @click="handleSearch"
-      >🔍</IconButton>
+        id="bm-button-favorites"
+        title="Favorites"
+        aria-label="Favorites"
+        @click="emit('open-favorites')"
+      >⭐</IconButton>
 
       <IconButton
         v-if="!minimized"

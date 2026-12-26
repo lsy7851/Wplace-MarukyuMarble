@@ -157,7 +157,15 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
         const obsolete = Array.from({ length: Math.max(0, parts - count) }, (_, i) =>
           part(count + i)
         );
-        if (obsolete.length) await sync.remove(obsolete);
+        // The new header and records are already saved. A cleanup failure
+        // must not prompt the user to submit the same change again.
+        if (obsolete.length) {
+          try {
+            await sync.remove(obsolete);
+          } catch {
+            error.value = 'Favorites saved, but some unused sync data could not be removed.';
+          }
+        }
         return true;
       })
       .catch((e) => {
@@ -168,7 +176,11 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
   }
 
   function isFavorited(lat, lon) {
-    return favorites.value.some((fav) => fav.lat === Number(lat) && fav.lon === Number(lon));
+    // A MapLibre round trip can shift the center by a fraction of a degree
+    // far below one pixel. Keep exact coordinates for storage and edits.
+    return favorites.value.some(
+      (fav) => Math.abs(fav.lat - lat) < 1e-9 && Math.abs(fav.lon - lon) < 1e-9
+    );
   }
 
   function addFavorite(location) {
@@ -181,12 +193,15 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
     });
   }
 
-  function toggleFavorite(location) {
-    const record = normalize(location);
-    if (!record) return false;
-    return isFavorited(record.lat, record.lon)
-      ? removeFavorite(record.lat, record.lon)
-      : addFavorite(record);
+  function renameFavorite(location, name) {
+    const primaryName = name.trim();
+    if (!primaryName) return false;
+    return change((list) => {
+      const index = list.findIndex((item) => matches(item, location.lat, location.lon));
+      if (index === -1) throw new Error('This favorite no longer exists.');
+      list[index] = { ...list[index], primaryName };
+      return list;
+    });
   }
 
   function removeFavorite(lat, lon) {
@@ -203,7 +218,7 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
     importable,
     loadFavorites,
     isFavorited,
-    toggleFavorite,
+    renameFavorite,
     addFavorite,
     removeFavorite,
     clearAllFavorites: () => change(() => []),
