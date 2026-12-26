@@ -30,7 +30,7 @@ export function useBoardObservations() {
       }))
     );
     if (!current() || chunks.some((chunk) => !chunk.blob)) return;
-    return runner.measure(blob, chunks, current);
+    return runner.measure(blob, chunks, current, cache.stats.value.enabled);
   }
 
   // Process one board at a time, coalescing repeated refreshes by coordinate.
@@ -95,6 +95,7 @@ export function useBoardObservations() {
   }
 
   function setTiles(tiles) {
+    // A new library must not reuse any sampled pixels from the previous one.
     pause();
     index = tiles;
     for (const [name, board] of recent) {

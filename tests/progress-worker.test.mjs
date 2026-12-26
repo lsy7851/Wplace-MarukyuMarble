@@ -83,6 +83,42 @@ test('a delayed worker reply cannot replace a newer board or enter the cache', a
   assert.equal(await page.evaluate(() => window.progressWorker.sent), 2);
 });
 
+test('the worker reuses template pixels only when smart caching is enabled', async (t) => {
+  const { page, read, setBoard, progress } = await fixture(t);
+  const black = await png(page, 1000, 1000, 'black');
+  const white = await png(page, 1000, 1000, 'white');
+  await upload(page, await png(page, 1, 1, 'white'), coords);
+  await read();
+  await progress('1 / 1 pixels');
+  const [worker] = page.workers();
+  await worker.evaluate(() => {
+    const decode = self.createImageBitmap.bind(self);
+    self.widths = [];
+    self.createImageBitmap = async (...args) => {
+      const image = await decode(...args);
+      self.widths.push(image.width);
+      return image;
+    };
+  });
+  setBoard(black);
+  await read();
+  await progress('0 / 1 pixels');
+  assert.deepEqual(await worker.evaluate(() => self.widths), [1000]);
+
+  await page.locator('#bm-button-settings-direct').click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await page.locator('#bm-cache-toggle').getByText('OFF').click();
+  await settings.getByText('Apply Settings').click();
+  await settings.waitFor({ state: 'hidden' });
+  setBoard(white);
+  await read();
+  await progress('1 / 1 pixels');
+  setBoard(black);
+  await read();
+  await progress('0 / 1 pixels');
+  assert.deepEqual(await worker.evaluate(() => self.widths), [1000, 1000, 3, 1000, 3]);
+});
+
 test('editing the library cancels a pending count and pause or map removal releases the worker', async (t) => {
   const { page, read, setBoard, progress } = await fixture(t);
   const dot = await png(page, 1, 1, 'black');

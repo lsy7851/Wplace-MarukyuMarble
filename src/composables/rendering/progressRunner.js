@@ -48,14 +48,14 @@ export function createProgressRunner() {
     };
   }
 
-  async function measure(board, chunks, current) {
+  async function measure(board, chunks, current, cacheEnabled) {
     if (!unavailable) {
       try {
         if (!worker) start();
         const progress = await new Promise((resolve) => {
           const id = ++sequence;
           pending = { id, resolve, timer: setTimeout(fail, TIMEOUT_MS) };
-          worker.postMessage({ id, board, chunks });
+          worker.postMessage({ id, board, chunks, cacheEnabled });
         });
         if (!current()) return;
         if (progress) return progress;
