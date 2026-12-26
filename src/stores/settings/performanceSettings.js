@@ -24,17 +24,12 @@ export function createPerformanceSettings(saveSetting) {
     }
   }
 
-  function getStorageData() {
+  function getStorageData(settings = getCurrentSettings()) {
     return {
-      [STORAGE_KEYS.TILE_REFRESH_PAUSED]: tileRefreshPaused.value,
-      [STORAGE_KEYS.SMART_CACHE_ENABLED]: smartCacheEnabled.value,
-      [STORAGE_KEYS.SMART_DETECTION_ENABLED]: smartDetectionEnabled.value,
+      [STORAGE_KEYS.TILE_REFRESH_PAUSED]: settings.tileRefreshPaused,
+      [STORAGE_KEYS.SMART_CACHE_ENABLED]: settings.smartCacheEnabled,
+      [STORAGE_KEYS.SMART_DETECTION_ENABLED]: settings.smartDetectionEnabled,
     };
-  }
-
-  function applySettings(settings) {
-    smartCacheEnabled.value = settings.smartCacheEnabled;
-    smartDetectionEnabled.value = settings.smartDetectionEnabled;
   }
 
   function resetToDefaults() {
@@ -47,6 +42,7 @@ export function createPerformanceSettings(saveSetting) {
     return {
       smartCacheEnabled: smartCacheEnabled.value,
       smartDetectionEnabled: smartDetectionEnabled.value,
+      tileRefreshPaused: tileRefreshPaused.value,
     };
   }
 
@@ -74,7 +70,6 @@ export function createPerformanceSettings(saveSetting) {
     // Internal
     loadFromStorage,
     getStorageData,
-    applySettings,
     resetToDefaults,
     getCurrentSettings,
 

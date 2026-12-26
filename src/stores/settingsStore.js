@@ -84,30 +84,22 @@ export const useSettingsStore = defineStore('settings', () => {
     filters.loadFromStorage(values);
   }
 
-  async function saveAllSettings() {
-    try {
-      const plainSettings = {
-        ...crosshair.getStorageData(),
-        ...ui.getStorageData(),
-        ...performance.getStorageData(),
-        ...errorMap.getStorageData(),
-      };
-      await chromeStorageCompat.sync.set(plainSettings);
-    } catch (error) {
-      throw error;
-    }
+  async function saveSettings(settings) {
+    // A dialog only owns its edited fields. Other controls can change while it is open.
+    const fields = {
+      ...crosshair.getStorageData(settings),
+      ...ui.getStorageData(settings),
+      ...performance.getStorageData(settings),
+      ...errorMap.getStorageData(settings),
+    };
+    const values = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
+    await chromeStorageCompat.sync.set(values);
+    return values;
   }
 
-  async function applySettings(settings) {
-    try {
-      crosshair.applySettings(settings);
-      ui.applySettings(settings);
-      performance.applySettings(settings);
-      errorMap.applySettings(settings);
-      await saveAllSettings();
-    } catch (error) {
-      throw error;
-    }
+  async function applySettings(changes) {
+    const saved = await saveSettings(changes);
+    loadFromStorage(saved);
   }
 
   async function resetSettings() {
@@ -116,7 +108,7 @@ export const useSettingsStore = defineStore('settings', () => {
       ui.resetToDefaults();
       performance.resetToDefaults();
       errorMap.resetToDefaults();
-      await saveAllSettings();
+      await saveSettings();
     } catch (error) {
       throw error;
     }
@@ -183,7 +175,7 @@ export const useSettingsStore = defineStore('settings', () => {
     // Orchestration Actions
     loadSettings,
     importPreferences,
-    saveAllSettings,
+    saveAllSettings: () => saveSettings(),
     saveSetting,
     applySettings,
     resetSettings,

@@ -33,22 +33,14 @@ export function createErrorMapSettings(saveSetting) {
     }
   }
 
-  function getStorageData() {
+  function getStorageData(settings = getCurrentSettings()) {
     return {
-      [STORAGE_KEYS.ENHANCE_WRONG_COLORS]: enhanceWrongColors.value,
-      [STORAGE_KEYS.ERROR_MAP_ENABLED]: errorMapEnabled.value,
-      [STORAGE_KEYS.SHOW_WRONG_PIXELS]: showWrongPixels.value,
-      [STORAGE_KEYS.SHOW_CORRECT_PIXELS]: showCorrectPixels.value,
-      [STORAGE_KEYS.SHOW_UNPAINTED_AS_WRONG]: showUnpaintedAsWrong.value,
+      [STORAGE_KEYS.ENHANCE_WRONG_COLORS]: settings.enhanceWrongColors,
+      [STORAGE_KEYS.ERROR_MAP_ENABLED]: settings.errorMapEnabled,
+      [STORAGE_KEYS.SHOW_WRONG_PIXELS]: settings.showWrongPixels,
+      [STORAGE_KEYS.SHOW_CORRECT_PIXELS]: settings.showCorrectPixels,
+      [STORAGE_KEYS.SHOW_UNPAINTED_AS_WRONG]: settings.showUnpaintedAsWrong,
     };
-  }
-
-  function applySettings(settings) {
-    enhanceWrongColors.value = settings.enhanceWrongColors;
-    errorMapEnabled.value = settings.errorMapEnabled;
-    showWrongPixels.value = settings.showWrongPixels;
-    showCorrectPixels.value = settings.showCorrectPixels;
-    showUnpaintedAsWrong.value = settings.showUnpaintedAsWrong;
   }
 
   function resetToDefaults() {
@@ -70,8 +62,8 @@ export function createErrorMapSettings(saveSetting) {
   }
 
   async function updateEnhanceWrongColors(enabled) {
-    enhanceWrongColors.value = enabled;
     await saveSetting(STORAGE_KEYS.ENHANCE_WRONG_COLORS, enabled);
+    enhanceWrongColors.value = enabled;
   }
 
   async function updateErrorMapEnabled(enabled) {
@@ -96,7 +88,6 @@ export function createErrorMapSettings(saveSetting) {
     // Internal
     loadFromStorage,
     getStorageData,
-    applySettings,
     resetToDefaults,
     getCurrentSettings,
 

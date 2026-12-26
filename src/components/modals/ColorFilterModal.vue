@@ -8,6 +8,7 @@
     <!-- Header -->
     <div
       data-drag-handle
+      :inert="savingExclusions"
       class="flex flex-col touch-none px-5 pt-4 pb-3 max-[520px]:px-3 max-[520px]:py-2 mm-landscape:py-2 border-b border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-medium relative z-1 cursor-move select-none shrink-0">
       <!-- Drag Bar -->
       <div
@@ -21,6 +22,7 @@
         <div class="flex gap-3 max-[520px]:gap-2">
           <button
             :title="`Switch to ${viewMode === 'list' ? 'Grid' : 'List'} view`"
+            :disabled="savingView"
             :class="headerButtonClasses"
             @click="toggleView">
             {{ viewMode === 'grid' ? '📋' : '⊞' }}
@@ -49,7 +51,7 @@
     </div>
 
     <!-- Content -->
-    <div class="mm-scrollbar p-5 max-[520px]:p-3 overflow-y-auto overscroll-contain relative z-1 max-h-[72dvh] min-h-0">
+    <div :inert="savingExclusions" class="mm-scrollbar p-5 max-[520px]:p-3 overflow-y-auto overscroll-contain relative z-1 max-h-[72dvh] min-h-0">
       <!-- Progress Summary -->
       <div
         class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-2xl p-5 mb-6 text-mm-text-primary text-center relative overflow-hidden">
@@ -72,7 +74,7 @@
           <div class="text-[0.95em] text-mm-text-muted mb-4 leading-relaxed">
             {{ overallProgress.totalPainted.toLocaleString() }} / {{ overallProgress.totalRequired.toLocaleString() }} pixels
             painted
-            <span v-if="includeWrongPixels && overallProgress.totalWrong > 0" class="text-mm-text-secondary">
+            <span v-if="preferences.includeWrongPixels && overallProgress.totalWrong > 0" class="text-mm-text-secondary">
                 (includes {{ overallProgress.totalWrong.toLocaleString() }} wrong)
               </span>
           </div>
@@ -93,6 +95,7 @@
         <Checkbox
           id="bm-include-wrong-progress"
           v-model="includeWrongPixels"
+          :disabled="savingIncludeWrong"
           size="lg">
           <span class="text-mm-text-primary text-[0.95em] font-medium flex-1 tracking-tight">
             Include Wrong Color Pixels in Progress
@@ -136,6 +139,7 @@
           <Checkbox
             id="bm-enhance-wrong"
             v-model="enhanceWrongColors"
+            :disabled="savingEnhanceWrong"
             accent-color="accent-mm-warning-accent">
             <span class="text-mm-text-primary text-[0.85em] font-medium flex-1">
               Enhance Wrong Colors (Crosshair)
@@ -156,6 +160,7 @@
         <label class="text-[0.95em] font-semibold text-mm-text-muted whitespace-nowrap">Sort by:</label>
         <select
           v-model="sortMode"
+          :disabled="savingSort"
           class="min-w-0 flex-1 h-10 px-3 py-2 rounded-[10px] border border-mm-bg-border bg-mm-bg-dark text-mm-text-primary text-[0.9em] cursor-pointer outline-none transition-all duration-200 ease-in-out hover:border-mm-bg-muted focus:border-mm-blue focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2)]">
           <option value="default">Default</option>
           <option value="name-asc">Name (A-Z)</option>
@@ -208,15 +213,20 @@
     </div>
 
     <!-- Footer -->
+    <p v-if="exclusionError" role="alert" class="shrink-0 px-3 text-center text-sm text-red-300">
+      Could not save progress exclusions. Try again or close to discard your changes.
+    </p>
     <div
       class="flex shrink-0 gap-3 justify-center items-center px-5 py-4 max-[520px]:gap-2 max-[520px]:p-3 mm-landscape:py-2 border-t border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-medium relative z-1">
       <button
+        :disabled="savingExclusions"
         :class="footerButtonClasses"
         class="border-mm-success-dark from-mm-success to-mm-success-dark hover:shadow-[0_8px_25px_rgba(16,185,129,0.4)] hover:from-mm-success-dark hover:to-mm-success-darker"
         @click="handleUpdateStats">
         🔄 Update Stats
       </button>
       <button
+        :disabled="savingExclusions"
         :class="footerButtonClasses"
         class="border-mm-blue-dark from-mm-blue to-mm-blue-dark hover:shadow-[0_8px_25px_rgba(59,130,246,0.4)] hover:from-mm-blue-dark hover:to-mm-blue-darker"
         @click="handleApply">
@@ -277,14 +287,6 @@ const preferences = useColorFilterStore();
 const status = useStatusStore();
 const { refreshTiles } = useTileRefresh();
 const mobileMode = computed(() => settingsStore.mobileMode);
-const enhanceWrongColors = computed({
-  get: () => settingsStore.enhanceWrongColors,
-  set: async value => {
-    const saving = settingsStore.updateEnhanceWrongColors(value);
-    refreshTiles();
-    await saving;
-  },
-});
 const {
   colorData,
   overallProgress,
@@ -295,14 +297,46 @@ const {
 } = useColorFilter();
 
 const searchQuery = ref('');
-const sortMode = computed({ get: () => preferences.sortMode, set: preferences.updateSortMode });
-const viewMode = computed(() => preferences.viewMode);
-const includeWrongPixels = computed({
-  get: () => preferences.includeWrongPixels,
-  set: preferences.updateIncludeWrongPixels,
-});
+
+// Native inputs change before storage replies. Keep that tentative value local so a
+// rejected write resets the input without changing progress or the rendered board.
+function filterControl(read, save) {
+  const draft = ref();
+  const saving = computed(() => draft.value !== undefined);
+  const value = computed({
+    get: () => draft.value ?? read(),
+    set: async next => {
+      if (saving.value) return;
+      draft.value = next;
+      try {
+        await save(next);
+      } catch {
+        status.handleDisplayError('Could not save color filter preferences.');
+      } finally {
+        draft.value = undefined;
+      }
+    },
+  });
+  return [value, saving];
+}
+
+const [sortMode, savingSort] = filterControl(() => preferences.sortMode, preferences.updateSortMode);
+const [viewMode, savingView] = filterControl(() => preferences.viewMode, preferences.updateViewMode);
+const [includeWrongPixels, savingIncludeWrong] = filterControl(
+  () => preferences.includeWrongPixels, preferences.updateIncludeWrongPixels
+);
+const [enhanceWrongColors, savingEnhanceWrong] = filterControl(
+  () => settingsStore.enhanceWrongColors,
+  async value => {
+    await settingsStore.updateEnhanceWrongColors(value);
+    refreshTiles();
+  }
+);
+
 // Progress exclusions are staged until Apply Colors or Update Stats.
 const pendingExclusions = ref(null);
+const savingExclusions = computed(() => preferences.savingExclusions);
+const exclusionError = ref(false);
 const filteredColors = computed(() => {
   const excluded = pendingExclusions.value ?? preferences.excludedColors;
   return filterColors(colorData.value, searchQuery.value, sortMode.value).map(color => ({
@@ -313,38 +347,47 @@ const filteredColors = computed(() => {
 
 watch(() => props.modelValue, () => {
   pendingExclusions.value = null;
+  exclusionError.value = false;
   searchQuery.value = '';
 });
 
 function toggleColorExcluded(key) {
+  exclusionError.value = false;
   const colors = new Set(pendingExclusions.value ?? preferences.excludedColors);
   if (!colors.delete(key)) colors.add(key);
   pendingExclusions.value = [...colors];
   status.handleDisplayStatus('Select Apply Colors or Update Stats to save progress exclusions.');
 }
 
-function applyExclusions() {
-  if (!pendingExclusions.value) return;
-  preferences.updateExcludedColors(pendingExclusions.value);
+async function applyExclusions() {
+  if (savingExclusions.value) return false;
+  if (!pendingExclusions.value) return true;
+  exclusionError.value = false;
+  if (!(await preferences.updateExcludedColors(pendingExclusions.value))) {
+    exclusionError.value = true;
+    return false;
+  }
   pendingExclusions.value = null;
+  status.handleDisplayStatus('Progress exclusions saved.');
+  return true;
 }
 
-function handleApply() {
-  applyExclusions();
+async function handleApply() {
+  if (!(await applyExclusions())) return;
   refreshTiles();
   handleClose();
 }
 
 function toggleView() {
-  preferences.updateViewMode(viewMode.value === 'grid' ? 'list' : 'grid');
+  viewMode.value = viewMode.value === 'grid' ? 'list' : 'grid';
 }
 
 function handleClose() {
   emit('update:modelValue', false);
 }
 
-function handleUpdateStats() {
-  applyExclusions();
+async function handleUpdateStats() {
+  if (!(await applyExclusions())) return;
   status.handleDisplayStatus(refreshTiles()
     ? 'Refreshing visible tile statistics…'
     : 'Statistics update as map tiles load.');

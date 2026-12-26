@@ -68,10 +68,12 @@ test('wrong-color highlighting skips correct pixels and remains independent of c
   const black = [0, 0, 0, 255];
   await page.locator('#bm-button-color-filter').click();
   await page.locator('#bm-enhance-wrong').check();
+  await page.locator('#bm-enhance-wrong:enabled:checked').waitFor();
   assert.deepEqual(await sample(), [red, black, [0, 0, 0, 0]]);
   await page.locator('[id="enhanced-0,0,0"]').check();
   assert.deepEqual(await sample(), [red, black, red]);
   await page.locator('#bm-enhance-wrong').uncheck();
+  await page.locator('#bm-enhance-wrong:enabled:not(:checked)').waitFor();
   assert.deepEqual(await sample(), [[255, 255, 255, 255], black, red]);
   await page.getByRole('button', { name: 'Show Black', exact: true }).click();
   assert.deepEqual(await sample(), [[255, 255, 255, 255], black, [0, 0, 0, 0]]);
