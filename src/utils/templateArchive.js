@@ -71,6 +71,24 @@ function decodeTile(key, value) {
   };
 }
 
+// The outer bounds alone cannot detect a missing middle tile or a partial row.
+// Use the same grid as image creation, including regions that are fully transparent.
+function validateTiles(chunks, coords, width, height) {
+  const byKey = new Map(chunks.map((tile) => [tile.key, tile]));
+  if (byKey.size !== chunks.length) throw new Error('Duplicate image tiles');
+  const tiles = new Map();
+  for (const region of Template.regions(coords, width, height)) {
+    const tile = byKey.get(region.key);
+    if (!tile) throw new Error(`Missing image tile ${region.key}`);
+    if (tile.width !== region.width || tile.height !== region.height) {
+      throw new Error(`Incorrect image tile size at ${region.key}`);
+    }
+    tiles.set(region.key, tile.blob);
+  }
+  if (tiles.size !== byKey.size) throw new Error('Unexpected image tiles');
+  return tiles;
+}
+
 // Scan only the center of each 3×3 dot. Rebuild previews from decoded pixels
 // instead of displaying a URL supplied by an imported file.
 async function scanTile(tile, palette, preview, scale, left, top) {
@@ -132,14 +150,22 @@ async function decodeTemplate(key, record) {
   }
   const imageWidth = Math.max(...chunks.map((tile) => tile.x + tile.width)) - left;
   const imageHeight = Math.max(...chunks.map((tile) => tile.y + tile.height)) - top;
-  const tiles = new Map(chunks.map((tile) => [tile.key, tile.blob]));
   if (
-    tiles.size !== chunks.length ||
     (record.imageWidth && record.imageWidth !== imageWidth) ||
     (record.imageHeight && record.imageHeight !== imageHeight)
   ) {
-    throw new Error('Duplicate or incomplete image tiles');
+    throw new Error('Image tiles do not match the template dimensions');
   }
+  // Skirk exports the total area even when it omits the width and height.
+  const pixelCount = imageWidth * imageHeight;
+  if (
+    record.pixelCount > 0 &&
+    Number.isSafeInteger(record.pixelCount) &&
+    record.pixelCount !== pixelCount
+  ) {
+    throw new Error('Image tiles do not match the template pixel count');
+  }
+  const tiles = validateTiles(chunks, coords, imageWidth, imageHeight);
   const thumbnail = document.createElement('canvas');
   const scale = Math.min(1, 128 / Math.max(imageWidth, imageHeight));
   thumbnail.width = Math.max(1, Math.round(imageWidth * scale));
@@ -150,10 +176,6 @@ async function decodeTemplate(key, record) {
   let painted = 0;
   for (const tile of chunks)
     painted += await scanTile(tile, colorPalette, preview, scale, left, top);
-  const pixelCount =
-    record.pixelCount > 0 && Number.isSafeInteger(record.pixelCount)
-      ? record.pixelCount
-      : imageWidth * imageHeight;
   const validPixelCount =
     Number.isSafeInteger(record.validPixelCount) &&
     record.validPixelCount >= painted &&
