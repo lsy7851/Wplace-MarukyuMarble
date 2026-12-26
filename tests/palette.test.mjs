@@ -66,6 +66,47 @@ test('X-click exclusively enhances a native color and releases on keyup or blur'
   assert.deepEqual(await checked(), ['Enhance White']);
 });
 
+test('X-click keeps the active paint color even when the host selects before click', async (t) => {
+  const html = `<div class="game-paint-panel" style="position:fixed;right:12px;bottom:12px">
+    <button class="game-color-swatch" aria-pressed="true" style="background:black">Black</button>
+    <button class="game-color-swatch" aria-pressed="false" style="background:white"><span>White</span></button>
+    <button id="expand">Expand palette</button>
+  </div>`;
+  const page = await extension(t, { html });
+  await upload(page, await png(page, 2, 1, 'black', [[1, 0, 'white']]), [1, 2, 0, 0]);
+  await page.evaluate(() => {
+    const panel = document.querySelector('.game-paint-panel');
+    window.inputs = [];
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+      panel.addEventListener(type, (event) => {
+        window.inputs.push(type);
+        const swatch = event.target.closest('.game-color-swatch');
+        if (!swatch) return;
+        for (const button of panel.querySelectorAll('.game-color-swatch')) {
+          button.setAttribute('aria-pressed', String(button === swatch));
+        }
+      });
+    }
+  });
+  const active = page.locator('.game-color-swatch[aria-pressed="true"]');
+  const white = page.locator('.game-color-swatch span');
+  const highlight = page.getByRole('checkbox', { name: 'Enhance White' });
+  await page.keyboard.down('x');
+  await white.click();
+  assert.ok(await highlight.isChecked());
+  assert.equal(await active.innerText(), 'Black');
+  assert.deepEqual(await page.evaluate(() => window.inputs), []);
+
+  const ordinary = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
+  await page.locator('#expand').click();
+  assert.deepEqual(await page.evaluate(() => window.inputs.splice(0)), ordinary);
+  await page.keyboard.up('x');
+  await white.click();
+  assert.deepEqual(await page.evaluate(() => window.inputs), ordinary);
+  assert.equal(await active.innerText(), 'White');
+  assert.ok(await highlight.isChecked());
+});
+
 test('palette positioning and optional remaining counts follow a recreated paint panel', async (t) => {
   const page = await extension(t, { html: palette });
   await mockTiles(

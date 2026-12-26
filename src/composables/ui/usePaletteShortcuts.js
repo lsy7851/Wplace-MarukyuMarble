@@ -67,16 +67,19 @@ export function usePaletteShortcuts() {
   useEventListener(document, 'visibilitychange', release);
   onScopeDispose(release);
 
+  // Wplace can select a swatch before click. Keep the entire primary press
+  // out of the host palette, but commit the highlight only on a completed click.
   useEventListener(
-    document,
-    'click',
+    window,
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'],
     (event) => {
-      if (!selecting) return;
+      if (!selecting || event.button !== 0) return;
       const button = event.target.closest?.(swatchSelector);
       const color = swatchColor(button);
       if (!color) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (event.type !== 'click') return;
       if (color === colorPalette[0]) {
         status.handleDisplayStatus('The eraser cannot be highlighted.');
         return;
