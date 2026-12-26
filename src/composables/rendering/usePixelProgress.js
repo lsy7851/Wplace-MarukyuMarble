@@ -11,6 +11,22 @@
 
 import { Template } from '@/models/Template.js';
 
+async function samplePixels(blob, isBoard) {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const width = isBoard ? Template.TILE_SIZE : bitmap.width / Template.SHREAD_SIZE;
+    const height = isBoard ? Template.TILE_SIZE : bitmap.height / Template.SHREAD_SIZE;
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    // Nearest-neighbour downsampling selects the centre of each 3×3 dot.
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    return ctx.getImageData(0, 0, width, height);
+  } finally {
+    bitmap.close();
+  }
+}
+
 // Analyze each original server tile before any disabled colors, crosshairs or
 // error markers affect it. Store only one destination per kind and color.
 export function usePixelProgress() {
@@ -18,12 +34,20 @@ export function usePixelProgress() {
     return { required: 0, painted: 0, wrong: 0, missing: 0, colorBreakdown: {} };
   }
 
-  function countPixelProgress(stats, server, image, coords, errorMap, enhancement, disabled) {
-    const step = Template.SHREAD_SIZE;
+  function countPixelProgress(stats, server, image, coords, options) {
+    const {
+      errorMap,
+      enhancement,
+      disabled,
+      step = Template.SHREAD_SIZE,
+      start = 0,
+      end = image.height,
+    } = options;
     const center = Math.floor(step / 2);
     const pixels = image.data;
+    let previous = -1, color, key;
 
-    for (let y = center; y < image.height; y += step) {
+    for (let y = start + center; y < end; y += step) {
       const gy = coords.pixelY * step + y;
       if (gy < 0 || gy >= server.height) continue;
       for (let x = center; x < image.width; x += step) {
@@ -37,15 +61,19 @@ export function usePixelProgress() {
           b = pixels[i + 2];
         if (r === 222 && g === 250 && b === 206) continue;
 
-        const key = [r, g, b].join(',');
-        const color = (stats.colorBreakdown[key] ??= {
-          required: 0,
-          painted: 0,
-          wrong: 0,
-          missing: 0,
-          firstWrongPixel: null,
-          firstMissingPixel: null,
-        });
+        const rgb = (r << 16) | (g << 8) | b;
+        if (rgb !== previous) {
+          previous = rgb;
+          key = `${r},${g},${b}`;
+          color = (stats.colorBreakdown[key] ??= {
+            required: 0,
+            painted: 0,
+            wrong: 0,
+            missing: 0,
+            firstWrongPixel: null,
+            firstMissingPixel: null,
+          });
+        }
         const j = (gy * server.width + gx) * 4;
         const px = Math.floor(gx / step);
         const py = Math.floor(gy / step);
@@ -70,5 +98,35 @@ export function usePixelProgress() {
     }
   }
 
-  return { createTileProgress, countPixelProgress };
+  // Independent layers share no pixels with the board. Read each original
+  // chunk separately so even completely covered templates keep their stats.
+  async function measureTile(db, blob, tile, current) {
+    const server = await samplePixels(blob, true);
+    const progress = new Map();
+    for (const { id, key, coords } of tile.chunks) {
+      if (!current()) return;
+      const chunk = await db.loadTile(id, key);
+      if (!chunk || !current()) return;
+      const image = await samplePixels(chunk, false);
+      const stats = progress.get(id) ?? createTileProgress();
+      progress.set(id, stats);
+      // Yield during large scans so input and MapLibre frames can run.
+      let since = performance.now();
+      for (let start = 0; start < image.height; start += 32) {
+        if (!current()) return;
+        countPixelProgress(stats, server, image, coords, {
+          step: 1,
+          start,
+          end: Math.min(start + 32, image.height),
+        });
+        if (performance.now() - since > 6) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          since = performance.now();
+        }
+      }
+    }
+    return current() ? progress : undefined;
+  }
+
+  return { createTileProgress, countPixelProgress, measureTile };
 }

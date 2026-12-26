@@ -84,15 +84,11 @@ export function useTemplateRenderer() {
         const enhancement = createEnhancement(template, image, server, coords);
         const stats = progress.get(template.id) ?? createTileProgress();
         progress.set(template.id, stats);
-        countPixelProgress(
-          stats,
-          server,
-          image,
-          coords,
+        countPixelProgress(stats, server, image, coords, {
           errorMap,
           enhancement,
-          template.disabledColors
-        );
+          disabled: template.disabledColors,
+        });
         if (enhancement?.apply()) layerCtx.putImageData(image, 0, 0);
         ctx.drawImage(layer, coords.pixelX * drawMult, coords.pixelY * drawMult);
       } finally {
