@@ -53,6 +53,20 @@ The tests read rendered pixels across a four-tile seam at two pixel ratios, move
 replace the style, cover templates with a hover layer and delay the board when leaving diagnostics.
 They use local tiles. The extension itself uses the map already running on Wplace.
 
+### Progress worker checks
+
+After building Chrome, run `node --test tests/progress-worker.test.mjs`. The tests inspect
+actual replies from the `marukyu-progress` worker, including per-color counts and first error
+coordinates. They also delay replies, change the board and template library, block workers with
+a page policy and simulate a timeout. The Firefox check verifies a worker reply after reload.
+
+The independent canvas starts one worker on the first matching tile. The worker is bundled
+into `vue-app.js`, receives compressed PNGs and returns statistics. Smart Cache keeps up to
+32 MiB of decoded template samples in the worker, with a maximum of 128 entries. Reloading
+the templates, pausing or disconnecting the map discards them. If the worker cannot start,
+fails or takes more than 10 seconds to reply, the page counts pixels in short batches.
+Modes that draw markers directly into the board still count pixels during composition.
+
 ### Wplace UI checks
 
 After `pnpm build`, run the overlay and native control checks together.
