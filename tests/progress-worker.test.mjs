@@ -83,6 +83,35 @@ test('a delayed worker reply cannot replace a newer board or enter the cache', a
   assert.equal(await page.evaluate(() => window.progressWorker.sent), 2);
 });
 
+test('counts and first destinations are exact beyond the fast palette lookup limit', async (t) => {
+  const { page, read, setBoard, progress } = await fixture(t);
+  const source = [];
+  const board = [];
+  for (let i = 0; i < 144; i++) {
+    const color = `rgb(${i},9,18)`;
+    source.push([i, 0, color], [i, 1, color], [i, 34, color]);
+    board.push([i + 13, 23, color], [i + 13, 24, 'white']);
+  }
+  source.push([144, 0, '#deface'], [144, 1, 'rgba(0,0,0,0.2)']);
+  await upload(page, await png(page, 145, 35, null, source), [1024, 1024, 13, 23]);
+  setBoard(await png(page, 1000, 1000, null, board));
+  await read();
+  await progress('144 / 432 pixels');
+  const stats = await page.evaluate(() => window.progressWorker.results[0][0]);
+  assert.equal(Object.keys(stats.colorBreakdown).length, 144);
+  assert.deepEqual([stats.painted, stats.wrong, stats.missing], [144, 144, 144]);
+  for (let i = 0; i < 144; i++) {
+    assert.deepEqual(stats.colorBreakdown[`${i},9,18`], {
+      required: 3,
+      painted: 1,
+      wrong: 1,
+      missing: 1,
+      firstWrongPixel: [i + 13, 24],
+      firstMissingPixel: [i + 13, 57],
+    });
+  }
+});
+
 test('the worker reuses template pixels only when smart caching is enabled', async (t) => {
   const { page, read, setBoard, progress } = await fixture(t);
   const black = await png(page, 1000, 1000, 'black');

@@ -49,9 +49,11 @@ export function usePixelProgress() {
     } = options;
     const center = Math.floor(step / 2);
     const pixels = image.data;
+    // Look up repeated palette colors by packed RGB. Limit extra entries for
+    // photos while still reporting every color in the public breakdown.
+    const palette = new Map();
     let previous = -1,
-      color,
-      key;
+      entry;
 
     for (let y = start + center; y < end; y += step) {
       const gy = coords.pixelY * step + y;
@@ -70,34 +72,44 @@ export function usePixelProgress() {
         const rgb = (r << 16) | (g << 8) | b;
         if (rgb !== previous) {
           previous = rgb;
-          key = `${r},${g},${b}`;
-          color = stats.colorBreakdown[key] ??= {
-            required: 0,
-            painted: 0,
-            wrong: 0,
-            missing: 0,
-            firstWrongPixel: null,
-            firstMissingPixel: null,
-          };
+          entry = palette.get(rgb);
+          if (!entry) {
+            const key = `${r},${g},${b}`;
+            const color = (stats.colorBreakdown[key] ??= {
+              required: 0,
+              painted: 0,
+              wrong: 0,
+              missing: 0,
+              firstWrongPixel: null,
+              firstMissingPixel: null,
+            });
+            entry = { key, color };
+            if (palette.size < 128) palette.set(rgb, entry);
+          }
         }
+        const { key, color } = entry;
         const j = (gy * server.width + gx) * 4;
         const px = Math.floor(gx / step);
         const py = Math.floor(gy / step);
         let kind;
         if (server.data[j + 3] < 64) {
           kind = 'missing';
+          stats.missing++;
+          color.missing++;
           color.firstMissingPixel ??= [px, py];
         } else if (server.data[j] === r && server.data[j + 1] === g && server.data[j + 2] === b) {
           kind = 'painted';
+          stats.painted++;
+          color.painted++;
         } else {
           kind = 'wrong';
+          stats.wrong++;
+          color.wrong++;
           color.firstWrongPixel ??= [px, py];
         }
 
         stats.required++;
-        stats[kind]++;
         color.required++;
-        color[kind]++;
         if (errorMap && !disabled.has(key)) errorMap.mark(px, py, kind);
         enhancement?.mark(x, y, key, kind);
       }
