@@ -10,7 +10,7 @@
  */
 
 import { defineStore } from 'pinia';
-import { reactive, toRefs } from 'vue';
+import { reactive, ref, toRefs } from 'vue';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { FILTER_KEYS as keys } from './settings/storageKeys.js';
@@ -29,6 +29,7 @@ export const useColorFilterStore = defineStore('colorFilter', () => {
   const preferences = reactive(defaults());
   const status = useStatusStore();
   const pending = new Set();
+  const savingCompact = ref(false);
 
   // A click during startup takes precedence over an older stored preference.
   async function loadSettings() {
@@ -53,7 +54,7 @@ export const useColorFilterStore = defineStore('colorFilter', () => {
     }
   }
 
-  async function update(changes) {
+  function update(changes) {
     const values = {};
     for (const [name, value] of Object.entries(changes)) {
       pending.add(name);
@@ -61,10 +62,29 @@ export const useColorFilterStore = defineStore('colorFilter', () => {
       // The storage bridge uses structured cloning and cannot transfer Vue proxies.
       values[keys[name]] = Array.isArray(value) ? [...value] : value;
     }
+    return save(values);
+  }
+
+  async function save(values) {
     try {
       await chromeStorageCompat.sync.set(values);
+      return true;
     } catch {
       status.handleDisplayError('Could not save color filter preferences.');
+      return false;
+    }
+  }
+
+  // Reloading after the panel disappears can discard a queued storage message.
+  // Keep the last confirmed state until the extension acknowledges the write.
+  async function updateCompactCollapsed(value) {
+    if (savingCompact.value) return;
+    savingCompact.value = true;
+    pending.add('compactCollapsed');
+    try {
+      if (await save({ [keys.compactCollapsed]: value })) preferences.compactCollapsed = value;
+    } finally {
+      savingCompact.value = false;
     }
   }
 
@@ -76,7 +96,8 @@ export const useColorFilterStore = defineStore('colorFilter', () => {
     updateViewMode: (viewMode) => update({ viewMode }),
     updateSortMode: (sortMode) => update({ sortMode }),
     updateIncludeWrongPixels: (includeWrongPixels) => update({ includeWrongPixels }),
-    updateCompactCollapsed: (compactCollapsed) => update({ compactCollapsed }),
+    savingCompact,
+    updateCompactCollapsed,
     resetSettings: () => update(defaults()),
   };
 });

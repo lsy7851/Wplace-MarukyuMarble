@@ -77,6 +77,7 @@ function handleKey(event) {
         class="size-7 cursor-pointer rounded-md text-xs hover:bg-white/10"
         :aria-label="collapsed ? 'Expand color list' : 'Collapse color list'"
         :aria-expanded="!collapsed"
+        :disabled="preferences.savingCompact"
         @click="preferences.updateCompactCollapsed(!collapsed)">
         {{ collapsed ? '▶' : '▼' }}
       </button>
