@@ -40,7 +40,7 @@ after building, use `node --test tests/tiles.test.mjs`.
 After `pnpm build`, run the overlay and native control checks together.
 
 ```bash
-node --test --test-concurrency=1 tests/host-ui.test.mjs tests/palette.test.mjs tests/selected-pixel.test.mjs tests/compact.test.mjs
+node --test --test-concurrency=1 tests/host-ui.test.mjs tests/palette.test.mjs tests/palette-layout.test.mjs tests/selected-pixel.test.mjs tests/compact.test.mjs
 ```
 
 The overlay runs inside a shadow root on `wplace.live` and its subdomains. The fixtures change page

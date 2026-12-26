@@ -74,4 +74,8 @@ Follow the [build guide](./BUILDING.md) first. Use a clean browser profile and e
 
 ### Manual checks on a signed-in account
 
-These checks can be done without placing paint. Compare the name, droplets, next-level count and full-charge estimate with Wplace. Open the paint panel and check the Move button and remaining-count badges. Select black, then hold **X** and click white. Only white should be highlighted in the template, and black should remain selected in Wplace. Release **X** and click white again to check that ordinary palette selection works. Repeat with an owned premium color in the expanded palette. Close the paint panel and reopen it to check that controls appear only once.
+These checks can be done without placing paint. Compare the name, droplets, next-level count and full-charge estimate with Wplace. Open the paint panel and check the Move button and remaining-count badges.
+
+Select black, then hold **X** and click white. Only white should be highlighted in the template, and black should remain selected in Wplace. Release **X** and click white again to check that ordinary palette selection works. Repeat with an owned premium color in the expanded palette.
+
+With the overlay open, expand the bottom palette and click the center of the white swatch. The click should reach the swatch without opening Wrong Pixels. Use **Move** to raise the palette and check that the first row is still clickable with the overlay both open and minimized. Close the paint panel to check that the overlay returns to its previous position. Reopen the paint panel to check that controls appear only once.

@@ -29,6 +29,7 @@ import FavoritesModal from './modals/FavoritesModal.vue';
 import SettingsModal from './modals/SettingsModal.vue';
 import PixelLocationsModal from '@/components/modals/PixelLocationsModal.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
+import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
 
 const narrowScreen = useMediaQuery('(max-width: 480px)');
 const minimized = ref(false);
@@ -48,9 +49,16 @@ const settingsStore = useSettingsStore();
 const templates = useTemplateStore();
 const topBar = useTemplateRef('topBar');
 const topSize = useElementSize(topBar, undefined, { box: 'border-box' });
+const { viewport, spaceFor } = usePaletteLayout();
+const barArea = computed(() => {
+  const width = topSize.width.value;
+  return spaceFor((viewport.width.value - width) / 2, width);
+});
+// Leave room for the overlay handle when a tall palette fills a short screen.
+const barFits = computed(() => barArea.value.bottom - barArea.value.top >= topSize.height.value + 72);
 const showTopBar = computed(() => settingsStore.topBarEnabled && templates.templates.length > 0);
-const topSpace = computed(() => showTopBar.value
-  ? { width: topSize.width.value, height: topSize.height.value }
+const topSpace = computed(() => showTopBar.value && barFits.value
+  ? { width: topSize.width.value, height: topSize.height.value, top: barArea.value.top }
   : null);
 
 // Visibility settings from store
@@ -61,9 +69,14 @@ const mobileMode = computed(() => settingsStore.mobileMode);
 </script>
 
 <template>
-  <TopProgressBar v-if="showTopBar" ref="topBar" />
+  <TopProgressBar
+    v-if="showTopBar"
+    ref="topBar"
+    :class="{ invisible: !barFits }"
+    :style="{ marginTop: `${barArea.top}px` }" />
   <FloatingPanel
     id="bm-overlay"
+    avoid-palette
     :top-bar="topSpace"
     :full-drag="settingsStore.dragMode"
     :initial-position="{ x: narrowScreen ? 8 : 80, y: 10 }"
