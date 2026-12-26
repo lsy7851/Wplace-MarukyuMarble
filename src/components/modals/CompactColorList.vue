@@ -64,6 +64,7 @@ function handleKey(event) {
 <template>
   <ModalPanel
     id="bmcf-compact-list"
+    avoid-palette
     :open="open"
     :initial-position="{ x: width - 264, y: 12 }"
     aria-label="Color Toggle"

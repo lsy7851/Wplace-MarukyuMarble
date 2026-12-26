@@ -14,12 +14,13 @@ import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue
 import { useMutationObserver } from '@vueuse/core';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
+import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
 import { swatchSelector, swatchColor } from '@/utils/wplacePalette.js';
 import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
 
 const settings = useSettingsStore();
 const { pixelStats } = useProgressTracking();
-const dock = shallowRef(null);
+const { dock } = usePaletteLayout();
 const header = shallowRef(null);
 const buttons = shallowRef([]);
 const raised = ref(false);
