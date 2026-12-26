@@ -43,6 +43,8 @@ const WPLACE_CONSTANTS = {
 
   /** Default zoom level for navigation */
   DEFAULT_ZOOM: 13.62,
+  MIN_ZOOM: -2,
+  MAX_ZOOM: 22,
 };
 
 /** WGS84 coordinate ranges */
@@ -157,16 +159,27 @@ export function latLngToTile(lat, lng) {
 export function parseWplaceUrl(value) {
   if (!isWplaceUrl(value)) return null;
   const params = new URL(value).searchParams;
-  const decimal = key => {
-    const text = params.get(key)?.trim();
-    if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return NaN;
+  return parseMapPosition(params.get('lat'), params.get('lng'), params.get('zoom'));
+}
+
+export function isValidZoom(zoom) {
+  return Number.isFinite(zoom) &&
+    zoom >= WPLACE_CONSTANTS.MIN_ZOOM && zoom <= WPLACE_CONSTANTS.MAX_ZOOM;
+}
+
+// Links and manual entry use the same decimal rules. An empty field is not zero.
+export function parseMapPosition(latitude, longitude, level) {
+  const decimal = value => {
+    const text = String(value ?? '').trim();
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return NaN;
     return Number(text);
   };
-  const lat = decimal('lat');
-  const lng = decimal('lng');
-  const zoom = decimal('zoom');
+  const lat = decimal(latitude);
+  const lng = decimal(longitude);
   if (!isValidLatLng(lat, lng)) return null;
-  return { lat, lng, ...(Number.isFinite(zoom) && { zoom }) };
+  if (level == null) return { lat, lng };
+  const zoom = decimal(level);
+  return isValidZoom(zoom) ? { lat, lng, zoom } : null;
 }
 
 /**

@@ -24,12 +24,15 @@ test('custom favorites validate the Wplace URL, preserve zeroes and fly to the s
     'https://wplace.live/?lat=&lng=2',
     'https://wplace.live/?lat=5oops&lng=1',
     'https://wplace.live/?lat=91&lng=1',
+    'https://wplace.live/?lat=0&lng=0&zoom=nope',
+    'https://wplace.live/?lat=0&lng=0&zoom=23',
+    'https://wplace.live/?lat=0&lng=0&zoom=-3',
   ]) {
     await link.fill(url);
     assert.ok(await save.isDisabled());
     assert.equal(await add.locator('#location-lat').inputValue(), '');
   }
-  await link.fill('https://wplace.live/?lat=0&lng=0&zoom=16');
+  await link.fill('https://wplace.live/?lat=0&lng=0&zoom=17.375');
   assert.equal(await add.locator('#location-lat').inputValue(), '0');
   assert.equal(await add.locator('#location-lon').inputValue(), '0');
   await save.click();
@@ -51,7 +54,7 @@ test('custom favorites validate the Wplace URL, preserve zeroes and fly to the s
   });
   await search.getByTitle('Go to 바다').click();
   await search.waitFor({ state: 'hidden' });
-  assert.deepEqual(await page.evaluate(() => window.flights), [{ center: [0, 0], zoom: 16 }]);
+  assert.deepEqual(await page.evaluate(() => window.flights), [{ center: [0, 0], zoom: 17.375 }]);
 });
 
 test('importing Skirk favorites is optional, keeps the old list and supports large, searchable libraries', async (t) => {
@@ -123,4 +126,82 @@ test('a storage rejection leaves the custom favorite form open with a retryable 
   await add.getByText('Save to Favorites').click();
   await add.waitFor({ state: 'hidden' });
   await search.getByTitle('Go to Seoul').waitFor();
+});
+
+const key = 'bm-location-favorites';
+const getSaved = (page) =>
+  page.evaluate(async (key) => (await chrome.storage.sync.get(key))[key], key);
+
+test('old sync records retain metadata, default zoom and changes made in another tab', async (t) => {
+  const page = await extension(t);
+  const previous = {
+    lat: '27',
+    lng: '0',
+    primaryName: 'Original',
+    secondaryInfo: 'Legacy',
+    fullAddress: 'Old address',
+    addedAt: 100,
+    extra: 'keep',
+  };
+  const recent = { lat: 1, lon: 2, primaryName: 'Other tab', addedAt: 300 };
+  await page.evaluate(
+    async ({ key, previous }) => {
+      await chrome.storage.sync.set({ [key]: [previous] });
+      window.flights = [];
+      window.mmmap = { flyTo: (opts) => window.flights.push(opts) };
+    },
+    { key, previous }
+  );
+  const dialog = await open(page);
+  await dialog.getByTitle('Go to Original').click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => window.flights), [{ center: [0, 27], zoom: 16 }]);
+  assert.deepEqual(await getSaved(page), [previous]);
+  await open(page);
+  await dialog.getByText('Location', { exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Add Custom Location' });
+  await form.locator('#location-name').fill('New');
+  await form.locator('#location-link').fill('https://wplace.live/?lat=0&lng=0&zoom=0');
+  await page.evaluate(
+    ({ key, previous, recent }) => chrome.storage.sync.set({ [key]: [previous, recent] }),
+    { key, previous, recent }
+  );
+  await form.getByText('Save to Favorites').click();
+  await form.waitFor({ state: 'hidden' });
+  const saved = await getSaved(page);
+  assert.deepEqual(saved.slice(0, 2), [previous, recent]);
+  assert.equal(saved[2].zoom, 0);
+  await dialog.getByTitle('Go to New').click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => window.flights.at(-1)), { center: [0, 0], zoom: 0 });
+});
+
+test('OpenURL restores a favorite zoom and keeps the default for legacy records', async (t) => {
+  const page = await extension(t);
+  await page.evaluate(async (key) => {
+    await chrome.storage.sync.set({
+      mmNavigationMethod: 'openurl',
+      [key]: [
+        { lat: 0, lon: 10, primaryName: 'Saved view', zoom: '15.625' },
+        { lat: 0, lon: 25, primaryName: 'Old view' },
+      ],
+    });
+  }, key);
+  await page.route('https://wplace.live/?lat=**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><body><div id="map"><canvas class="maplibregl-canvas"></canvas></div></body>',
+    })
+  );
+  await page.reload();
+  for (const [name, lon, zoom] of [
+    ['Saved view', 10, 15.625],
+    ['Old view', 25, 13.62],
+  ]) {
+    const dialog = await open(page);
+    await Promise.all([
+      page.waitForURL('https://wplace.live/?lat=0&lng=' + lon + '&zoom=' + zoom),
+      dialog.getByTitle('Go to ' + name).click(),
+    ]);
+  }
 });

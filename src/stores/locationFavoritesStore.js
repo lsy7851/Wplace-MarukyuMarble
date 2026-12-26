@@ -12,7 +12,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
-import { isValidLatLng } from '@/utils/coordinates.js';
+import { isValidLatLng, isValidZoom } from '@/utils/coordinates.js';
 
 const key = 'bm-location-favorites';
 const part = (index) => key + ':' + index;
@@ -25,14 +25,24 @@ function normalize(location) {
   const lat = Number(latitude),
     lon = Number(longitude);
   if (!isValidLatLng(lat, lon) || !location.primaryName) return null;
+  const zoom =
+    typeof location.zoom === 'string' && location.zoom.trim()
+      ? Number(location.zoom)
+      : location.zoom;
   return {
     lat,
     lon,
+    ...(isValidZoom(zoom) ? { zoom } : {}),
     primaryName: String(location.primaryName),
     secondaryInfo: String(location.secondaryInfo || ''),
     fullAddress: String(location.fullAddress || ''),
     addedAt: location.addedAt ?? Date.now(),
   };
+}
+
+function matches(item, lat, lon) {
+  const record = normalize(item);
+  return record?.lat === lat && record.lon === lon;
 }
 
 function unique(records) {
@@ -80,7 +90,6 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
   const isLoaded = ref(false);
   const filterQuery = ref('');
   const error = ref('');
-  let parts = 0;
   let loading;
   let pending = Promise.resolve();
   const count = computed(() => favorites.value.length);
@@ -97,27 +106,28 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
   async function readFavorites() {
     const header = (await sync.get(key))[key] ?? [];
     const count = header.parts ?? 0;
-    if (Array.isArray(header)) return { items: unique(header), count: 0 };
+    if (Array.isArray(header)) return { items: header, count: 0 };
     if (!Number.isInteger(count) || count < 1 || count > 512) throw new Error('Invalid favorites');
     const keys = Array.from({ length: count }, (_, i) => part(i));
     const groups = await sync.get(keys);
     if (keys.some((k) => !Array.isArray(groups[k])))
       throw new Error('Favorites are still syncing.');
-    return { items: unique(keys.flatMap((k) => groups[k])), count };
+    return { items: keys.flatMap((k) => groups[k]), count };
   }
 
   async function loadFavorites() {
     originals.value = readSkirkFavorites();
     if (loading) return loading;
-    loading = readFavorites()
+    isLoaded.value = false;
+    loading = pending
+      .then(readFavorites)
       .then((data) => {
-        favorites.value = data.items;
-        parts = data.count;
+        favorites.value = unique(data.items);
         isLoaded.value = true;
         error.value = '';
       })
       .catch(() => {
-        error.value = 'Could not load favorites. Reopen search to try again.';
+        error.value = 'Could not load favorites. Reopen favorites to try again.';
         isLoaded.value = false;
       })
       .finally(() => {
@@ -129,10 +139,12 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
   function change(makeList) {
     pending = pending
       .then(async () => {
-        if (!isLoaded.value) await loadFavorites();
-        if (!isLoaded.value) return false;
         error.value = '';
-        const next = unique(makeList(favorites.value));
+        // Start from the latest raw records. Preserve legacy fields and edits
+        // from other tabs, even when our displayed list is filtered.
+        const { items, count: parts } = await readFavorites();
+        favorites.value = unique(items);
+        const next = makeList(items);
         const groups = splitFavorites(next);
         const count = groups.length === 1 ? 0 : groups.length;
         const update = { [key]: count ? { parts: count } : next };
@@ -141,11 +153,10 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
             update[part(i)] = group;
           });
         await sync.set(update);
-        favorites.value = next;
+        favorites.value = unique(next);
         const obsolete = Array.from({ length: Math.max(0, parts - count) }, (_, i) =>
           part(count + i)
         );
-        parts = count;
         if (obsolete.length) await sync.remove(obsolete);
         return true;
       })
@@ -160,14 +171,26 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
     return favorites.value.some((fav) => fav.lat === Number(lat) && fav.lon === Number(lon));
   }
 
+  function addFavorite(location) {
+    const record = normalize(location);
+    if (!record) return false;
+    return change((list) => {
+      if (isFavorited(record.lat, record.lon))
+        throw new Error('This location is already in your favorites.');
+      return [...list, record];
+    });
+  }
+
   function toggleFavorite(location) {
     const record = normalize(location);
     if (!record) return false;
-    return change((list) =>
-      isFavorited(record.lat, record.lon)
-        ? list.filter((fav) => fav.lat !== record.lat || fav.lon !== record.lon)
-        : [...list, record]
-    );
+    return isFavorited(record.lat, record.lon)
+      ? removeFavorite(record.lat, record.lon)
+      : addFavorite(record);
+  }
+
+  function removeFavorite(lat, lon) {
+    return change((list) => list.filter((item) => !matches(item, lat, lon)));
   }
 
   return {
@@ -181,10 +204,9 @@ export const useLocationFavoritesStore = defineStore('locationFavorites', () => 
     loadFavorites,
     isFavorited,
     toggleFavorite,
-    addFavorite: (location) => change((list) => [...list, location]),
-    removeFavorite: (lat, lon) =>
-      change((list) => list.filter((item) => item.lat !== Number(lat) || item.lon !== Number(lon))),
+    addFavorite,
+    removeFavorite,
     clearAllFavorites: () => change(() => []),
-    importFavorites: () => change((list) => [...list, ...importable.value]),
+    importFavorites: () => change((list) => [...list, ...importable.value.map(normalize)]),
   };
 });

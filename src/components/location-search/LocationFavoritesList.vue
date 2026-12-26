@@ -46,7 +46,7 @@ function handleClearAll() {
 async function handleLocationClick(location) {
   navigationError.value = '';
   try {
-    await navigateToLocation(location.lat, location.lon);
+    await navigateToLocation(location.lat, location.lon, location.zoom);
     locationSearchStore.close();
   } catch (e) {
     navigationError.value = e.message;

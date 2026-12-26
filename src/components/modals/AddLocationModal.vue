@@ -34,11 +34,12 @@ watch(open, () => {
 async function handleSave() {
   const name = locationName.value.trim();
   if (saving.value || !name || !parsed.value || duplicate.value) return;
-  const { lat, lng } = parsed.value;
+  const { lat, lng, zoom } = parsed.value;
   saving.value = true;
   const saved = await favorites.addFavorite({
     lat,
     lon: lng,
+    zoom,
     primaryName: name,
     secondaryInfo: `Custom Location (${lat}, ${lng})`,
   });
@@ -106,7 +107,7 @@ async function handleSave() {
       </div>
 
       <p v-if="locationLink && !parsed" role="alert" class="text-sm text-red-300">
-        Enter a Wplace link with a valid latitude and longitude.
+        Enter a Wplace link with a valid coordinates and zoom.
       </p>
       <p v-else-if="duplicate" role="alert" class="text-sm text-mm-warning">
         This location is already in your favorites.
