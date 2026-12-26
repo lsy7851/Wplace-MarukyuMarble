@@ -126,6 +126,94 @@ test('malformed archives do not commit partial templates and the dialog remains 
   assert.equal(await page.getByText('바다', { exact: true }).count(), 0);
 });
 
+test('missing interior tiles reject the entire file and local backup before saving', async (t) => {
+  const page = await extension(t);
+  await upload(page, await png(page, 1, 1, 'black'), [10, 11, 0, 0]);
+  const data = await sample(page);
+  const [left, right] = Object.values(data.templates['7 $Z'].tiles);
+  // The endpoints still describe a 1,002-pixel row, but its 1,000-pixel middle is gone.
+  data.templates['8 !'] = {
+    name: 'Line',
+    coords: [3, 4, 999, 0],
+    pixelCount: 1002,
+    tiles: { '3,4,999,0': left, '5,4,0,0': right },
+  };
+  const json = JSON.stringify(data);
+  await page.evaluate((text) => localStorage.setItem('bmTemplates', text), json);
+  await page.locator('#bm-button-import').click();
+  const dialog = page.getByRole('dialog', { name: 'Import Templates' });
+  await dialog.locator('#bm-import-file').setInputFiles({
+    name: 'line.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(json),
+  });
+  const error = dialog.getByRole('alert').filter({ hasText: /Line.*Missing image tile 0004,0004/ });
+  await error.waitFor();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.locator('#bm-button-import').click();
+  page.once('dialog', (d) => d.accept());
+  await dialog.getByRole('button', { name: 'Import local Skirk backup' }).click();
+  await error.waitFor();
+  await page.reload();
+  assert.equal(await page.evaluate(() => localStorage.getItem('bmTemplates')), json);
+  await page.locator('#bm-button-manage').click();
+  await page.getByText('fixture', { exact: true }).waitFor();
+  assert.equal(await page.getByTitle('Export this template as JSON').count(), 1);
+});
+
+test('import checks exact tile geometry but accepts reordered, transparent legacy tiles', async (t) => {
+  const page = await extension(t);
+  const data = await sample(page, 'SkirkMarble');
+  const record = data.templates['7 $Z'];
+  const [left, right] = Object.values(record.tiles);
+  const middle = (await png(page, 3000, 3, null)).toString('base64');
+  const tiles = { '5,4,0,0': right, '3,4,999,0': left, '4,4,0,0': middle };
+  record.pixelCount = 1002;
+  await page.locator('#bm-button-import').click();
+  const dialog = page.getByRole('dialog', { name: 'Import Templates' });
+  const select = async (chunks) => {
+    record.tiles = chunks;
+    await dialog.locator('#bm-import-file').setInputFiles({
+      name: 'line.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
+  };
+  await select({ ...tiles, '4,4,0,0': left });
+  await dialog
+    .getByRole('alert')
+    .filter({ hasText: /tile size/i })
+    .waitFor();
+  await select({ ...tiles, '4,4,1,0': right });
+  await dialog
+    .getByRole('alert')
+    .filter({ hasText: /unexpected image tile/i })
+    .waitFor();
+  await select({ ...tiles, '0004,0004,000,000': middle });
+  await dialog
+    .getByRole('alert')
+    .filter({ hasText: /duplicate/i })
+    .waitFor();
+  await select({ '3,4,999,0': left, '4,4,0,0': middle });
+  await dialog
+    .getByRole('alert')
+    .filter({ hasText: /pixel count/i })
+    .waitFor();
+  await select(tiles);
+  await dialog.waitFor({ state: 'hidden' });
+  await page.reload();
+  await page.locator('#bm-button-manage').click();
+  const file = await downloadFile(page, page.getByTitle('Export this template as JSON'));
+  const restored = JSON.parse(file.buffer.toString()).templates['7 $Z'];
+  assert.deepEqual(
+    [restored.imageWidth, restored.imageHeight, restored.pixelCount],
+    [1002, 1, 1002]
+  );
+  assert.equal(restored.validPixelCount, 2);
+  assert.equal(restored.tiles['0004,0004,000,000'], middle);
+});
+
 test('local Skirk backups are opt-in, additive and stay intact after single and chunked imports', async (t) => {
   const page = await extension(t);
   await upload(page, await png(page, 1, 1, 'black'), [10, 11, 0, 0]);
