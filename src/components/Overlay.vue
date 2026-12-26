@@ -25,7 +25,7 @@ import { useTemplateStore } from '@/stores/templateStore.js';
 import MiniProgressTracker from './overlay/MiniProgressTracker.vue';
 import StatusDisplay from './overlay/StatusDisplay.vue';
 import ActionButtons from './overlay/ActionButtons.vue';
-import LocationSearchModal from './modals/LocationSearchModal.vue';
+import FavoritesModal from './modals/FavoritesModal.vue';
 import SettingsModal from './modals/SettingsModal.vue';
 import PixelLocationsModal from '@/components/modals/PixelLocationsModal.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
@@ -34,6 +34,7 @@ const narrowScreen = useMediaQuery('(max-width: 480px)');
 const minimized = ref(false);
 const version = '0.91.2';
 const showSettingsModal = ref(false);
+const showFavorites = ref(false);
 const showLocations = ref(false);
 const pixelKind = ref('wrong');
 
@@ -102,10 +103,11 @@ const mobileMode = computed(() => settingsStore.mobileMode);
       :icons="icons"
       :version="version"
       @open-settings="showSettingsModal = true"
+      @open-favorites="showFavorites = true"
       @open-pixels="openPixelLocations" />
   </FloatingPanel>
 
-  <LocationSearchModal />
+  <FavoritesModal v-model="showFavorites" :mobile-mode="mobileMode" />
   <SettingsModal v-model="showSettingsModal" :mobile-mode="mobileMode" />
   <PixelLocationsModal v-model="showLocations" :kind="pixelKind" :mobile-mode="mobileMode" />
 </template>

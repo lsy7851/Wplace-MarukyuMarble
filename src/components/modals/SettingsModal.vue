@@ -146,7 +146,7 @@
       <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
         <h3 class="text-sm font-semibold text-mm-text-muted mb-2 m-0">Navigation Method</h3>
         <p class="text-xs text-mm-text-secondary mb-3 leading-[1.4] m-0">
-          Choose how to navigate when clicking search results and favorites
+          Choose how to open favorites and other map locations.
         </p>
         <div class="flex gap-2 p-1 bg-mm-bg-darkest rounded-lg border border-mm-bg-muted">
           <BaseButton variant="toggle" :active="tempSettings.navigationMethod === 'flyto'" @click="tempSettings.navigationMethod = 'flyto'">FlyTo</BaseButton>

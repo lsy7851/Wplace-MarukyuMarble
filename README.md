@@ -29,7 +29,7 @@ Settings and favorites use the browser’s extension sync storage.
 
 - **Templates** — Export JSON from Skirk, then choose **Import Templates** and drop the file or select it. If a site backup exists, **Import local Skirk backup** can copy it directly. Imports add copies, so use one route per library.
 - **Settings** — Open **Settings → Skirk Marble settings**, choose the groups to copy and confirm. This replaces the selected saved preferences. Discard or apply any pending edits first.
-- **Favorites** — Open **Location Search** and choose **Import Skirk favorites** when offered. Existing places are matched by coordinates.
+- **Favorites** — Open **⭐ Favorites** and choose **Import Skirk favorites** when offered. Existing places are matched by coordinates.
 
 Local import options depend on data saved by Skirk on the same Wplace site and browser profile.
 The source data stays unchanged. For templates stored only in Tampermonkey, use Skirk’s JSON export.
@@ -44,12 +44,14 @@ The source data stays unchanged. For templates stored only in Tampermonkey, use 
 | Find mistakes | **Error Map** marks correct pixels green and wrong pixels red. Open **Wrong Pixels** or **Missing Pixels** to jump to a reported pixel. |
 | Follow a template | When one enabled template is in view, smart detection focuses statistics and screenshots on it. Visit its tiles to collect observations. Use the mini tracker or top progress bar. |
 | Hold the current view | **Pause** reuses recently processed tiles. **Resume** refreshes the paint layer. **Screenshot** downloads a fresh PNG of the board under the template without the overlay. |
-| Find a place | Use **Location Search**, star a result, or add a Wplace link or coordinates to favorites. Choose **FlyTo** or **OpenURL** in Settings. |
+| Save a place | Open **⭐ Favorites**. Choose **Save current view** for the map center or **Selected pixel** for the last pixel you clicked. Both save the zoom level. Give the location a name and choose **Save to Favorites**. |
+| Add a shared location | Choose **Link or coordinates**. Paste a Wplace link, or enter latitude, longitude and an optional zoom level. |
+| Return to a place | Filter **Saved** by name or address and click a favorite to open it. Use the pencil to rename it. Choose **FlyTo** or **OpenURL** in **Settings → Navigation Method**. |
 | Adjust the panel | Click the title icon to minimize or expand. Use Settings to adjust drag mode, mobile layout, information fields, tracker visibility, caching and diagnostics. |
 
-Place searches send the text you type to the configured [Photon](https://github.com/komoot/photon) server.
-The default public demo is for occasional use. [Configure your own endpoint](./docs/BUILDING.md#place-search)
-for a wider rollout. Search data comes from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+Existing favorites stay in the same list. Entries without a saved zoom still open at 16 with
+**FlyTo** or 13.62 with **OpenURL**. The filter runs locally over your saved places.
+Saving a view uses the Wplace map and requires no device location permission or place lookup service.
 
 ### Project lineage
 

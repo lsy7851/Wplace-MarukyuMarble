@@ -35,7 +35,7 @@ Each link in the last column opens a repeatable check for that area.
 | [#30](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/30) | Capture a fresh, unmodified PNG across tile boundaries, even while paused. Reject incomplete captures. | [screenshots](../tests/screenshots.test.mjs) |
 | [#31](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/31) | Detect a selected map pixel, enter coordinates by hand, fly to the location or open a Wplace URL. | [navigation](../tests/navigation.test.mjs) |
 | [#32](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/32) | Create, filter, visit and remove favorites. Accept Wplace links, preserve zero coordinates and optionally copy Skirk favorites. | [favorites](../tests/favorites.test.mjs) |
-| [#33](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/33) | Search place names, handle input methods and interrupted requests, star results and navigate. | [search](../tests/search.test.mjs) |
+| [#33](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/33) | The original port included city search. The current extension saves map views and selected pixels in Favorites instead. | [historical search tests](https://github.com/lsy7851/Wplace-MarukyuMarble/blob/af21eac470ba6f012fcd11a1245f54d36af34a0e/tests/search.test.mjs) · [current favorites tests](../tests/map-favorites.test.mjs) |
 | [#34](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/34) | Show guest or account details, droplets, next-level progress and the full-charge countdown. Handle refresh, zero charges and logout. | [account](../tests/account.test.mjs) |
 | [#35](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/35) | Attach the tile and pixel coordinate label to the selected Wplace pixel. Ignore stale responses. | [selected-pixel](../tests/selected-pixel.test.mjs) |
 | [#36](https://github.com/lsy7851/Wplace-MarukyuMarble/pull/36) | Copy a single or split local Skirk backup after confirmation. Refuse incomplete backups without replacing the current library. | [archives](../tests/archives.test.mjs) |
@@ -52,7 +52,7 @@ Each link in the last column opens a repeatable check for that area.
 - **Color tools** — Hiding a color affects drawing. Excluding it affects the progress calculation after **Apply Colors** or **Update Stats**. Counting wrong colors as painted leaves their diagnostic status intact. The paint panel belongs to Wplace and can require sign-in. The color converter opens [the same external tool as Skirk](https://pepoafonso.github.io/color_converter_wplace/).
 - **Storage** — A template’s chunks and metadata live together in the Wplace origin’s local IndexedDB. The first database upgrade reads the prior extension’s synced metadata once. An old synced record alone cannot recover images from another device. Use **Manage → Export All** for a portable backup. Creating a duplicate asks before replacing it. Archive imports add copies.
 - **Skirk data** — [Migration instructions](../README.md#moving-from-skirk) cover templates, settings and favorites. Copying is opt-in. The extension has no access to Tampermonkey’s private storage. Reset removes Marukyu’s library and extension storage, including synced preferences and favorites. It leaves the Wplace site’s other data and the original Skirk backups in place.
-- **Search** — Place suggestions use [Photon](https://github.com/komoot/photon#demo-server) because the [public Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) prohibits client autocomplete. Result ordering and labels can differ. [Configure a service for regular use](./BUILDING.md#place-search). Searches use data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- **Map favorites** — [Save the map center, selected pixel, Wplace link or coordinates](../README.md#working-on-the-map) and return at the saved zoom. Filtering works locally, including on names and addresses saved by earlier versions. Existing favorites keep their original storage keys. Renaming changes only the name.
 
 ## Reproduce the review
 
@@ -60,16 +60,16 @@ Follow the [build guide](./BUILDING.md) first. Use a clean browser profile and e
 
 | Command | Coverage |
 | --- | --- |
-| `pnpm test` | Builds Chrome MV3. Isolated Chromium sessions use local HTTP fixtures for the Wplace page, tiles, account states, palette controls and search. |
-| `pnpm test:firefox` | Builds Firefox MV2 and starts a temporary profile. Checks the extension ID, layout, storage, reload and actual output pixels. |
+| `pnpm test` | Builds Chrome MV3. Isolated Chromium sessions use local HTTP fixtures for the Wplace page, tiles, account states, palette controls and map favorites. |
+| `pnpm test:firefox` | Builds Firefox MV2 and starts a temporary profile. Checks the extension ID, layout, storage, favorite navigation after reload and actual output pixels. |
 | `SKIRK_SOURCE=../skirk-reference pnpm test:skirk` | Builds Chrome MV3 and runs [the pinned Skirk template manager](./BUILDING.md#optional-skirk-marble-compatibility-check) on local fixtures. |
 | `pnpm zip` and `pnpm zip:firefox` | Build local Chrome, Firefox and Firefox source archives. |
 
-### Checks performed on this port
+### Checks performed on the original port through PR #41
 
 - The local checks passed with 62 Chromium cases, one Firefox case and two comparisons with Skirk. A 1011 × 14 image covered six tiles. After a reload and export, all six PNGs matched byte for byte and Skirk read the color flags and placement. Skirk also rendered the black and white pixels of a newly created Marukyu template on opposite sides of a tile boundary.
 - A separate layout check examined 205 panel states. The viewport sizes were 1920 × 1080, 1366 × 768, 1280 × 720, 844 × 390, 568 × 320, 390 × 844, 360 × 740 and 320 × 640. Four sizes were repeated with mobile mode enabled. Panels stayed within the viewport and controls stayed within their panels horizontally.
-- With a guest session on Wplace, Chromium loaded MapLibre 5.21.1, detected a selected pixel, displayed its coordinate label, moved the map and captured a 3 × 2 PNG from a real board tile. A place search for Seoul returned five suggestions and navigated to the selected result. Firefox 162.0.2 displayed a styled panel and processed a live tile.
+- With a guest session on Wplace, Chromium loaded MapLibre 5.21.1, detected a selected pixel, displayed its coordinate label, moved the map and captured a 3 × 2 PNG from a real board tile. Firefox 162.0.2 displayed a styled panel and processed a live tile.
 - **Verification boundary** — Live checks used guest profiles with write requests blocked. Account data, charge timers, logout and signed-in palette behavior were tested with fixtures. No account was used to paint a pixel.
 
 ### Manual checks on a signed-in account
