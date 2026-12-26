@@ -138,7 +138,13 @@ export default defineUnlistedScript(() => {
   // MV2 injects inline JavaScript without a script URL. Bundle the styles
   // so both browsers mount the same shadow UI before its first frame.
   function loadCSSIntoShadow(shadowRoot) {
-    const cssText = styles.replaceAll(':root', ':host');
+    const cssText = styles
+      // Put theme defaults inside the shadow tree, out of reach of page selectors.
+      .replaceAll(':root', '#wxt-my-overlay')
+      // @property registrations are document-wide, including on Tailwind sites.
+      .replaceAll('--tw-', '--mm-tw-')
+      // Anchor rem lengths to our own root. Leave selectors and media queries alone.
+      .replace(/(:\s*)(\d*\.?\d+)rem(?=\s*[;}])/g, '$1calc($2 * var(--mm-rem))');
     hoistPropertyRules(cssText);
     const style = document.createElement('style');
     style.textContent = cssText;

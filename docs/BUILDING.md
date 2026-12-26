@@ -35,6 +35,19 @@ Tests serve local HTML and PNG fixtures, block external requests and exercise th
 its actual UI and intercepted tile responses. They require no Wplace account. For a focused rerun
 after building, use `node --test tests/tiles.test.mjs`.
 
+### Wplace UI checks
+
+After `pnpm build`, run the overlay and native control checks together.
+
+```bash
+node --test --test-concurrency=1 tests/host-ui.test.mjs tests/palette.test.mjs tests/selected-pixel.test.mjs tests/compact.test.mjs
+```
+
+The overlay runs inside a shadow root on `wplace.live` and its subdomains. The fixtures change page
+fonts, spacing and Tailwind properties and check that both the overlay and page controls still work.
+They also exercise the palette and coordinate labels attached to Wplace’s own panels. A simulated
+`wplace.lol` response supplies pixel data without requiring the extension to run on that domain.
+
 ### Firefox extension check
 
 Run `pnpm test:firefox` with a recent Firefox release and Node 22. The command uses the standard
@@ -42,7 +55,7 @@ Firefox application path on macOS and `firefox` on the system path elsewhere. Se
 the Firefox executable to override it. The check has been run with Firefox 162.0.2.
 
 The test launches a headless browser in a temporary profile, uses WebDriver BiDi to install the
-unpacked MV2 build for that session and serves local Wplace fixtures. It checks the panel styles,
+unpacked MV2 build for that session and serves local Wplace fixtures. It checks style isolation,
 extension storage and exact tile pixels across a reload. It also saves a view alongside a legacy
 favorite and checks that navigation restores the saved center and zoom. No Firefox account is needed.
 
