@@ -12,6 +12,24 @@
 /* Tailwind CSS v4 entry point */
 @import 'tailwindcss';
 
+/* Resolve one em here, before descendants change their own font sizes. */
+@property --mm-rem {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+
+@layer base {
+  /* Shadow DOM still inherits typography and whitespace from the host. */
+  #wxt-my-overlay {
+    all: initial;
+    direction: ltr;
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    --mm-rem: 1em;
+  }
+}
+
 /* ===== Custom Theme ===== */
 @theme {
   /* Background colors (dark slate palette) */

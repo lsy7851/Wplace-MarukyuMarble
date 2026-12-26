@@ -9,6 +9,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { addHostStyles, hostButtonStyle, panelMetrics } from './host-styles.mjs';
 
 const binary =
   process.env.FIREFOX_BIN ||
@@ -210,6 +211,27 @@ test(
     assert.deepEqual(errors, []);
   }
 );
+
+test('Firefox keeps page and extension styles separate', { timeout: 45000 }, async (t) => {
+  const { evaluate, until, errors } = await startFirefox(t);
+  await until(ready);
+  assert.equal(await evaluate(hostButtonStyle), 'dashed rgb(200, 5, 80)');
+  const before = await evaluate(panelMetrics);
+  await evaluate(addHostStyles);
+  assert.deepEqual(JSON.parse(await evaluate(panelMetrics)), JSON.parse(before));
+  await evaluate(() => {
+    const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+    root.querySelector('#bm-button-settings-direct').click();
+  });
+  await until(() => {
+    const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+    const close = root.querySelector('[role="dialog"] [aria-label="Close"]');
+    if (!close) return false;
+    const rect = close.getBoundingClientRect();
+    return root.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === close;
+  });
+  assert.deepEqual(errors, []);
+});
 
 test(
   'Firefox restores a saved Wplace view alongside older favorites',

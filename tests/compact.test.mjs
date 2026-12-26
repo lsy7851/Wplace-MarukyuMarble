@@ -40,7 +40,7 @@ test('the compact list stays independent, synchronizes with the grid and restore
   await panel.getByRole('button', { name: 'Close' }).click();
   await panel.waitFor({ state: 'hidden' });
   await visible.press('Control+f');
-  assert.ok(await search.evaluate(input => input.matches(':focus') && input.selectionEnd === 5));
+  assert.ok(await search.evaluate((input) => input.matches(':focus') && input.selectionEnd === 5));
   await search.press('Escape');
   assert.equal(await search.inputValue(), '');
   await compact.locator('select').selectOption('enhanced');
@@ -48,6 +48,7 @@ test('the compact list stays independent, synchronizes with the grid and restore
   await tile(page, 0, 0);
   assert.match(await compact.innerText(), /0\/2.*2 left/);
   await compact.getByRole('button', { name: 'Collapse color list' }).click();
+  await compact.getByRole('button', { name: 'Expand color list' }).waitFor();
   assert.equal(await search.count(), 0);
   await page.reload();
   await open();
@@ -57,6 +58,45 @@ test('the compact list stays independent, synchronizes with the grid and restore
   await compact.getByRole('button', { name: 'Close' }).click();
   await compact.waitFor({ state: 'hidden' });
   assert.equal(await pin.getAttribute('aria-pressed'), 'false');
+});
+
+test('the compact list only changes state after storage succeeds and allows retry', async (t) => {
+  const page = await extension(t);
+  await page.locator('#bm-button-color-filter').click();
+  await page.getByTitle('Toggle Compact Color List').click();
+  const compact = page.locator('#bmcf-compact-list');
+  const toggle = compact.locator('[aria-expanded]');
+  await page.evaluate(() => {
+    const post = window.postMessage.bind(window);
+    window.postMessage = (msg, ...args) => {
+      if (msg?.source !== 'marukyu-marble-main-storage' || !msg.payload?.items?.mmCompactCollapsed)
+        return post(msg, ...args);
+      window.postMessage = post;
+      window.rejectCollapse = () =>
+        post(
+          {
+            source: 'marukyu-marble-isolated-storage',
+            id: msg.id,
+            success: false,
+            error: 'Quota reached',
+          },
+          '*'
+        );
+    };
+  });
+  await toggle.click();
+  await page.waitForFunction(() => Boolean(window.rejectCollapse));
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  assert.ok(await toggle.isDisabled());
+  await page.evaluate(() => window.rejectCollapse());
+  await compact.locator('[aria-expanded]:enabled').waitFor();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  assert.match(await page.locator('#bm-output-status').inputValue(), /Could not save color filter/);
+  await toggle.click();
+  await compact.locator('[aria-expanded="false"]').waitFor();
+  assert.deepEqual(await page.evaluate(() => chrome.storage.sync.get('mmCompactCollapsed')), {
+    mmCompactCollapsed: true,
+  });
 });
 
 test('dragging and resizing keep the compact panel reachable in a short viewport', async (t) => {
