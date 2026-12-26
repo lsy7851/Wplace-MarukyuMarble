@@ -14,6 +14,7 @@ import { createSharedComposable } from '@vueuse/core';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
+import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
 
 function intersects(template, bounds) {
   const [tx, ty, px, py] = template.coords;
@@ -24,10 +25,7 @@ function intersects(template, bounds) {
     px + (template.imageWidth || 1),
     py + (template.imageHeight || 1)
   );
-  if (start.lat < bounds.south || end.lat > bounds.north) return false;
-  // MapLibre can report longitudes outside ±180 for wrapped copies of the world.
-  const offset = 360 * Math.ceil((bounds.west - end.lng) / 360);
-  return start.lng + offset <= bounds.east;
+  return intersectsBounds(bounds, start, end);
 }
 
 function combineLayers(layers) {
@@ -58,22 +56,7 @@ export const useDisplayedTemplates = createSharedComposable(() => {
   let map;
 
   function readBounds() {
-    try {
-      const box = map?.getBounds?.();
-      if (!box) {
-        bounds.value = null;
-        return;
-      }
-      const west = box.getWest(),
-        east = box.getEast(),
-        south = box.getSouth(),
-        north = box.getNorth();
-      bounds.value = [west, east, south, north].every(Number.isFinite)
-        ? { west, east: east < west ? east + 360 : east, south, north }
-        : null;
-    } catch {
-      bounds.value = null;
-    }
+    bounds.value = mapBounds(map);
   }
 
   function connectMap() {
