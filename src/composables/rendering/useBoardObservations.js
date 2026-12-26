@@ -19,6 +19,20 @@ export function useBoardObservations() {
   let index = new Map();
   let running = false;
 
+  // Keep IndexedDB and reactive state on the page. A job contains only the
+  // compressed board and the original, uncomposited chunks at this coordinate.
+  async function measure(blob, tile, current) {
+    if (!current()) return;
+    const chunks = await Promise.all(
+      tile.chunks.map(async (chunk) => ({
+        ...chunk,
+        blob: await db.loadTile(chunk.id, chunk.key),
+      }))
+    );
+    if (!current() || chunks.some((chunk) => !chunk.blob)) return;
+    return measureTile(blob, chunks, { current, yieldToMain: true });
+  }
+
   // Process one board at a time, coalescing repeated refreshes by coordinate.
   // Never let a late decode publish observations for an old board or library.
   async function drain() {
@@ -38,7 +52,7 @@ export function useBoardObservations() {
           [tile.x, tile.y],
           async (blob) => ({
             blob,
-            progress: await measureTile(db, blob, tile, current),
+            progress: await measure(blob, tile, current),
           })
         );
         if (current()) store.setTileProgress(name, progress);

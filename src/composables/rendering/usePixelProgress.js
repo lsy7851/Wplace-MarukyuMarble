@@ -27,6 +27,10 @@ async function samplePixels(blob, isBoard) {
   }
 }
 
+export function sampleTemplate({ blob }) {
+  return samplePixels(blob, false);
+}
+
 // Analyze each original server tile before any disabled colors, crosshairs or
 // error markers affect it. Store only one destination per kind and color.
 export function usePixelProgress() {
@@ -102,16 +106,23 @@ export function usePixelProgress() {
 
   // Independent layers share no pixels with the board. Read each original
   // chunk separately so even completely covered templates keep their stats.
-  async function measureTile(db, blob, tile, current) {
+  async function measureTile(
+    blob,
+    chunks,
+    { current = () => true, sample = sampleTemplate, yieldToMain = false } = {}
+  ) {
     const server = await samplePixels(blob, true);
     const progress = new Map();
-    for (const { id, key, coords } of tile.chunks) {
+    for (const chunk of chunks) {
       if (!current()) return;
-      const chunk = await db.loadTile(id, key);
-      if (!chunk || !current()) return;
-      const image = await samplePixels(chunk, false);
+      const { id, coords } = chunk;
+      const image = await sample(chunk);
       const stats = progress.get(id) ?? createTileProgress();
       progress.set(id, stats);
+      if (!yieldToMain) {
+        countPixelProgress(stats, server, image, coords, { step: 1 });
+        continue;
+      }
       // Yield during large scans so input and MapLibre frames can run.
       let since = performance.now();
       for (let start = 0; start < image.height; start += 32) {
