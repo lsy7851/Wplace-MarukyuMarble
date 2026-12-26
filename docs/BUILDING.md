@@ -23,24 +23,7 @@ The panel appears on the map. To update a local build, build again, reload the e
 For development, use `pnpm dev` or `pnpm dev:firefox` to let WXT launch the browser with live reload.
 For ZIP archives, run `pnpm zip` or `pnpm zip:firefox`. Check the output in `.output/`.
 
-## Place search
-
-[Photon](https://github.com/komoot/photon#demo-server) supplies search suggestions using data from
-[OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The
-[public Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) prohibits client-side autocomplete.
-
-The default `https://photon.komoot.io/api/` is a public demo for occasional use with no availability guarantee.
-For regular or high-volume deployments, build with a Photon service you operate or have permission to use.
-Set `WXT_PHOTON_ENDPOINT` in the environment of each build, development or packaging command. On macOS or Linux, a Chrome build could look like this.
-
-```bash
-WXT_PHOTON_ENDPOINT=https://search.example.org/api/ pnpm build
-```
-
-Replace the example URL with a public HTTPS endpoint that accepts `q` and `limit`, returns Photon GeoJSON
-and permits cross-origin requests from the Wplace page. The build includes the URL. The search dialog
-shows its hostname. Keep secrets out of it. The browser sends search text without credentials or a referrer.
-Manual coordinates and saved favorites work without contacting Photon.
+[Map favorites](../README.md#working-on-the-map) require no geocoding service, API key or build configuration.
 
 ## Browser regression tests
 
@@ -60,7 +43,8 @@ the Firefox executable to override it. The check has been run with Firefox 162.0
 
 The test launches a headless browser in a temporary profile, uses WebDriver BiDi to install the
 unpacked MV2 build for that session and serves local Wplace fixtures. It checks the panel styles,
-extension storage and exact tile pixels across a reload. It does not require a Firefox account.
+extension storage and exact tile pixels across a reload. It also saves a view alongside a legacy
+favorite and checks that navigation restores the saved center and zoom. No Firefox account is needed.
 
 ### Optional Skirk Marble compatibility check
 
