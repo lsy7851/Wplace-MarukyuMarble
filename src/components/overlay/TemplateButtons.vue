@@ -14,6 +14,7 @@ import { useTemplateStore } from '@/stores/templateStore';
 import { useUserStore } from '@/stores/userStore';
 import { useCoordinateStore } from '@/stores/coordinateStore';
 import { useStatusStore } from '@/stores/statusStore';
+import { useColorFilterStore } from '@/stores/colorFilterStore.js';
 import { useImageProcessing } from '@/composables/features/useImageProcessing';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
@@ -41,6 +42,7 @@ const templateStore = useTemplateStore();
 const userStore = useUserStore();
 const coordinateStore = useCoordinateStore();
 const statusStore = useStatusStore();
+const colorFilters = useColorFilterStore();
 const { createTemplateTiles } = useImageProcessing();
 const { paused: isPaused, stats: cacheStats } = useTileCache();
 const settings = useSettingsStore();
@@ -209,6 +211,7 @@ const handleColorFilter = () => {
     <!-- Row 3: Color Filter button (spans all 3 columns) -->
     <BaseButton
       id="bm-button-color-filter"
+      :disabled="colorFilters.savingExclusions"
       variant="primary"
       :class="minimized
         ? 'w-[56px] h-[38px] p-0! rounded-[6px]! bg-transparent! bg-[linear-gradient(135deg,#8b5cf6,#3b82f6)] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.3)] [&_svg]:size-[18px]!'

@@ -2,12 +2,13 @@
   <BaseModal
     :model-value="isOpen"
     :close-on-backdrop="false"
-    :close-on-esc="true"
+    :close-on-esc="!saving"
+    :show-close="!saving"
     :mobile-mode="mobileMode"
     title="Settings"
     @close="handleCancel">
     <!-- Scrollable Content -->
-    <div class="pr-1">
+    <div class="pr-1" :inert="saving">
       <SkirkPreferences :disabled="hasChanges" @imported="onPreferencesImported" />
       <!-- Instructions -->
       <p class="m-0 mb-5 text-sm text-mm-text-secondary text-center font-medium leading-[1.4]">
@@ -207,8 +208,8 @@
     <!-- Footer with action buttons -->
     <template #footer>
       <div class="flex flex-wrap justify-end gap-3 w-full">
-        <BaseButton variant="secondary" @click="handleCancel">Cancel</BaseButton>
-        <BaseButton variant="success" :disabled="!hasChanges" @click="handleApply">Apply Settings</BaseButton>
+        <BaseButton variant="secondary" :disabled="saving" @click="handleCancel">Cancel</BaseButton>
+        <BaseButton variant="success" :disabled="!hasChanges || saving" @click="handleApply">Apply Settings</BaseButton>
       </div>
     </template>
   </BaseModal>
@@ -265,6 +266,7 @@ const isOpen = computed({
 
 // Temporary settings (not saved until Apply is clicked)
 const tempSettings = ref({});
+const saving = ref(false);
 
 // Original settings when modal opened (for change detection and Cancel restoration)
 const originalSettings = ref({});
@@ -301,6 +303,7 @@ function onPreferencesImported() {
 }
 
 function handleCancel() {
+  if (saving.value) return;
   if (hasChanges.value && !confirm('Discard changes? Any unsaved settings will be lost.')) return;
   for (const { key } of visibilityItems) {
     if (tempSettings.value[key] !== originalSettings.value[key]) {
@@ -311,18 +314,17 @@ function handleCancel() {
 }
 
 async function handleApply() {
+  if (saving.value || !hasChanges.value) return;
+  saving.value = true;
   try {
     const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
-    // Other non-modal tools may have changed settings while this dialog was open.
-    const saving = settingsStore.applySettings({
-      ...settingsStore.getCurrentSettings(),
-      ...Object.fromEntries(changes.value),
-    });
+    await settingsStore.applySettings(Object.fromEntries(changes.value));
     if (renderingChanged) refreshTiles();
-    await saving;
     isOpen.value = false;
   } catch {
     alert('Failed to apply settings. Please try again.');
+  } finally {
+    saving.value = false;
   }
 }
 </script>

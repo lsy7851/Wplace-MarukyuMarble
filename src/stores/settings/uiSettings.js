@@ -92,47 +92,27 @@ export function createUiSettings(saveSetting) {
     }
   }
 
-  function getStorageData() {
+  function getStorageData(settings = getCurrentSettings()) {
     return {
-      [STORAGE_KEYS.MINI_TRACKER_ENABLED]: miniTrackerEnabled.value,
-      [STORAGE_KEYS.TOP_BAR_ENABLED]: topBarEnabled.value,
-      [STORAGE_KEYS.COLLAPSE_MIN_ENABLED]: collapseMinEnabled.value,
-      [STORAGE_KEYS.MOBILE_MODE]: mobileMode.value,
-      [STORAGE_KEYS.DRAG_MODE]: dragMode.value,
-      [STORAGE_KEYS.SHOW_INFORMATION_HEADER]: showInformationHeader.value,
-      [STORAGE_KEYS.SHOW_TEMPLATE_HEADER]: showTemplateHeader.value,
-      [STORAGE_KEYS.SHOW_USERNAME]: showUsername.value,
-      [STORAGE_KEYS.SHOW_DROPLETS]: showDroplets.value,
-      [STORAGE_KEYS.SHOW_NEXT_LEVEL]: showNextLevel.value,
-      [STORAGE_KEYS.SHOW_FULL_CHARGE]: showFullCharge.value,
-      [STORAGE_KEYS.SHOW_COLOR_MENU]: showColorMenu.value,
-      [STORAGE_KEYS.SHOW_LEFT_ON_COLOR]: showLeftOnColor.value,
-      [STORAGE_KEYS.DEBUG_LOGGING_ENABLED]: debugLoggingEnabled.value,
-      [STORAGE_KEYS.COLOR_MENU_HEIGHT]: colorMenuHeight.value,
-      [STORAGE_KEYS.NAVIGATION_METHOD]: navigationMethod.value,
-      [STORAGE_KEYS.TEMPLATE_COLOR_SORT]: templateColorSort.value,
-      [STORAGE_KEYS.COMPACT_SORT]: compactSort.value,
+      [STORAGE_KEYS.MINI_TRACKER_ENABLED]: settings.miniTrackerEnabled,
+      [STORAGE_KEYS.TOP_BAR_ENABLED]: settings.topBarEnabled,
+      [STORAGE_KEYS.COLLAPSE_MIN_ENABLED]: settings.collapseMinEnabled,
+      [STORAGE_KEYS.MOBILE_MODE]: settings.mobileMode,
+      [STORAGE_KEYS.DRAG_MODE]: settings.dragMode,
+      [STORAGE_KEYS.SHOW_INFORMATION_HEADER]: settings.showInformationHeader,
+      [STORAGE_KEYS.SHOW_TEMPLATE_HEADER]: settings.showTemplateHeader,
+      [STORAGE_KEYS.SHOW_USERNAME]: settings.showUsername,
+      [STORAGE_KEYS.SHOW_DROPLETS]: settings.showDroplets,
+      [STORAGE_KEYS.SHOW_NEXT_LEVEL]: settings.showNextLevel,
+      [STORAGE_KEYS.SHOW_FULL_CHARGE]: settings.showFullCharge,
+      [STORAGE_KEYS.SHOW_COLOR_MENU]: settings.showColorMenu,
+      [STORAGE_KEYS.SHOW_LEFT_ON_COLOR]: settings.showLeftOnColor,
+      [STORAGE_KEYS.DEBUG_LOGGING_ENABLED]: settings.debugLoggingEnabled,
+      [STORAGE_KEYS.COLOR_MENU_HEIGHT]: settings.colorMenuHeight,
+      [STORAGE_KEYS.NAVIGATION_METHOD]: settings.navigationMethod,
+      [STORAGE_KEYS.TEMPLATE_COLOR_SORT]: settings.templateColorSort,
+      [STORAGE_KEYS.COMPACT_SORT]: settings.compactSort,
     };
-  }
-
-  function applySettings(settings) {
-    miniTrackerEnabled.value = settings.miniTrackerEnabled;
-    topBarEnabled.value = settings.topBarEnabled;
-    collapseMinEnabled.value = settings.collapseMinEnabled;
-    mobileMode.value = settings.mobileMode;
-    dragMode.value = settings.dragMode;
-    showInformationHeader.value = settings.showInformationHeader;
-    showTemplateHeader.value = settings.showTemplateHeader;
-    showUsername.value = settings.showUsername;
-    showDroplets.value = settings.showDroplets;
-    showNextLevel.value = settings.showNextLevel;
-    showFullCharge.value = settings.showFullCharge;
-    showColorMenu.value = settings.showColorMenu;
-    showLeftOnColor.value = settings.showLeftOnColor;
-    debugLoggingEnabled.value = settings.debugLoggingEnabled;
-    navigationMethod.value = settings.navigationMethod;
-    templateColorSort.value = settings.templateColorSort;
-    compactSort.value = settings.compactSort;
   }
 
   function resetToDefaults() {
@@ -175,6 +155,7 @@ export function createUiSettings(saveSetting) {
       navigationMethod: navigationMethod.value,
       templateColorSort: templateColorSort.value,
       compactSort: compactSort.value,
+      colorMenuHeight: colorMenuHeight.value,
     };
   }
 
@@ -247,7 +228,6 @@ export function createUiSettings(saveSetting) {
     // Internal
     loadFromStorage,
     getStorageData,
-    applySettings,
     resetToDefaults,
     getCurrentSettings,
 

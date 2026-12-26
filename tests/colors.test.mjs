@@ -49,6 +49,7 @@ test('progress counts each visible template pixel once and keeps filtering indep
   await panel.locator('#bm-enhance-wrong').check();
   assert.match(await tracker.innerText(), /1 \/ 3 pixels/);
   await panel.locator('#bm-include-wrong-progress').check();
+  await panel.locator('#bm-include-wrong-progress:enabled:checked').waitFor();
   assert.match(await tracker.innerText(), /66.67%\s+2 \/ 3 pixels/);
   await show.locator('..').getByTitle('Click to exclude from progress').click();
   assert.match(await tracker.innerText(), /2 \/ 3 pixels/);
@@ -57,9 +58,11 @@ test('progress counts each visible template pixel once and keeps filtering indep
   await page.locator('#bm-button-color-filter').click();
   await show.locator('..').getByTitle('Click to exclude from progress').click();
   await panel.getByText('Update Stats', { exact: false }).click();
+  await panel.locator('button:enabled').filter({ hasText: 'Update Stats' }).waitFor();
   assert.match(await tracker.innerText(), /100%\s+1 \/ 1 pixels/);
   await panel.getByTitle('Switch to List view').click();
   await panel.locator('select').selectOption('name-desc');
+  await panel.locator('select:enabled').waitFor();
   await page.reload();
   await colors.getByText('Black', { exact: true }).waitFor();
   await tile(page, 20, 30);
@@ -73,6 +76,7 @@ test('progress counts each visible template pixel once and keeps filtering indep
   assert.match(await tracker.innerText(), /1 \/ 1 pixels/);
   await show.locator('..').getByTitle('Click to include in progress').click();
   await panel.getByText('Apply Colors', { exact: false }).click();
+  await panel.waitFor({ state: 'hidden' });
   assert.match(await tracker.innerText(), /2 \/ 3 pixels/);
 });
 

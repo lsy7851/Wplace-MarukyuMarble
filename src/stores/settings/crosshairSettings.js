@@ -35,20 +35,17 @@ export function createCrosshairSettings(saveSetting) {
     }
   }
 
-  function getStorageData() {
+  function getStorageData(settings = getCurrentSettings()) {
     return {
-      [STORAGE_KEYS.CROSSHAIR_COLOR]: JSON.parse(JSON.stringify(crosshairColor.value)),
-      [STORAGE_KEYS.CROSSHAIR_BORDER]: crosshairBorder.value,
-      [STORAGE_KEYS.CROSSHAIR_ENHANCED_SIZE]: crosshairEnhancedSize.value,
-      [STORAGE_KEYS.CROSSHAIR_RADIUS]: crosshairRadius.value,
+      [STORAGE_KEYS.CROSSHAIR_COLOR]:
+        settings.crosshairColor && JSON.parse(JSON.stringify(settings.crosshairColor)),
+      [STORAGE_KEYS.CROSSHAIR_BORDER]: settings.crosshairBorder,
+      [STORAGE_KEYS.CROSSHAIR_ENHANCED_SIZE]: settings.crosshairEnhancedSize,
+      [STORAGE_KEYS.CROSSHAIR_RADIUS]:
+        settings.crosshairRadius === undefined
+          ? undefined
+          : normalizeRadius(settings.crosshairRadius),
     };
-  }
-
-  function applySettings(settings) {
-    crosshairColor.value = settings.crosshairColor;
-    crosshairBorder.value = settings.crosshairBorder;
-    crosshairEnhancedSize.value = settings.crosshairEnhancedSize;
-    crosshairRadius.value = normalizeRadius(settings.crosshairRadius);
   }
 
   function resetToDefaults() {
@@ -97,7 +94,6 @@ export function createCrosshairSettings(saveSetting) {
     // Internal
     loadFromStorage,
     getStorageData,
-    applySettings,
     resetToDefaults,
     getCurrentSettings,
 
