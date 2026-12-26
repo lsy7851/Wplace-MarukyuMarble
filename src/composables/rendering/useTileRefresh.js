@@ -9,35 +9,47 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { createSharedComposable } from '@vueuse/core';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
+import { isBoardSource } from '@/utils/boardTiles.js';
 
 // Refresh only Wplace's pixel raster. Replacing the style also resets unrelated map layers.
-export function useTileRefresh() {
-  const cache = useTileCache();
-
-  function refreshTiles() {
-    cache.invalidateForSettingsChange();
-    const map = window.mmmap;
-    if (cache.paused.value || !map?.refreshTiles) return false;
-    try {
-      const sources = map.getStyle()?.sources || {};
-      let refreshed = false;
-      for (const [id, source] of Object.entries(sources)) {
-        if (source.type !== 'raster') continue;
-        if (
-          id !== 'pixel-art-layer' &&
-          !source.tiles?.some((url) => url.includes('/tiles/{x}/{y}'))
-        )
-          continue;
-        map.refreshTiles(id);
-        refreshed = true;
-      }
-      return refreshed;
-    } catch {
-      // The style may be changing. The next tile request still sees the new filters.
-      return false;
+export function refreshBoard(map) {
+  if (!map?.refreshTiles) return false;
+  try {
+    const sources = map.getStyle()?.sources || {};
+    let refreshed = false;
+    for (const [id, source] of Object.entries(sources)) {
+      if (!isBoardSource(id, source)) continue;
+      map.refreshTiles(id);
+      refreshed = true;
     }
+    return refreshed;
+  } catch {
+    // The style may be changing. The next tile request still sees the new filters.
+    return false;
+  }
+}
+
+export const useTileRefresh = createSharedComposable(() => {
+  const cache = useTileCache();
+  let updateOverlay;
+
+  function onRefresh(handler) {
+    updateOverlay = handler;
+    return () => {
+      if (updateOverlay === handler) updateOverlay = undefined;
+    };
   }
 
-  return { refreshTiles };
-}
+  function refreshTiles({ libraryChanged = false } = {}) {
+    cache.invalidateForSettingsChange();
+    if (cache.paused.value) return false;
+    // A library edit can be satisfied from local chunks and observed boards.
+    // Explicit refreshes (including resuming) must still ask Wplace for updates.
+    if (updateOverlay?.(libraryChanged) && libraryChanged) return true;
+    return refreshBoard(window.mmmap);
+  }
+
+  return { refreshTiles, onRefresh };
+});

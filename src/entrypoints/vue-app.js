@@ -98,14 +98,17 @@ export default defineUnlistedScript(() => {
   }
 
   function initializeMapReference() {
-    const observer = new MutationObserver(() => {
+    function discover() {
       const map = findMapInstance();
-
       if (map) {
-        window.mmmap = map;
         observer.disconnect();
+        if (window.mmmap === map) return;
+        window.mmmap = map;
+        window.postMessage({ source: 'marukyu-marble-main', type: 'MAP_READY' }, '*');
       }
-    });
+    }
+
+    const observer = new MutationObserver(discover);
 
     observer.observe(document.body, {
       childList: true,
@@ -113,13 +116,7 @@ export default defineUnlistedScript(() => {
     });
 
     // 즉시 한 번 시도
-    setTimeout(() => {
-      const map = findMapInstance();
-      if (map) {
-        window.mmmap = map;
-        observer.disconnect();
-      }
-    }, 1000);
+    setTimeout(discover, 1000);
   }
 
   // ===== @property를 document 레벨에 호이스트 =====

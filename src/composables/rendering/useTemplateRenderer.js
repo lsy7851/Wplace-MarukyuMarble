@@ -109,7 +109,7 @@ export function useTemplateRenderer() {
    * @returns {Promise<Blob>} Modified tile with templates overlaid
    */
   async function drawTemplateOnTile(tileBlob, tileCoords) {
-    if (!templateStore.enabledTemplates.length) {
+    if (!templateStore.enabledTemplates.length && !tileCache.paused.value) {
       return tileBlob;
     }
     const { blob, progress } = await tileCache.processTile(tileBlob, tileCoords, renderTileCore);

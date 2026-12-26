@@ -45,7 +45,9 @@ export function usePixelProgress() {
     } = options;
     const center = Math.floor(step / 2);
     const pixels = image.data;
-    let previous = -1, color, key;
+    let previous = -1,
+      color,
+      key;
 
     for (let y = start + center; y < end; y += step) {
       const gy = coords.pixelY * step + y;
@@ -65,14 +67,14 @@ export function usePixelProgress() {
         if (rgb !== previous) {
           previous = rgb;
           key = `${r},${g},${b}`;
-          color = (stats.colorBreakdown[key] ??= {
+          color = stats.colorBreakdown[key] ??= {
             required: 0,
             painted: 0,
             wrong: 0,
             missing: 0,
             firstWrongPixel: null,
             firstMissingPixel: null,
-          });
+          };
         }
         const j = (gy * server.width + gx) * 4;
         const px = Math.floor(gx / step);

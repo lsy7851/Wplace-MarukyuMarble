@@ -20,7 +20,9 @@ import { useTemplateStore } from '@/stores/templateStore.js';
 import { useUserStore } from '@/stores/userStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useServerStore } from '@/stores/serverStore.js';
-import { useTemplateRenderer } from '@/composables/rendering/useTemplateRenderer';
+import { useTemplateRenderer } from '@/composables/rendering/useTemplateRenderer.js';
+import { useMapLibreRenderer } from '@/composables/rendering/useMapLibreRenderer.js';
+import { BOARD_TILE_EVENT } from '@/utils/boardTiles.js';
 
 const MESSAGE_SOURCE = 'marukyu-marble-main';
 
@@ -33,12 +35,27 @@ export function useApiMessages() {
   const coordStore = useCoordinateStore();
   const serverStore = useServerStore();
   const renderer = useTemplateRenderer();
+  const canvas = useMapLibreRenderer();
   const settings = useSettingsStore();
-  const { connectMap } = useDisplayedTemplates();
+  const displayed = useDisplayedTemplates();
+  let mounted = false;
   const ready = Promise.all([
     useTemplateStore().loadTemplates(),
     until(() => settings.isInitialized).toBe(true),
-  ]);
+  ]).then(() => {
+    if (mounted) canvas.start();
+  });
+
+  function connectMap() {
+    displayed.connectMap();
+    canvas.connectMap();
+  }
+
+  function handleBoardTile(event) {
+    const { tileX, tileY, response } = event.detail ?? {};
+    if (!(response instanceof Response)) return;
+    if (canvas.observe(response, [tileX, tileY])) event.preventDefault();
+  }
 
   function announceReady() {
     window.postMessage({ source: 'marukyu-marble-isolated', type: 'UI_READY' }, '*');
@@ -145,7 +162,12 @@ export function useApiMessages() {
       await ready;
       connectMap();
       const start = performance.now();
-      const processedBlob = await renderer.drawTemplateOnTile(blob, [tileX, tileY]);
+      // Requests queued before settings and IndexedDB were ready can still
+      // use the independent path once the map is known.
+      const coords = [tileX, tileY];
+      const processedBlob = canvas.observe(blob, coords)
+        ? blob
+        : await renderer.drawTemplateOnTile(blob, coords);
       if (settings.debugLoggingEnabled) {
         const elapsed = (performance.now() - start).toFixed(1);
         console.info(`[Marukyu Marble] Tile processed in ${elapsed} ms (${processedBlob.size} bytes)`);
@@ -180,13 +202,17 @@ export function useApiMessages() {
 
   // Setup listener on component mount
   onMounted(() => {
+    mounted = true;
     connectMap();
+    window.addEventListener(BOARD_TILE_EVENT, handleBoardTile);
     window.addEventListener('message', handleMessage);
     announceReady();
   });
 
   // Cleanup listener on component unmount
   onUnmounted(() => {
+    mounted = false;
+    window.removeEventListener(BOARD_TILE_EVENT, handleBoardTile);
     window.removeEventListener('message', handleMessage);
   });
 

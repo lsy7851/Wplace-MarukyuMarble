@@ -3,6 +3,7 @@
 import { Template } from '@/models/Template.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
+import { isBoardSource } from '@/utils/boardTiles.js';
 
 // One 3000² RGBA surface costs ~34 MiB before MapLibre uploads its texture.
 // For a wider view use the existing raster renderer instead of dropping tiles.
@@ -40,7 +41,7 @@ export function pixelLayer(map) {
   if (index === -1) return null;
   const layer = layers[index];
   const source = style.sources?.[layer.source];
-  if (source?.type !== 'raster') return null;
+  if (!isBoardSource(layer.source, source)) return null;
   // Raster tiles use rounded source zoom and may have a non-standard tile size.
   const minZoom = (source.minzoom ?? 0) - 0.5 + Math.log2((source.tileSize ?? 512) / 512);
   return {
@@ -94,8 +95,16 @@ export function createCanvasLayers(map, db, onFailure) {
   let pending = 0;
 
   function attach(entry) {
-    const { id, canvas, tile: { nw, se } } = entry;
+    const {
+      id,
+      canvas,
+      tile: { nw, se },
+    } = entry;
     const source = map.getSource(id);
+    const layer = map.getLayer(id);
+    if (layer && (!source || layer.source !== id)) {
+      throw new Error('Template layer ID is already in use');
+    }
     if (!source) {
       map.addSource(id, {
         type: 'canvas',
@@ -113,13 +122,16 @@ export function createCanvasLayers(map, db, onFailure) {
     } else if (source !== entry.source && source.getCanvas?.() !== canvas) {
       throw new Error('Template source ID is already in use');
     }
-    if (!map.getLayer(id)) {
-      map.addLayer({
-        id,
-        type: 'raster',
-        source: id,
-        paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
-      }, before);
+    if (!layer) {
+      map.addLayer(
+        {
+          id,
+          type: 'raster',
+          source: id,
+          paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+        },
+        before
+      );
       if (!map.getLayer(id)) throw new Error('MapLibre rejected the template layer');
     }
   }
@@ -180,5 +192,11 @@ export function createCanvasLayers(map, db, onFailure) {
     pump();
   }
 
-  return { update, clear: () => update([]) };
+  function freeze() {
+    for (const entry of entries.values()) {
+      if (!entry.ready) remove(entry);
+    }
+  }
+
+  return { update, freeze, clear: () => update([]) };
 }

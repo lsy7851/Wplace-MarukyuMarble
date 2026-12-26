@@ -74,6 +74,10 @@ export const useTileCache = createSharedComposable(() => {
   );
   watch(paused, invalidateForSettingsChange, { flush: 'sync' });
 
+  function rememberForPause(key, blob) {
+    if (!paused.value) remember(frozen, key, blob, MAX_FROZEN);
+  }
+
   async function processTile(source, coords, render) {
     const key = coords.join(',');
     if (paused.value) return { blob: frozen.get(key) ?? source };
@@ -102,7 +106,7 @@ export const useTileCache = createSharedComposable(() => {
       if (enabled.value) {
         hits.value++;
         remember(cache, key, entry, MAX_CACHED);
-        remember(frozen, key, entry.blob, MAX_FROZEN);
+        rememberForPause(key, entry.blob);
         return { blob: entry.blob };
       }
     }
@@ -115,10 +119,10 @@ export const useTileCache = createSharedComposable(() => {
         remember(cache, key, { source, blob: result.blob }, MAX_CACHED);
       }
       // Pause still works when the user opts out of reusing processed tiles.
-      remember(frozen, key, result.blob, MAX_FROZEN);
+      rememberForPause(key, result.blob);
     }
     return result;
   }
 
-  return { processTile, invalidateForSettingsChange, paused, stats };
+  return { processTile, rememberForPause, invalidateForSettingsChange, paused, stats };
 });

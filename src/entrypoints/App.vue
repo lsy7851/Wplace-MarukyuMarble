@@ -17,7 +17,7 @@ import Overlay from '@/components/Overlay.vue';
 import { usePaletteShortcuts } from '@/composables/ui/usePaletteShortcuts.js';
 import { useApiMessages } from '@/composables/ui/useApiMessages.js';
 
-// MapLibre displays the processed tiles. No separate screen-space canvas is needed.
+// Both rendering paths use MapLibre's own map canvas for display.
 useStyleTag(hostStyles, { id: 'mm-native-styles' });
 useApiMessages();
 usePaletteShortcuts();

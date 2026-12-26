@@ -50,7 +50,7 @@ export const useTemplateStore = defineStore('template', () => {
   function libraryChanged() {
     lastTile.value = null;
     tileProgress.value.clear();
-    refreshTiles();
+    refreshTiles({ libraryChanged: true });
   }
 
   // Publish to Vue and invalidate the map only after the entire write commits.
