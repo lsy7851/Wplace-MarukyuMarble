@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import PixelProgressWorker from '@/workers/pixelProgress.js?worker&inline';
+import { usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
+
+const TIMEOUT_MS = 10_000;
+
+// useBoardObservations serializes requests. Start one worker on the first
+// matching tile and reuse it as the map moves.
+export function createProgressRunner() {
+  const { measureTile } = usePixelProgress();
+  let worker;
+  let pending;
+  let sequence = 0;
+  let unavailable = typeof Worker !== 'function';
+
+  function finish(progress) {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending.resolve(progress);
+    pending = undefined;
+  }
+
+  function stop() {
+    if (worker) {
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      worker.terminate();
+      worker = undefined;
+    }
+    finish();
+  }
+
+  function fail(event) {
+    event?.preventDefault();
+    unavailable = true;
+    stop();
+  }
+
+  function start() {
+    worker = new PixelProgressWorker({ name: 'marukyu-progress' });
+    worker.onerror = worker.onmessageerror = fail;
+    worker.onmessage = ({ data }) => {
+      if (!pending || data?.id !== pending.id) return;
+      // A bad PNG should only affect this observation.
+      if (data.failed) finish();
+      else if (data.progress instanceof Map) finish(data.progress);
+      else fail();
+    };
+  }
+
+  async function measure(board, chunks, current) {
+    if (!unavailable) {
+      try {
+        if (!worker) start();
+        const progress = await new Promise((resolve) => {
+          const id = ++sequence;
+          pending = { id, resolve, timer: setTimeout(fail, TIMEOUT_MS) };
+          worker.postMessage({ id, board, chunks });
+        });
+        if (!current()) return;
+        if (progress) return progress;
+      } catch {
+        // Worker construction or cloning can fail synchronously.
+        fail();
+      }
+    }
+    // Keep the existing sliced calculation on pages that block workers.
+    if (current()) return measureTile(board, chunks, { current, yieldToMain: true });
+  }
+
+  return { measure, stop };
+}

@@ -16,6 +16,16 @@ export default defineConfig({
 
   vite: () => ({
     plugins: [tailwindcss()],
+    worker: {
+      plugins: () => [{
+        name: 'marukyu-worker-build',
+        configResolved(config) {
+          // WXT appends the entrypoint return value (e.g. "vueApp;") for
+          // executeScript. That variable does not exist inside a worker.
+          if (config.esbuild) config.esbuild = { ...config.esbuild, footer: '' };
+        },
+      }],
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

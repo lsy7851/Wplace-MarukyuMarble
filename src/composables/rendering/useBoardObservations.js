@@ -3,7 +3,7 @@
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
-import { usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
+import { createProgressRunner } from '@/composables/rendering/progressRunner.js';
 
 // Keep compressed responses, including tiles received before a template was
 // added. Editing the library can then update progress without another fetch.
@@ -13,7 +13,7 @@ export function useBoardObservations() {
   const db = useIndexedDB();
   const cache = useTileCache();
   const store = useTemplateStore();
-  const { measureTile } = usePixelProgress();
+  const runner = createProgressRunner();
   const recent = new Map();
   const queue = new Set();
   let index = new Map();
@@ -30,7 +30,7 @@ export function useBoardObservations() {
       }))
     );
     if (!current() || chunks.some((chunk) => !chunk.blob)) return;
-    return measureTile(blob, chunks, { current, yieldToMain: true });
+    return runner.measure(blob, chunks, current);
   }
 
   // Process one board at a time, coalescing repeated refreshes by coordinate.
@@ -89,9 +89,14 @@ export function useBoardObservations() {
       });
   }
 
-  function setTiles(tiles) {
-    index = tiles;
+  function pause() {
     queue.clear();
+    runner.stop();
+  }
+
+  function setTiles(tiles) {
+    pause();
+    index = tiles;
     for (const [name, board] of recent) {
       if (board.blob) schedule(name);
     }
@@ -102,5 +107,5 @@ export function useBoardObservations() {
     setTiles(new Map());
   }
 
-  return { observe, setTiles, clear };
+  return { observe, setTiles, pause, clear };
 }

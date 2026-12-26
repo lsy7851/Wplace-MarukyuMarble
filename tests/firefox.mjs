@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { addHostStyles, hostButtonStyle, panelMetrics } from './host-styles.mjs';
 import { installCanvasMap } from './canvas-map.mjs';
+import { trackProgressWorker } from './progress-worker.mjs';
 
 const binary =
   process.env.FIREFOX_BIN ||
@@ -210,6 +211,7 @@ test(
     assert.equal(await evaluate(sample, 1001, 1), '3000,0,0,0,255');
     assert.equal(await evaluate(sample, 1001, 4), '3000,255,255,255,255');
     // A late MapLibre connection must stop returning the cached composition.
+    await evaluate(trackProgressWorker);
     await evaluate(installCanvasMap);
     await evaluate(() => {
       window.mmmap.getBounds = () => ({
@@ -222,6 +224,8 @@ test(
     });
     await until(() => window.mmmap.canvases().length === 2);
     assert.equal(await evaluate(sample, 1001, 1), '1000,255,255,255,255');
+    await until(() => window.progressWorker.results.length === 1);
+    assert.equal(await evaluate(() => window.progressWorker.results[0][0].wrong), 1);
     assert.equal(
       await evaluate(() => {
         const { canvas } = window.mmmap.getSource('mm-template-1001-1001');

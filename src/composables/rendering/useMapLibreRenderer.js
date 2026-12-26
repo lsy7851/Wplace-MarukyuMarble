@@ -198,6 +198,7 @@ export function useMapLibreRenderer() {
       if (paused) {
         revision++;
         frozen = true;
+        boards.pause();
         layers?.freeze();
       }
     },

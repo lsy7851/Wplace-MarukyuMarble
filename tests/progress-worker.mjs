@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: MPL-2.0
+// Observe the actual extension worker in the fixture page. Checking the UI
+// alone would also pass if the browser always ran the main-thread fallback.
+export function trackProgressWorker() {
+  const trace = (window.progressWorker = { started: 0, stopped: 0, sent: 0, results: [] });
+  window.Worker = class extends window.Worker {
+    constructor(url, options) {
+      super(url, options);
+      if (options?.name !== 'marukyu-progress') return;
+      trace.started++;
+      this.postMessage = (job) => {
+        trace.sent++;
+        return super.postMessage(job);
+      };
+      this.terminate = () => {
+        trace.stopped++;
+        super.terminate();
+      };
+      this.addEventListener('message', (event) => {
+        if (trace.holdNext) {
+          trace.holdNext = false;
+          event.stopImmediatePropagation();
+          trace.release = () => {
+            delete trace.release;
+            this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+          };
+          return;
+        }
+        if (event.data.progress instanceof Map) {
+          trace.results.push([...event.data.progress.values()]);
+        }
+      });
+    }
+  };
+}
