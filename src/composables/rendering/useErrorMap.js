@@ -10,15 +10,12 @@
  */
 
 import { Template } from '@/models/Template.js';
-import { useSettingsStore } from '@/stores/settingsStore.js';
 
 const MISSING = 1;
 const WRONG = 2;
 const CORRECT = 3;
 
-export function useErrorMap() {
-  const settings = useSettingsStore();
-
+export function useErrorMap(settings) {
   function createErrorMap() {
     if (!settings.errorMapEnabled || (!settings.showCorrectPixels && !settings.showWrongPixels)) {
       return null;

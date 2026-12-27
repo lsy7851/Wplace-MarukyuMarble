@@ -10,16 +10,13 @@
  */
 
 import { Template } from '@/models/Template.js';
-import { useSettingsStore } from '@/stores/settingsStore.js';
 
 const HIDE = 1;
 const ARM = 2;
 const CORNER = 3;
 const BORDER = [0, 100, 255, 200];
 
-export function useEnhancedRendering() {
-  const settings = useSettingsStore();
-
+export function useEnhancedRendering(settings) {
   function createEnhancement(filters, image, server, coords) {
     const disabled = new Set(filters.disabledColors);
     const enhanced = new Set(filters.enhancedColors);
@@ -33,6 +30,9 @@ export function useEnhancedRendering() {
     if (!disabled.size && !enhanced.size && !enhanceWrongColors) return null;
 
     const { width, height, data } = image;
+    // A worker has one board pixel per site pixel. The legacy compositor
+    // already expanded the board to the same resolution as the dots.
+    const scale = (Template.TILE_SIZE * Template.SHREAD_SIZE) / server.width;
     const dx = coords.pixelX * Template.SHREAD_SIZE;
     const dy = coords.pixelY * Template.SHREAD_SIZE;
     const radius = crosshairEnhancedSize ? crosshairRadius : 1;
@@ -45,7 +45,7 @@ export function useEnhancedRendering() {
       if (x < 0 || y < 0 || x >= width || y >= height) return;
       const index = y * width + x;
       if (marks[index] || data[index * 4 + 3] !== 0) return;
-      const serverIndex = (y + dy) * server.width + x + dx;
+      const serverIndex = Math.floor((y + dy) / scale) * server.width + Math.floor((x + dx) / scale);
       if (!allowPainted && server.data[serverIndex * 4 + 3] >= 64) return;
       marks[index] = style;
       changed = true;

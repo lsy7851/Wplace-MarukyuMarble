@@ -9,6 +9,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { Template } from '@/models/Template';
+import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateStore } from '@/stores/templateStore';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB';
 import { useTileCache } from '@/composables/storage/useTileCache';
@@ -33,8 +34,9 @@ export function useTemplateRenderer() {
   const templateStore = useTemplateStore();
   const db = useIndexedDB();
   const tileCache = useTileCache();
-  const { createErrorMap } = useErrorMap();
-  const { createEnhancement } = useEnhancedRendering();
+  const settings = useSettingsStore();
+  const { createErrorMap } = useErrorMap(settings);
+  const { createEnhancement } = useEnhancedRendering(settings);
   const { createTileProgress, countPixelProgress } = usePixelProgress();
 
   /**

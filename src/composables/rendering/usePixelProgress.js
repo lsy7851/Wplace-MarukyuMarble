@@ -11,11 +11,12 @@
 
 import { Template } from '@/models/Template.js';
 
-async function samplePixels(blob, isBoard) {
+async function samplePixels(blob, isBoard, fullSize = false) {
   const bitmap = await createImageBitmap(blob);
   try {
-    const width = isBoard ? Template.TILE_SIZE : bitmap.width / Template.SHREAD_SIZE;
-    const height = isBoard ? Template.TILE_SIZE : bitmap.height / Template.SHREAD_SIZE;
+    const divisor = fullSize ? 1 : Template.SHREAD_SIZE;
+    const width = isBoard ? Template.TILE_SIZE : bitmap.width / divisor;
+    const height = isBoard ? Template.TILE_SIZE : bitmap.height / divisor;
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     // Nearest-neighbour downsampling selects the centre of each 3×3 dot.
@@ -27,8 +28,8 @@ async function samplePixels(blob, isBoard) {
   }
 }
 
-export function sampleTemplate({ blob }) {
-  return samplePixels(blob, false);
+export function sampleTemplate({ blob }, fullSize = false) {
+  return samplePixels(blob, false, fullSize);
 }
 
 // Analyze each original server tile before any disabled colors, crosshairs or
@@ -48,6 +49,8 @@ export function usePixelProgress() {
       end = image.height,
     } = options;
     const center = Math.floor(step / 2);
+    const boardStep = server.width / Template.TILE_SIZE;
+    const boardCenter = Math.floor(boardStep / 2);
     const pixels = image.data;
     // Look up repeated palette colors by packed RGB. Limit extra entries for
     // photos while still reporting every color in the public breakdown.
@@ -56,10 +59,12 @@ export function usePixelProgress() {
       entry;
 
     for (let y = start + center; y < end; y += step) {
-      const gy = coords.pixelY * step + y;
+      const py = coords.pixelY + Math.floor(y / step);
+      const gy = py * boardStep + boardCenter;
       if (gy < 0 || gy >= server.height) continue;
       for (let x = center; x < image.width; x += step) {
-        const gx = coords.pixelX * step + x;
+        const px = coords.pixelX + Math.floor(x / step);
+        const gx = px * boardStep + boardCenter;
         if (gx < 0 || gx >= server.width) continue;
 
         const i = (y * image.width + x) * 4;
@@ -89,8 +94,6 @@ export function usePixelProgress() {
         }
         const { key, color } = entry;
         const j = (gy * server.width + gx) * 4;
-        const px = Math.floor(gx / step);
-        const py = Math.floor(gy / step);
         let kind;
         if (server.data[j + 3] < 64) {
           kind = 'missing';
