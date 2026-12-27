@@ -177,3 +177,58 @@ test('blocking the worker preserves independent diagnostics and the original res
   );
   assert.equal(await page.evaluate(() => window.progressWorker.results.length), 0);
 });
+
+test('a late result cannot revive old marks and pause freezes all visible effects', async (t) => {
+  const page = await configured(t);
+  await page.evaluate(installCanvasMap);
+  await upload(page, await png(page, 3, 1, 'black'), coords);
+  await page.locator('#bm-color-list').getByRole('checkbox').check();
+  let board = await png(page, 1000, 1000, null, [
+    [2, 3, 'white'],
+    [3, 3, 'black'],
+  ]);
+  await mockTiles(page, () => board);
+  const read = () => tile(page, 1024, 1024);
+  await page.evaluate(() => {
+    window.progressWorker.holdNext = true;
+  });
+  await read();
+  await page.waitForFunction(() => !!window.progressWorker.release);
+  board = await png(page, 1000, 1000, null, [
+    [2, 3, 'black'],
+    [3, 3, 'white'],
+  ]);
+  await read();
+  await page.evaluate(() => window.progressWorker.release());
+  await page.waitForFunction(() =>
+    window.mmmap
+      .canvases()
+      .some(({ canvas }) => canvas.getContext('2d').getImageData(6, 9, 1, 1).data[1] > 70)
+  );
+  const capture = () =>
+    page.evaluate(() =>
+      window.mmmap.canvases().map(({ canvas, animate }) => {
+        const ctx = canvas.getContext('2d');
+        return [animate, ...ctx.getImageData(6, 9, 9, 3).data];
+      })
+    );
+  const snapshot = await capture();
+  assert.equal(snapshot.length, 1);
+  assert.ok(snapshot.every((row) => row[0] === false));
+  const pause = page.locator('#bm-button-pause-tiles');
+  await pause.click();
+  board = await png(page, 1000, 1000, 'black');
+  await read();
+  assert.deepEqual(await capture(), snapshot);
+  await pause.click();
+  await read();
+  await page.locator('#bm-mini-tracker').getByText('3 / 3 pixels').waitFor();
+  await page.waitForFunction(() =>
+    window.mmmap
+      .canvases()
+      .some(({ canvas }) => canvas.getContext('2d').getImageData(9, 9, 1, 1).data[1] > 70)
+  );
+  assert.notDeepEqual(await capture(), snapshot);
+  await page.evaluate(() => window.mmmap.fire('remove'));
+  assert.equal(await page.evaluate(() => window.mmmap.canvases().length), 0);
+});

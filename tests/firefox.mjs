@@ -234,6 +234,16 @@ test(
       }),
       '3000,0,0,0,255'
     );
+    // Check both the worker transfer and the visible result in Firefox.
+    await evaluate(() => {
+      document.querySelector('marukyu-marble-ui').shadowRoot.querySelector('#bm-button-error-map').click();
+    });
+    await until(() => window.progressWorker.results.length === 2);
+    await until(() => window.mmmap.canvases().some(({canvas}) => {
+      const corner = canvas.getContext('2d').getImageData(0, 0, 1, 1).data;
+      return corner[0] === 255 && corner[3] === 204;
+    }));
+    assert.equal(await evaluate(sample, 1001, 1), '1000,255,255,255,255');
     assert.deepEqual(errors, []);
   }
 );
