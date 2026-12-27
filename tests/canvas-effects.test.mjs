@@ -258,3 +258,44 @@ test('offscreen tiles count without transferring patches and replay on first vis
   );
   assert.deepEqual(await page.evaluate(() => window.mmmap.refreshes), []);
 });
+
+test('only a changed board tile uploads a new texture when diagnostics are enabled', async (t) => {
+  const page = await configured(t);
+  const white = await png(page, 1000, 1000, 'white');
+  let right = white;
+  await mockTiles(page, (url) => (url.endsWith('/1024/1024.png') ? right : white));
+  await page.evaluate(installCanvasMap);
+  await upload(page, await png(page, 2, 1, 'black'), [1023, 1024, 999, 0]);
+  await page.waitForFunction(() => window.mmmap.canvases().length === 2);
+  await page.evaluate(() => {
+    window.paints = [0, 0];
+    window.surfaces = [1023, 1024].map((x, i) => {
+      const source = window.mmmap.getSource(`mm-template-${x}-1024`);
+      source.pause = () => window.paints[i]++;
+      return source.canvas;
+    });
+  });
+  const reload = async () => {
+    for (const x of [1023, 1024]) assert.equal((await tile(page, x, 1024)).width, 1000);
+  };
+  await reload();
+  await page.waitForFunction(() => window.paints.every((n) => n === 1));
+  right = await png(page, 1000, 1000, 'white', [[0, 0, 'black']]);
+  await reload();
+  await page.locator('#bm-mini-tracker').getByText('1 / 2 pixels').waitFor();
+  await reload();
+  await page.locator('#bm-button-settings-direct').click();
+  await page.locator('#bm-cache-stats').getByText('Session hits 3', { exact: false }).waitFor();
+  const state = await page.evaluate(() => {
+    const [left, right] = window.surfaces;
+    const corner = (canvas, x) => canvas.getContext('2d').getImageData(x, 0, 1, 1).data;
+    return {
+      uploads: window.paints,
+      jobs: window.progressWorker.sent,
+      retained: window.mmmap.canvases().every(({ canvas }) => window.surfaces.includes(canvas)),
+      wrong: corner(left, 2997)[0] === 255,
+      correct: corner(right, 0)[1] > 100,
+    };
+  });
+  assert.deepEqual(state, { uploads: [1, 2], jobs: 3, retained: true, wrong: true, correct: true });
+});
