@@ -50,7 +50,7 @@ export function useMapLibreRenderer() {
     () =>
       settings.errorMapEnabled ||
       settings.enhanceWrongColors ||
-      store.enabledTemplates.some((t) => t.disabledColors.size || t.enhancedColors.size)
+      store.enabledTemplates.some((t) => t.enhancedColors.size)
   );
 
   function fallback(error) {
@@ -184,11 +184,11 @@ export function useMapLibreRenderer() {
     return reload(explicit);
   }
 
-  const unsubscribe = onRefresh((libraryChanged) => {
+  const unsubscribe = onRefresh((overlayOnly) => {
     if (!ready) return false;
     if (map !== window.mmmap) return connectMap(true);
     // "Update Stats" needs fresh server pixels, not another canvas upload.
-    if (active && !frozen && !libraryChanged && !needsComposition.value) return true;
+    if (active && !frozen && !overlayOnly && !needsComposition.value) return true;
     return reload(true);
   });
 

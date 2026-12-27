@@ -50,7 +50,7 @@ export const useTemplateStore = defineStore('template', () => {
   function libraryChanged() {
     lastTile.value = null;
     tileProgress.value.clear();
-    refreshTiles({ libraryChanged: true });
+    refreshTiles({ overlayOnly: true });
   }
 
   // Publish to Vue and invalidate the map only after the entire write commits.
@@ -131,7 +131,7 @@ export const useTemplateStore = defineStore('template', () => {
       Object.assign(template, next);
       return { template, next, writes };
     });
-    refreshTiles();
+    refreshTiles({ overlayOnly: true });
     try {
       await db.updateTemplates(
         updates.map(({ template, next }) => ({
@@ -148,7 +148,7 @@ export const useTemplateStore = defineStore('template', () => {
       for (const { template, writes, next } of updates) {
         if (writes.latest === next) Object.assign(template, writes.saved);
       }
-      refreshTiles();
+      refreshTiles({ overlayOnly: true });
       throw error;
     } finally {
       for (const { template, writes, next } of updates) {

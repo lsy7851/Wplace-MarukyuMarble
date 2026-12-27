@@ -140,26 +140,26 @@ test('pause freezes both layers and the board, raw captures bypass it, and resum
   assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 1000, samples: [black] });
 });
 
-test('diagnostics and color filters switch to composited tiles and back without duplicate layers', async (t) => {
+test('color filters redraw the template canvas without a board refresh', async (t) => {
   const { page } = await setup(t);
   await upload(page, await png(page, 1, 1, 'black'), coords);
   await waitForCount(page, 1);
-  const error = page.locator('#bm-button-error-map');
-  await error.click();
-  await waitForCount(page, 0);
-  assert.equal((await tile(page, 1024, 1024)).width, 3000);
-  await error.click();
-  await waitForCount(page, 1);
-  assert.equal((await tile(page, 1024, 1024)).width, 1000);
+  await tile(page, 1024, 1024);
+  await progress(page, '0 / 1 pixels');
+  const waitForAlpha = (alpha) =>
+    page.waitForFunction((alpha) => {
+      const [layer] = window.mmmap.canvases();
+      return layer?.canvas.getContext('2d').getImageData(1, 1, 1, 1).data[3] === alpha;
+    }, alpha);
   await page.locator('#bm-button-color-filter').click();
   const show = page.getByRole('button', { name: 'Show Black', exact: true });
   await show.click();
-  await waitForCount(page, 0);
-  assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 3000, samples: [white] });
+  await waitForAlpha(0);
+  assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 1000, samples: [white] });
   await show.click();
-  await waitForCount(page, 1);
-  assert.equal((await tile(page, 1024, 1024)).width, 1000);
-  assert.deepEqual(await refreshes(page), Array(4).fill('pixel-art-layer'));
+  await waitForAlpha(255);
+  await progress(page, '0 / 1 pixels');
+  assert.deepEqual(await refreshes(page), []);
 });
 
 test('a failed layer install cleans up its source and switches to the raster renderer', async (t) => {

@@ -3,6 +3,7 @@
 import { Template } from '@/models/Template.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
+import { filteredChunk } from '@/composables/rendering/templateFilter.js';
 import { isBoardSource } from '@/utils/boardTiles.js';
 
 // One 3000² RGBA surface costs ~34 MiB before MapLibre uploads its texture.
@@ -15,7 +16,8 @@ const PREFIX = 'mm-template-';
 export async function indexTemplateTiles(db, templates) {
   const keys = await Promise.all(templates.map(({ id }) => db.getTemplateTileKeys(id)));
   const tiles = new Map();
-  templates.forEach(({ id }, i) => {
+  templates.forEach(({ id, disabledColors }, i) => {
+    const hidden = [...disabledColors];
     for (const key of keys[i]) {
       const coords = Template.parseTileKey(key);
       const { tileX: x, tileY: y } = coords;
@@ -26,7 +28,7 @@ export async function indexTemplateTiles(db, templates) {
         tiles.set(name, { name, x, y, nw, se, chunks: [] });
       }
       // Preserve the library's paint order, including overlapping templates.
-      tiles.get(name).chunks.push({ id, key, coords });
+      tiles.get(name).chunks.push({ id, key, coords, disabledColors: hidden });
     }
   });
   return tiles;
@@ -69,7 +71,7 @@ export function visibleTiles(map, layer, tiles) {
 
 async function paintTile(db, entry, current) {
   const scale = Template.SHREAD_SIZE;
-  for (const { id, key, coords } of entry.tile.chunks) {
+  for (const { id, key, coords, disabledColors } of entry.tile.chunks) {
     const blob = await db.loadTile(id, key);
     if (!current()) return;
     if (!blob) throw new Error('Missing template chunk');
@@ -81,7 +83,11 @@ async function paintTile(db, entry, current) {
         entry.canvas.width = entry.canvas.height = Template.TILE_SIZE * scale;
       }
       const ctx = entry.canvas.getContext('2d');
-      ctx.drawImage(bitmap, coords.pixelX * scale, coords.pixelY * scale);
+      ctx.drawImage(
+        filteredChunk(bitmap, disabledColors),
+        coords.pixelX * scale,
+        coords.pixelY * scale
+      );
     } finally {
       bitmap.close();
     }

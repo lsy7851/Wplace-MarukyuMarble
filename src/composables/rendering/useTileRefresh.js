@@ -42,12 +42,12 @@ export const useTileRefresh = createSharedComposable(() => {
     };
   }
 
-  function refreshTiles({ libraryChanged = false } = {}) {
+  function refreshTiles({ overlayOnly = false } = {}) {
     cache.invalidateForSettingsChange();
     if (cache.paused.value) return false;
-    // A library edit can be satisfied from local chunks and observed boards.
+    // A library or rendering edit can be satisfied from local chunks and observed boards.
     // Explicit refreshes (including resuming) must still ask Wplace for updates.
-    if (updateOverlay?.(libraryChanged) && libraryChanged) return true;
+    if (updateOverlay?.(overlayOnly) && overlayOnly) return true;
     return refreshBoard(window.mmmap);
   }
 
