@@ -149,11 +149,30 @@ test('MapLibre aligns four template corners and preserves the board, hover and l
   await page.evaluate(() => window.mmmap.remove());
 });
 
-test('leaving diagnostics never draws a second template over the previous board', async (t) => {
+// At this zoom (0,0) is a board pixel corner. The dot covers its center,
+// so the corner reveals both the changing board and the diagnostic color.
+async function waitForCorner(page, color) {
+  await page.waitForFunction((color) => {
+    const canvas = window.mmmap.getCanvas();
+    const gl = canvas.getContext('webgl2');
+    const p = new Uint8Array(4);
+    gl.readPixels(canvas.width / 2, canvas.height / 2 - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+    if (color === 'wrong') return p[0] === 255 && p[1] < 60;
+    if (color === 'correct') return p[0] === 0 && p[1] > 70;
+    if (color === 'white') return p[0] === 255 && p[1] === 255;
+    return p[0] === 0 && p[1] === 0 && p[2] === 0 && p[3] === 255;
+  }, color);
+}
+
+test('diagnostics update existing WebGL textures and switch locally while the board is delayed', async (t) => {
   const page = await extension(t);
-  const board = await png(page, 1000, 1000, 'white');
-  let hold;
+  const white = await png(page, 1000, 1000, 'white');
+  const black = await png(page, 1000, 1000, 'black');
+  let board = white,
+    requests = 0,
+    hold;
   await page.route('**/tiles/**', async (route) => {
+    requests++;
     await hold;
     await route.fulfill({
       contentType: 'image/png',
@@ -167,30 +186,37 @@ test('leaving diagnostics never draws a second template over the previous board'
   const initial = await sampleSeam(page);
   const toggle = page.locator('#bm-button-error-map');
   await toggle.click();
-  await waitForLayers(page, 0);
-  await page.waitForFunction(() => window.mmmap.isSourceLoaded('pixel-art-layer'));
-  await waitForLayers(page, 0);
-  const marked = await sampleSeam(page);
-  assert.notDeepEqual(marked, initial);
+  await waitForCorner(page, 'wrong');
+  assert.equal(requests, 4);
+  const refresh = () =>
+    page.evaluate(() => {
+      window.mmmap.refreshTiles('pixel-art-layer');
+    });
+  board = black;
+  await refresh();
+  await waitForCorner(page, 'correct');
+  await page.locator('#bm-mini-tracker').getByText('1 / 1 pixels').waitFor();
+  assert.equal(requests, 8);
+  board = white;
   let release;
   hold = new Promise((resolve) => {
     release = resolve;
   });
   try {
     const fetching = page.waitForRequest('**/tiles/**');
-    await toggle.click();
+    await refresh();
     await fetching;
-    await page.evaluate(async () => {
-      // Give IndexedDB and the canvas decoder time to finish while every
-      // replacement board tile is held back.
-      for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
-    });
-    assert.deepEqual(await sampleSeam(page), marked);
+    await toggle.click();
+    await waitForLayers(page, 1);
+    await waitForCorner(page, 'black');
+    assert.equal(requests, 12);
   } finally {
     release();
   }
-  await waitForLayers(page, 1);
+  await waitForCorner(page, 'white');
+  await page.locator('#bm-mini-tracker').getByText('0 / 1 pixels').waitFor();
   assert.deepEqual(await sampleSeam(page), initial);
+  assert.equal(requests, 12);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });

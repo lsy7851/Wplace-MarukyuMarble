@@ -298,7 +298,7 @@ const changes = computed(() => Object.entries(tempSettings.value).filter(([key, 
 const hasChanges = computed(() => changes.value.length > 0);
 
 function onPreferencesImported() {
-  refreshTiles();
+  refreshTiles({ overlayOnly: true });
   isOpen.value = false;
 }
 
@@ -319,7 +319,7 @@ async function handleApply() {
   try {
     const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
     await settingsStore.applySettings(Object.fromEntries(changes.value));
-    if (renderingChanged) refreshTiles();
+    if (renderingChanged) refreshTiles({ overlayOnly: true });
     isOpen.value = false;
   } catch {
     alert('Failed to apply settings. Please try again.');

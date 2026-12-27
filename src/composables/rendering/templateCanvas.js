@@ -3,6 +3,7 @@
 import { Template } from '@/models/Template.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
+import { paintPatches } from '@/composables/rendering/overlayPatches.js';
 import { filteredChunk } from '@/composables/rendering/templateFilter.js';
 import { isBoardSource } from '@/utils/boardTiles.js';
 
@@ -13,11 +14,12 @@ const MAX_DECODES = 2;
 const PREFIX = 'mm-template-';
 
 // Index only keys. This also works for older records without image dimensions.
-export async function indexTemplateTiles(db, templates) {
+export async function indexTemplateTiles(db, templates, settings) {
   const keys = await Promise.all(templates.map(({ id }) => db.getTemplateTileKeys(id)));
   const tiles = new Map();
-  templates.forEach(({ id, disabledColors }, i) => {
-    const hidden = [...disabledColors];
+  templates.forEach(({ id, disabledColors, enhancedColors }, i) => {
+    // Copy Vue collections once. A board job must use a single settings revision.
+    const filters = { disabledColors: [...disabledColors], enhancedColors: [...enhancedColors] };
     for (const key of keys[i]) {
       const coords = Template.parseTileKey(key);
       const { tileX: x, tileY: y } = coords;
@@ -28,7 +30,11 @@ export async function indexTemplateTiles(db, templates) {
         tiles.set(name, { name, x, y, nw, se, chunks: [] });
       }
       // Preserve the library's paint order, including overlapping templates.
-      tiles.get(name).chunks.push({ id, key, coords, disabledColors: hidden });
+      const tile = tiles.get(name);
+      tile.chunks.push({ id, key, coords, ...filters });
+      if (settings.errorMapEnabled || settings.enhanceWrongColors || enhancedColors.size) {
+        tile.effects = settings;
+      }
     }
   });
   return tiles;
@@ -94,9 +100,9 @@ async function paintTile(db, entry, current) {
   }
 }
 
-// A static source is immutable after upload. Replace it only when its chunks
-// change, never on a server refresh. The canvas is not inserted into the DOM.
-export function createCanvasLayers(map, db, onFailure) {
+// Non-animated sources never upload on a timer. The worker supplies a new
+// image only for tiles whose appearance depends on the underlying board.
+export function createCanvasLayers(map, db, onFailure, replay) {
   const entries = new Map();
   let before;
   let pending = 0;
@@ -143,6 +149,24 @@ export function createCanvasLayers(map, db, onFailure) {
     }
   }
 
+  function paint(tile, patches) {
+    const entry = entries.get(tile.name);
+    if (entry?.tile !== tile) return;
+    if (!entry.ready) {
+      entry.patches = patches;
+      return;
+    }
+    try {
+      paintPatches(entry.canvas, patches);
+      // CanvasSource.pause uploads the changed texture once. The map keeps
+      // its normal render loop and position while statistics are calculated.
+      entry.source.play?.();
+      entry.source.pause?.();
+    } catch (error) {
+      onFailure(error);
+    }
+  }
+
   function remove(entry) {
     entries.delete(entry.tile.name);
     if (!entry.canvas) return;
@@ -169,6 +193,10 @@ export function createCanvasLayers(map, db, onFailure) {
       paintTile(db, entry, current)
         .then(() => {
           if (!current()) return;
+          if (entry.patches) {
+            paintPatches(entry.canvas, entry.patches);
+            entry.patches = undefined;
+          }
           attach(entry);
           entry.ready = true;
         })
@@ -191,6 +219,7 @@ export function createCanvasLayers(map, db, onFailure) {
       const existing = entries.get(tile.name);
       if (!existing) {
         entries.set(tile.name, { tile, id: `${PREFIX}${tile.x}-${tile.y}` });
+        replay(tile);
       } else if (existing.ready) {
         // A style replacement may have discarded the source, layer or both.
         attach(existing);
@@ -205,5 +234,5 @@ export function createCanvasLayers(map, db, onFailure) {
     }
   }
 
-  return { update, freeze, clear: () => update([]) };
+  return { update, paint, freeze, clear: () => update([]) };
 }

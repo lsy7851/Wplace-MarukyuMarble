@@ -9,7 +9,7 @@ import { createProgressRunner } from '@/composables/rendering/progressRunner.js'
 // added. Editing the library can then update progress without another fetch.
 const MAX_RECENT = 32;
 
-export function useBoardObservations() {
+export function useBoardObservations(paint) {
   const db = useIndexedDB();
   const cache = useTileCache();
   const store = useTemplateStore();
@@ -30,7 +30,7 @@ export function useBoardObservations() {
       }))
     );
     if (!current() || chunks.some((chunk) => !chunk.blob)) return;
-    return runner.measure(blob, chunks, current, cache.stats.value.enabled);
+    return runner.measure(blob, chunks, current, cache.stats.value.enabled, tile.effects);
   }
 
   // Process one board at a time, coalescing repeated refreshes by coordinate.
@@ -47,15 +47,17 @@ export function useBoardObservations() {
         !cache.paused.value && index.get(name) === tile && recent.get(name) === board;
       if (!tile || !board?.blob || !current()) continue;
       try {
-        const { progress } = await cache.processTile(
+        const { progress, patches } = await cache.processTile(
           board.blob,
           [tile.x, tile.y],
           async (blob) => ({
             blob,
-            progress: await measure(blob, tile, current),
+            ...(await measure(blob, tile, current)),
           })
         );
-        if (current()) store.setTileProgress(name, progress);
+        if (!current()) continue;
+        if (patches) paint(tile, patches);
+        store.setTileProgress(name, progress);
       } catch {
         // A failed observation must not block the board or the next update.
       }
@@ -108,5 +110,13 @@ export function useBoardObservations() {
     setTiles(new Map());
   }
 
-  return { observe, setTiles, pause, clear };
+  // Re-entering the viewport creates a new canvas, even if the board PNG
+  // still matches a previous cache hit. Rebuild from the local copy.
+  function replay(tile) {
+    if (!tile.effects || index.get(tile.name) !== tile) return;
+    cache.forget(tile.name);
+    if (recent.get(tile.name)?.blob) schedule(tile.name);
+  }
+
+  return { observe, setTiles, pause, clear, replay };
 }

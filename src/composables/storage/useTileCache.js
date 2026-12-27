@@ -124,5 +124,9 @@ export const useTileCache = createSharedComposable(() => {
     return result;
   }
 
-  return { processTile, rememberForPause, invalidateForSettingsChange, paused, stats };
+  function forget(name) {
+    cache.delete(name);
+  }
+
+  return { processTile, rememberForPause, invalidateForSettingsChange, forget, paused, stats };
 });

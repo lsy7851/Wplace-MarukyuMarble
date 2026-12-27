@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { computed, onScopeDispose, watch } from 'vue';
+import { onScopeDispose, watch } from 'vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
@@ -34,7 +34,7 @@ export function useMapLibreRenderer() {
   const store = useTemplateStore();
   const cache = useTileCache();
   const db = useIndexedDB();
-  const boards = useBoardObservations();
+  const boards = useBoardObservations((tile, patches) => layers?.paint(tile, patches));
   const { onRefresh } = useTileRefresh();
   let map, layers, anchor, frame;
   let ready = false;
@@ -46,12 +46,22 @@ export function useMapLibreRenderer() {
   let revision = 0;
   let tiles = new Map();
 
-  const needsComposition = computed(
-    () =>
-      settings.errorMapEnabled ||
-      settings.enhanceWrongColors ||
-      store.enabledTemplates.some((t) => t.enhancedColors.size)
-  );
+  function effectSettings() {
+    return {
+      errorMapEnabled: settings.errorMapEnabled,
+      showWrongPixels: settings.showWrongPixels,
+      showCorrectPixels: settings.showCorrectPixels,
+      showUnpaintedAsWrong: settings.showUnpaintedAsWrong,
+      enhanceWrongColors: settings.enhanceWrongColors,
+      crosshairEnhancedSize: settings.crosshairEnhancedSize,
+      crosshairRadius: settings.crosshairRadius,
+      crosshairBorder: settings.crosshairBorder,
+      crosshairColor: {
+        rgb: [...settings.crosshairColor.rgb],
+        alpha: settings.crosshairColor.alpha,
+      },
+    };
+  }
 
   function fallback(error) {
     // Do not retry on every styledata event if this map rejects canvas sources.
@@ -72,7 +82,7 @@ export function useMapLibreRenderer() {
     if (!layers || failed || cache.paused.value) return false;
     try {
       anchor ??= pixelLayer(map);
-      const visible = anchor && !needsComposition.value ? visibleTiles(map, anchor, tiles) : null;
+      const visible = anchor ? visibleTiles(map, anchor, tiles) : null;
       const next = visible !== null;
       const refresh = active !== next && (active || renderedIntoBoard);
       if (active !== next) {
@@ -130,8 +140,8 @@ export function useMapLibreRenderer() {
     boards.setTiles(tiles);
     anchor = undefined;
     const handled = sync(explicit);
-    if (!failed && !needsComposition.value && store.enabledTemplates.length) {
-      indexTemplateTiles(db, store.enabledTemplates)
+    if (!failed && store.enabledTemplates.length) {
+      indexTemplateTiles(db, store.enabledTemplates, effectSettings())
         .then((index) => {
           if (version !== revision || cache.paused.value) return;
           tiles = index;
@@ -179,7 +189,7 @@ export function useMapLibreRenderer() {
     disconnect();
     map = window.mmmap;
     if (!MAP_METHODS.every((method) => typeof map?.[method] === 'function')) return;
-    layers = createCanvasLayers(map, db, fallback);
+    layers = createCanvasLayers(map, db, fallback, boards.replay);
     for (const [name, handler] of Object.entries(events)) map.on(name, handler);
     return reload(explicit);
   }
@@ -188,7 +198,7 @@ export function useMapLibreRenderer() {
     if (!ready) return false;
     if (map !== window.mmmap) return connectMap(true);
     // "Update Stats" needs fresh server pixels, not another canvas upload.
-    if (active && !frozen && !overlayOnly && !needsComposition.value) return true;
+    if (active && !frozen && !overlayOnly) return true;
     return reload(true);
   });
 

@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MPL-2.0
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extension, mockTiles, png, tile, upload } from './extension.mjs';
+import { installCanvasMap } from './canvas-map.mjs';
+import { trackProgressWorker } from './progress-worker.mjs';
+
+const coords = [1024, 1024, 2, 3];
+
+async function configured(t, extra = {}) {
+  const page = await extension(t);
+  await page.evaluate(
+    (extra) =>
+      chrome.storage.sync.set({
+        mmErrorMapEnabled: true,
+        mmEnhanceWrongColors: true,
+        ...extra,
+      }),
+    extra
+  );
+  await page.reload();
+  await page.locator('#bm-overlay').waitFor();
+  await page.evaluate(trackProgressWorker);
+  return page;
+}
+
+// Blend the visible overlay sources in MapLibre order over a local copy of
+// the unmodified server tile, then compare against the legacy raster path.
+async function composite(page, board, width, height) {
+  return page.evaluate(
+    async ({ encoded, width, height }) => {
+      const canvas = new OffscreenCanvas(width, height);
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const data = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([data], { type: 'image/png' }));
+      ctx.drawImage(bitmap, 0, 0, 3000, 3000);
+      bitmap.close();
+      const map = window.mmmap;
+      for (const { source } of map.getStyle().layers) {
+        const canvas = map.getSource(source)?.canvas;
+        if (canvas) ctx.drawImage(canvas, 0, 0);
+      }
+      return [...ctx.getImageData(0, 0, width, height).data];
+    },
+    { encoded: board.toString('base64'), width, height }
+  );
+}
+
+test('overlaps, hidden colors, wrong and missing crosshairs and error priorities match the raster', async (t) => {
+  const page = await configured(t, {
+    mmCrosshairColor: { rgb: [91, 193, 231], alpha: 128 },
+    mmCrosshairEnhancedSize: true,
+    mmCrosshairRadius: 12,
+    mmCrosshairBorder: true,
+    mmShowUnpaintedAsWrong: true,
+  });
+  const board = await png(page, 1000, 1000, null, [
+    [3, 4, 'black'],
+    [4, 4, 'white'],
+    [5, 4, 'black'],
+    [9, 4, 'white'],
+  ]);
+  await mockTiles(page, board);
+  await upload(
+    page,
+    await png(page, 10, 3, null, [
+      [1, 1, 'black'],
+      [2, 1, 'black'],
+      [3, 1, 'black'],
+      [5, 1, 'black'],
+      [6, 1, '#deface'],
+      [7, 1, 'white'],
+      [8, 1, 'rgba(0,0,0,0.7)'],
+    ]),
+    coords
+  );
+  await upload(
+    page,
+    await png(page, 7, 2, null, [
+      [0, 0, 'white'],
+      [2, 0, 'black'],
+      [4, 0, 'rgba(0,0,0,0.5)'],
+    ]),
+    [1024, 1024, 5, 4],
+    'upper.png'
+  );
+  await page.locator('#bm-button-color-filter').click();
+  await page.locator('[id="enhanced-0,0,0"]').check();
+  await page.getByRole('button', { name: 'Show White', exact: true }).click();
+  const width = 39,
+    height = 21;
+  const points = Array.from({ length: width * height }, (_, i) => [
+    i % width,
+    Math.floor(i / width),
+  ]);
+  const legacy = await tile(page, 1024, 1024, points);
+  assert.equal(legacy.width, 3000);
+  const tracker = page.locator('#bm-mini-tracker');
+  const progress = await tracker.innerText();
+  await page.evaluate(installCanvasMap);
+  await page.waitForFunction(() => window.mmmap.canvases().length > 0);
+  const raw = await tile(page, 1024, 1024, [
+    [4, 4],
+    [7, 4],
+  ]);
+  assert.deepEqual(raw, {
+    width: 1000,
+    samples: [
+      [255, 255, 255, 255],
+      [0, 0, 0, 0],
+    ],
+  });
+  await page.waitForFunction(() => window.progressWorker.results.length === 1);
+  const observed = await composite(page, board, width, height);
+  const expected = legacy.samples.flat();
+  for (let i = 0; i < observed.length; i++) {
+    // Transparent surfaces can round premultiplied colors once per layer.
+    assert.ok(
+      Math.abs(observed[i] - expected[i]) <= 2,
+      `byte ${i}: ${observed[i]} vs ${expected[i]}`
+    );
+  }
+  assert.equal(await tracker.innerText(), progress);
+  assert.deepEqual(await page.evaluate(() => window.mmmap.refreshes), ['pixel-art-layer']);
+});
+
+test('dynamic overlays track new boards and replay after leaving the viewport', async (t) => {
+  const page = await configured(t);
+  let board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => board);
+  await page.evaluate(installCanvasMap);
+  await upload(page, await png(page, 1, 1, 'black'), coords);
+  const color = async (channel) =>
+    page.waitForFunction(
+      (channel) =>
+        window.mmmap.canvases().some(({ canvas }) => {
+          const data = canvas.getContext('2d').getImageData(6, 9, 1, 1).data;
+          return data[channel] > 90 && data[3] > 100;
+        }),
+      channel
+    );
+  await tile(page, 1024, 1024);
+  await color(0);
+  const map = async (zoom) =>
+    page.evaluate((zoom) => {
+      window.mmmap.zoom = zoom;
+      window.mmmap.fire('moveend');
+    }, zoom);
+  await map(9);
+  await page.waitForFunction(() => !window.mmmap.canvases().length);
+  await map(14);
+  await color(0);
+  board = await png(page, 1000, 1000, 'black');
+  await tile(page, 1024, 1024);
+  await color(1);
+  await page.locator('#bm-mini-tracker').getByText('1 / 1 pixels').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.mmmap.refreshes), []);
+});
+
+test('blocking the worker preserves independent diagnostics and the original response', async (t) => {
+  const page = await configured(t);
+  await page.evaluate(installCanvasMap);
+  await page.evaluate(() => {
+    const policy = document.createElement('meta');
+    policy.httpEquiv = 'Content-Security-Policy';
+    policy.content = "worker-src 'none'";
+    document.head.append(policy);
+  });
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await upload(page, await png(page, 1, 1, 'black'), coords);
+  assert.equal((await tile(page, 1024, 1024)).width, 1000);
+  await page.waitForFunction(() =>
+    window.mmmap
+      .canvases()
+      .some(({ canvas }) => canvas.getContext('2d').getImageData(6, 9, 1, 1).data[0] === 255)
+  );
+  assert.equal(await page.evaluate(() => window.progressWorker.results.length), 0);
+});
