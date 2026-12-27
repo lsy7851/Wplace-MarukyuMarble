@@ -14,7 +14,12 @@ import { Template } from '@/models/Template.js';
 const HIDE = 1;
 const ARM = 2;
 const CORNER = 3;
-const BORDER = [0, 100, 255, 200];
+// Pack bytes using the same native order as the ImageData view.
+function rgba(bytes) {
+  return new Uint32Array(Uint8ClampedArray.from(bytes).buffer)[0];
+}
+
+const BORDER = rgba([0, 100, 255, 200]);
 
 export function useEnhancedRendering(settings) {
   function createEnhancement(filters, image, server, coords) {
@@ -36,7 +41,7 @@ export function useEnhancedRendering(settings) {
     const dx = coords.pixelX * Template.SHREAD_SIZE;
     const dy = coords.pixelY * Template.SHREAD_SIZE;
     const radius = crosshairEnhancedSize ? crosshairRadius : 1;
-    const color = [...crosshairColor.rgb, crosshairColor.alpha];
+    const color = rgba([...crosshairColor.rgb, crosshairColor.alpha]);
     // Keep original transparency intact while neighboring crosshairs overlap.
     const marks = new Uint8Array(width * height);
     let changed = false;
@@ -45,8 +50,11 @@ export function useEnhancedRendering(settings) {
       if (x < 0 || y < 0 || x >= width || y >= height) return;
       const index = y * width + x;
       if (marks[index] || data[index * 4 + 3] !== 0) return;
-      const serverIndex = Math.floor((y + dy) / scale) * server.width + Math.floor((x + dx) / scale);
-      if (!allowPainted && server.data[serverIndex * 4 + 3] >= 64) return;
+      if (!allowPainted) {
+        const serverIndex =
+          Math.floor((y + dy) / scale) * server.width + Math.floor((x + dx) / scale);
+        if (server.data[serverIndex * 4 + 3] >= 64) return;
+      }
       marks[index] = style;
       changed = true;
     }
@@ -76,11 +84,12 @@ export function useEnhancedRendering(settings) {
 
     function apply() {
       if (!changed) return false;
+      const target = new Uint32Array(data.buffer, data.byteOffset, width * height);
       for (let i = 0; i < marks.length; i++) {
         const style = marks[i];
         if (!style) continue;
         if (style === HIDE) data[i * 4 + 3] = 0;
-        else data.set(style === ARM ? color : BORDER, i * 4);
+        else target[i] = style === ARM ? color : BORDER;
       }
       return true;
     }

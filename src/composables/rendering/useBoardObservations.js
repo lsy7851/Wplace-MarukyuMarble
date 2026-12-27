@@ -21,7 +21,7 @@ export function useBoardObservations(paint) {
 
   // Keep IndexedDB and reactive state on the page. A job contains only the
   // compressed board and the original, uncomposited chunks at this coordinate.
-  async function measure(blob, tile, current) {
+  async function measure(blob, tile, current, effects) {
     if (!current()) return;
     const chunks = await Promise.all(
       tile.chunks.map(async (chunk) => ({
@@ -30,7 +30,7 @@ export function useBoardObservations(paint) {
       }))
     );
     if (!current() || chunks.some((chunk) => !chunk.blob)) return;
-    return runner.measure(blob, chunks, current, cache.stats.value.enabled, tile.effects);
+    return runner.measure(blob, chunks, current, cache.stats.value.enabled, effects);
   }
 
   // Process one board at a time, coalescing repeated refreshes by coordinate.
@@ -43,16 +43,23 @@ export function useBoardObservations(paint) {
       queue.delete(name);
       const tile = index.get(name);
       const board = recent.get(name);
+      if (!tile || !board?.blob) continue;
+      // Keep counting loaded tiles, but do not decode full-resolution
+      // templates or transfer invisible pixels. A new surface queues replay.
+      const effects = tile.visible ? tile.effects : undefined;
       const current = () =>
-        !cache.paused.value && index.get(name) === tile && recent.get(name) === board;
-      if (!tile || !board?.blob || !current()) continue;
+        !cache.paused.value &&
+        index.get(name) === tile &&
+        recent.get(name) === board &&
+        (!tile.visible || effects === tile.effects);
+      if (!current()) continue;
       try {
         const { progress, patches } = await cache.processTile(
           board.blob,
           [tile.x, tile.y],
           async (blob) => ({
             blob,
-            ...(await measure(blob, tile, current)),
+            ...(await measure(blob, tile, current, effects)),
           })
         );
         if (!current()) continue;

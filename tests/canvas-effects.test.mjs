@@ -232,3 +232,29 @@ test('a late result cannot revive old marks and pause freezes all visible effect
   await page.evaluate(() => window.mmmap.fire('remove'));
   assert.equal(await page.evaluate(() => window.mmmap.canvases().length), 0);
 });
+
+test('offscreen tiles count without transferring patches and replay on first visibility', async (t) => {
+  const page = await configured(t);
+  await page.evaluate(installCanvasMap);
+  await page.evaluate(() => {
+    window.mmmap.zoom = 9;
+    window.mmmap.fire('moveend');
+  });
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await upload(page, await png(page, 1, 1, 'black'), coords);
+  await tile(page, 1024, 1024);
+  await page.locator('#bm-mini-tracker').getByText('0 / 1 pixels').waitFor();
+  await page.waitForFunction(() => window.progressWorker.patchCounts.length > 0);
+  assert.deepEqual(await page.evaluate(() => window.progressWorker.patchCounts), [0]);
+  await page.evaluate(() => {
+    window.mmmap.zoom = 14;
+    window.mmmap.fire('moveend');
+  });
+  await page.waitForFunction(() => window.progressWorker.patchCounts[1] > 0);
+  await page.waitForFunction(() =>
+    window.mmmap
+      .canvases()
+      .some(({ canvas }) => canvas.getContext('2d').getImageData(6, 9, 1, 1).data[0] === 255)
+  );
+  assert.deepEqual(await page.evaluate(() => window.mmmap.refreshes), []);
+});

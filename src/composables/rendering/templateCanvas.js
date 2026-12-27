@@ -169,6 +169,7 @@ export function createCanvasLayers(map, db, onFailure, replay) {
 
   function remove(entry) {
     entries.delete(entry.tile.name);
+    entry.tile.visible = false;
     if (!entry.canvas) return;
     try {
       const source = map.getSource(entry.id);
@@ -219,6 +220,7 @@ export function createCanvasLayers(map, db, onFailure, replay) {
       const existing = entries.get(tile.name);
       if (!existing) {
         entries.set(tile.name, { tile, id: `${PREFIX}${tile.x}-${tile.y}` });
+        tile.visible = true;
         replay(tile);
       } else if (existing.ready) {
         // A style replacement may have discarded the source, layer or both.
