@@ -50,8 +50,13 @@ MAPLIBRE_DIST="$maplibre_dir/package/dist" pnpm test:maplibre
 ```
 
 The tests read rendered pixels across a four-tile seam at two pixel ratios, move the camera,
-replace the style, cover templates with a hover layer and delay the board when leaving diagnostics.
-They use local tiles. The extension itself uses the map already running on Wplace.
+replace the style, cover templates with a hover layer and update diagnostics while a board
+response is delayed. They use local tiles. The extension uses the map already running on Wplace.
+
+After building Chrome, run `node --test tests/canvas.test.mjs tests/canvas-effects.test.mjs`
+to check color filters, crosshairs, error markers, overlapping templates, cache reuse,
+pause and resume, and cleanup. See the [rendering decision](./RENDERING.md) for the comparison
+of one, two and separate per-feature canvases.
 
 ### Progress worker checks
 
@@ -60,12 +65,16 @@ actual replies from the `marukyu-progress` worker, including per-color counts an
 coordinates. They also delay replies, change the board and template library, block workers with
 a page policy and simulate a timeout. The Firefox check verifies a worker reply after reload.
 
-The independent canvas starts one worker on the first matching tile. The worker is bundled
-into `vue-app.js`, receives compressed PNGs and returns statistics. Smart Cache keeps up to
-32 MiB of decoded template samples in the worker, with a maximum of 128 entries. Reloading
-the templates, pausing or disconnecting the map discards them. If the worker cannot start,
-fails or takes more than 10 seconds to reply, the page counts pixels in short batches.
-Modes that draw markers directly into the board still count pixels during composition.
+The first matching tile starts one worker bundled into `vue-app.js`. It receives compressed
+PNGs and returns counts. For visible tiles with crosshairs or an error map, it also transfers
+transparent patches to the template canvas. Smart Cache keeps up to 32 MiB of decoded
+progress samples in the worker, with a maximum of 128 entries. Full-resolution patches
+use separate buffers. Reloading the templates, pausing or disconnecting the map discards
+the samples. If the worker cannot start, fails or takes more than 10 seconds to reply,
+the page runs the same pixel checks in short batches.
+
+If the map cannot install canvas sources or more than eight template tiles are visible,
+the extension uses local raster composition and counts pixels during composition.
 
 ### Wplace UI checks
 
