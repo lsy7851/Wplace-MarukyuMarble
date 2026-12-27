@@ -15,7 +15,10 @@ const MAX_ENTRIES = 128;
 const samples = new Map();
 let bytes = 0;
 
-async function cachedTemplate(chunk) {
+async function cachedTemplate(chunk, full) {
+  // Full-resolution patches may be edited and transferred, so they cannot
+  // share a buffer with the read-only progress sample cache.
+  if (full) return sampleTemplate(chunk, true);
   const name = `${chunk.id}:${chunk.key}`;
   let image = samples.get(name);
   if (image) {
@@ -35,17 +38,18 @@ async function cachedTemplate(chunk) {
   return image;
 }
 
-// The page's observation queue sends one compressed board at a time. Keep
-// decoded pixels here and send back only counts and first-error coordinates.
-self.onmessage = async ({ data: { id, board, chunks, cacheEnabled } }) => {
+// Keep the board in the worker. Only transfer transparent overlay pixels
+// when a diagnostic view needs them, alongside the original statistics.
+self.onmessage = async ({ data: { id, board, chunks, cacheEnabled, effects } }) => {
   try {
     if (!cacheEnabled) {
       samples.clear();
       bytes = 0;
     }
     const sample = cacheEnabled ? cachedTemplate : sampleTemplate;
-    const progress = await measureTile(board, chunks, { sample });
-    self.postMessage({ id, progress });
+    const { progress, patches } = await measureTile(board, chunks, { sample, effects });
+    const transfers = patches?.map(({ image }) => image.data.buffer) ?? [];
+    self.postMessage({ id, progress, patches }, transfers);
   } catch {
     self.postMessage({ id, failed: true });
   }

@@ -10,6 +10,9 @@
  */
 
 import { Template } from '@/models/Template.js';
+import { useErrorMap } from '@/composables/rendering/useErrorMap.js';
+import { useEnhancedRendering } from '@/composables/rendering/useEnhancedRendering.js';
+import { createOverlay } from '@/composables/rendering/overlayPatches.js';
 
 async function samplePixels(blob, isBoard, fullSize = false) {
   const bitmap = await createImageBitmap(blob);
@@ -124,36 +127,46 @@ export function usePixelProgress() {
   async function measureTile(
     blob,
     chunks,
-    { current = () => true, sample = sampleTemplate, yieldToMain = false } = {}
+    { current = () => true, sample = sampleTemplate, yieldToMain = false, effects } = {}
   ) {
     const server = await samplePixels(blob, true);
     const progress = new Map();
+    const overlay = effects && createOverlay(effects, chunks);
+    const errorMap = effects && useErrorMap(effects).createErrorMap();
     for (const chunk of chunks) {
       if (!current()) return;
       const { id, coords } = chunk;
-      const image = await sample(chunk);
+      const full = !!overlay?.needsDots(chunk);
+      const image = await sample(chunk, full);
+      if (!current()) return;
       const stats = progress.get(id) ?? createTileProgress();
       progress.set(id, stats);
-      if (!yieldToMain) {
-        countPixelProgress(stats, server, image, coords, { step: 1 });
-        continue;
-      }
-      // Yield during large scans so input and MapLibre frames can run.
+      const step = full ? Template.SHREAD_SIZE : 1;
+      const enhancement =
+        full && useEnhancedRendering(effects).createEnhancement(chunk, image, server, coords);
+      const options = {
+        step,
+        enhancement: enhancement || undefined,
+        errorMap,
+        disabled: errorMap && new Set(chunk.disabledColors),
+      };
+      // Run an uninterrupted scan in the worker. The page fallback still
+      // yields every few milliseconds, on whole dot boundaries.
+      const rows = yieldToMain ? 32 * step : image.height;
       let since = performance.now();
-      for (let start = 0; start < image.height; start += 32) {
+      for (let start = 0; start < image.height; start += rows) {
         if (!current()) return;
-        countPixelProgress(stats, server, image, coords, {
-          step: 1,
-          start,
-          end: Math.min(start + 32, image.height),
-        });
-        if (performance.now() - since > 6) {
+        options.start = start;
+        options.end = Math.min(start + rows, image.height);
+        countPixelProgress(stats, server, image, coords, options);
+        if (yieldToMain && performance.now() - since > 6) {
           await new Promise((resolve) => setTimeout(resolve, 0));
           since = performance.now();
         }
       }
+      if (full) overlay.add(chunk, image, enhancement);
     }
-    return current() ? progress : undefined;
+    if (current()) return { progress, patches: overlay?.finish(errorMap) };
   }
 
   return { createTileProgress, countPixelProgress, measureTile };

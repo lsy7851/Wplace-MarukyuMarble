@@ -53,7 +53,35 @@ export function useErrorMap(settings) {
       ctx.restore();
     }
 
-    return { mark, draw };
+    // Transfer one sample per site pixel and nearest-neighbour scale it when
+    // displaying. Only the optional one-subpixel missing mark needs full size.
+    function rasterize() {
+      const stride = showUnpaintedAsWrong && marks.includes(MISSING) ? step : 1;
+      const width = size * stride;
+      const image = new ImageData(width, width);
+      const pixels = new Uint32Array(image.data.buffer);
+      const correct = new Uint32Array(Uint8Array.of(0, 128, 0, 153).buffer)[0];
+      const wrong = new Uint32Array(Uint8Array.of(255, 0, 0, 204).buffer)[0];
+      for (let i = 0; i < marks.length; i++) {
+        const value = marks[i];
+        if (!value) continue;
+        const color = value === CORRECT ? correct : wrong;
+        if (stride === 1) {
+          pixels[i] = color;
+          continue;
+        }
+        const start = ((i % size) + Math.floor(i / size) * width) * step;
+        if (value === MISSING) pixels[start + center * (width + 1)] = color;
+        else {
+          for (let row = start; row < start + step * width; row += width) {
+            pixels.fill(color, row, row + step);
+          }
+        }
+      }
+      return { image, x: 0, y: 0, scale: step / stride };
+    }
+
+    return { mark, draw, rasterize };
   }
 
   return { createErrorMap };

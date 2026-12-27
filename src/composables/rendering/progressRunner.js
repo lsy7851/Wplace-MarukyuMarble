@@ -14,10 +14,10 @@ export function createProgressRunner() {
   let sequence = 0;
   let unavailable = typeof Worker !== 'function';
 
-  function finish(progress) {
+  function finish(result) {
     if (!pending) return;
     clearTimeout(pending.timer);
-    pending.resolve(progress);
+    pending.resolve(result);
     pending = undefined;
   }
 
@@ -43,29 +43,29 @@ export function createProgressRunner() {
       if (!pending || data?.id !== pending.id) return;
       // A bad PNG should only affect this observation.
       if (data.failed) finish();
-      else if (data.progress instanceof Map) finish(data.progress);
+      else if (data.progress instanceof Map) finish(data);
       else fail();
     };
   }
 
-  async function measure(board, chunks, current, cacheEnabled) {
+  async function measure(board, chunks, current, cacheEnabled, effects) {
     if (!unavailable) {
       try {
         if (!worker) start();
-        const progress = await new Promise((resolve) => {
+        const result = await new Promise((resolve) => {
           const id = ++sequence;
           pending = { id, resolve, timer: setTimeout(fail, TIMEOUT_MS) };
-          worker.postMessage({ id, board, chunks, cacheEnabled });
+          worker.postMessage({ id, board, chunks, cacheEnabled, effects });
         });
         if (!current()) return;
-        if (progress) return progress;
+        if (result) return result;
       } catch {
         // Worker construction or cloning can fail synchronously.
         fail();
       }
     }
     // Keep the existing sliced calculation on pages that block workers.
-    if (current()) return measureTile(board, chunks, { current, yieldToMain: true });
+    if (current()) return measureTile(board, chunks, { current, yieldToMain: true, effects });
   }
 
   return { measure, stop };
