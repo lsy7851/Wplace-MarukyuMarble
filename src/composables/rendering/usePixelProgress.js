@@ -131,7 +131,7 @@ export function usePixelProgress() {
     for (const chunk of chunks) {
       if (!current()) return;
       const { id, coords } = chunk;
-      const { image, patches } = sample
+      const { image, patches, count } = sample
         ? await sample(chunk, server)
         : { image: await sampleTemplate(chunk, !!effects && !shader) };
       if (!current()) return;
@@ -141,6 +141,11 @@ export function usePixelProgress() {
       // An empty list needs new statistics but no texture update.
       const step = overlay && !shader && !patches ? Template.SHREAD_SIZE : 1;
       const options = { step, ...overlay?.prepare(chunk, image, server, patches) };
+      if (count) {
+        count(stats, options);
+        options.apply?.();
+        continue;
+      }
       // Run an uninterrupted scan in the worker. The page fallback still
       // yields every few milliseconds, on whole dot boundaries.
       const rows = yieldToMain ? 32 * step : image.height;

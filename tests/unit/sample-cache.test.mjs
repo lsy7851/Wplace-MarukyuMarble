@@ -10,6 +10,22 @@ const viewport = (n) => Array.from({ length: n }, (_, i) => `${i},0`);
 const image = (byteLength) => ({ image: { width: 1000, height: 1000, data: { byteLength } } });
 const full = image(4_000_000);
 
+test('progress counters and change history share the same byte budget', () => {
+  const cache = createSampleCache(1);
+  cache.resize(viewport(1));
+  const sample = { ...image(1_000_000), counterBytes: 9600 };
+  cache.put('bands', coords(0), sample);
+  assert.equal(sample.bands.byteLength, 9600);
+  assert.equal(sample.states.byteLength, 250_000);
+  const remaining = 4 * 1024 ** 2 - 1_259_600;
+  cache.put('too big', coords(0), image(remaining + 1));
+  assert.equal(cache.get('too big'), undefined);
+  const plain = { ...image(remaining), counterBytes: 9600 };
+  cache.put('plain', coords(0), plain);
+  assert.equal(cache.get('plain').bands, undefined);
+  assert.equal(plain.states, undefined);
+});
+
 test('the sample budget follows visible canvases up to 20 even in independent-only mode', () => {
   const cache = createSampleCache(CANVAS_TILE_LIMIT.max);
   for (const n of [1, 8, 9, 12, 20, 21]) {

@@ -3,6 +3,7 @@
 import { sampleTemplate, usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
 import { crosshairPadding } from '@/composables/rendering/useEnhancedRendering.js';
 import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
+import { bandBytes, countBands } from '@/workers/progressBands.js';
 import { createSampleCache } from '@/workers/sampleCache.js';
 import { changedDots, compactDots, expandDots, indexColors } from '@/workers/templateDots.js';
 
@@ -15,54 +16,56 @@ const { measureTile } = usePixelProgress();
 const samples = createSampleCache(CANVAS_TILE_LIMIT.max);
 
 async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) {
-  const name = `${effects?.shader ? 'mask:' : ''}${chunk.id}:${chunk.key}`;
-  const cached = samples.get(name);
-  if (cached && !effects) return { image: cached.image };
-  if (effects?.shader) {
-    // Only the origin and target cells are stateful. Neighbor lookups happen
-    // in the shader, so even long arms need no padding on incremental uploads.
-    if (cached?.states) {
-      return {
-        image: cached.image,
-        patches: changedDots(cached, server, chunk.coords, 0, previous, id),
-      };
-    }
-    if (cached) return { image: cached.image };
-    const image = await sampleTemplate(chunk);
-    if (!samples.canCache(chunk.coords)) return { image };
-    const sample = { image: indexColors(image), trackChanges: chunks.length === 1 };
-    samples.put(name, chunk.coords, sample);
-    if (sample.states) changedDots(sample, server, chunk.coords, 0, undefined, id);
-    return { image: sample.image };
-  }
-  const pad = crosshairPadding(effects, chunk);
-  if (cached?.states) {
-    const regions = changedDots(cached, server, chunk.coords, pad, previous, id);
-    return {
-      image: cached.image,
-      patches: regions.map((region) => ({
-        x: region.x,
-        y: region.y,
-        image: expandDots(cached.image, region),
-      })),
+  const shader = effects?.shader;
+  // Offscreen progress samples have not been checked for noncentral pixels.
+  const kind = shader ? 'mask' : effects ? 'dots' : 'plain';
+  const name = `${kind}:${chunk.id}:${chunk.key}`;
+  const pad = shader ? 0 : crosshairPadding(effects, chunk);
+  let sample = samples.get(name);
+  let original;
+  if (!sample) {
+    original = await sampleTemplate(chunk, !!effects && !shader);
+    if (!samples.canCache(chunk.coords)) return { image: original };
+    const dots = effects && !shader ? compactDots(original) : original;
+    if (!dots) return { image: original };
+    const image = indexColors(dots);
+    const single = chunks.length === 1;
+    sample = {
+      image,
+      trackChanges: single && !!effects,
+      counterBytes: single && image.indices ? bandBytes(image) : 0,
     };
+    samples.put(name, chunk.coords, sample);
   }
-  if (cached?.dots) {
-    return { image: cached.image, patches: [{ x: 0, y: 0, image: expandDots(cached.image) }] };
+  const { image, states, bands } = sample;
+  if (!states) {
+    if (!effects || shader) return { image };
+    return { image, patches: [{ x: 0, y: 0, image: original ?? expandDots(image) }] };
   }
 
-  const image = await sampleTemplate(chunk, !!effects);
-  if (!samples.canCache(chunk.coords)) return { image };
-  const original = effects ? compactDots(image) : image;
-  if (!original) return { image };
-  const sample = {
-    image: indexColors(original),
-    dots: !!effects,
-    trackChanges: !!effects && chunks.length === 1,
-  };
-  samples.put(name, chunk.coords, sample);
-  if (sample.states) changedDots(sample, server, chunk.coords, pad, undefined, id);
-  return { image: sample.image, patches: effects ? [{ x: 0, y: 0, image }] : undefined };
+  // Plain counts have no paint acknowledgement. The last complete worker
+  // calculation is their base even if the page discarded its reply.
+  const base = effects ? previous : sample.revision;
+  const regions = changedDots(sample, server, chunk.coords, pad, base, id);
+  const count = bands
+    ? (stats, options) => {
+        try {
+          countBands(sample, regions, chunk.coords, stats, options);
+        } catch (error) {
+          sample.revision = undefined;
+          throw error;
+        }
+      }
+    : undefined;
+  if (!effects || shader) return { image, patches: regions, count };
+  const patches = original
+    ? [{ x: 0, y: 0, image: original }]
+    : regions.map((region) => ({
+        x: region.x,
+        y: region.y,
+        image: expandDots(image, region),
+      }));
+  return { image, patches, count };
 }
 
 // Keep the board in the worker. Only transfer transparent overlay pixels

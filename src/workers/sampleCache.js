@@ -50,7 +50,12 @@ export function createSampleCache(maxCanvases) {
     // Optional change history competes for the same budget. If it does not
     // fit we can still reuse the sample to restore the complete overlay.
     const history = Math.ceil((width * height) / 4);
-    if (sample.trackChanges && bytes + size + history <= limit) {
+    const counters = sample.counterBytes;
+    if (counters && bytes + size + history + counters <= limit) {
+      sample.bands = new Uint16Array(counters / 2);
+      size += counters;
+    }
+    if ((sample.trackChanges || sample.bands) && bytes + size + history <= limit) {
       sample.states = new Uint8Array(history);
       size += history;
     }
