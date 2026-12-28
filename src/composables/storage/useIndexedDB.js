@@ -12,10 +12,12 @@
 import { openDB } from 'idb';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { useStatusStore } from '@/stores/statusStore.js';
+import { MAX_TEXTURES } from '@/workers/textureCache.js';
 
 const TILES = 'template-tiles';
 const TEMPLATES = 'templates';
 const STATE = 'library-state';
+const TEXTURES = 'indexed-textures';
 let connection;
 
 function getDB() {
@@ -98,7 +100,7 @@ async function loadTemplates() {
 }
 
 async function addTemplates(entries) {
-  return write([TEMPLATES, TILES], async (tx) => {
+  return write([TEMPLATES, TILES, STATE], async (tx) => {
     const records = tx.objectStore(TEMPLATES);
     const tiles = tx.objectStore(TILES);
     const last = await records.index('by-order').openKeyCursor(null, 'prev');
@@ -116,6 +118,7 @@ async function addTemplates(entries) {
         }
         await records.delete(replaceId);
         await tiles.delete(tileRange(replaceId));
+        await removeTextures(tx, [replaceId]);
       }
       // Retain an imported order when free and allocate a new one on collision.
       let sortID = previous?.sortID ?? metadata.sortID;
@@ -151,7 +154,8 @@ async function updateTemplates(updates) {
 }
 
 async function deleteTemplates(ids) {
-  await write([TEMPLATES, TILES], async (tx) => {
+  await write([TEMPLATES, TILES, STATE], async (tx) => {
+    await removeTextures(tx, ids);
     for (const id of ids) {
       await tx.objectStore(TEMPLATES).delete(id);
       await tx.objectStore(TILES).delete(tileRange(id));
@@ -163,8 +167,71 @@ async function clearLibrary() {
   await write([TEMPLATES, TILES, STATE], async (tx) => {
     await tx.objectStore(TEMPLATES).clear();
     await tx.objectStore(TILES).clear();
+    await tx.objectStore(STATE).delete(IDBKeyRange.bound([TEXTURES], [TEXTURES, []]));
+    await tx.objectStore(STATE).delete(TEXTURES);
     await tx.objectStore(STATE).put(true, 'migrated');
   });
+}
+
+// The source PNGs remain authoritative. Use a separate transaction for the
+// optional cache so a quota failure cannot roll back a template import.
+async function loadTexture(id, key) {
+  try {
+    return await (await getDB()).get(STATE, [TEXTURES, id, key]);
+  } catch {
+    return undefined;
+  }
+}
+
+async function textureOrder(state) {
+  const order = await state.get(TEXTURES);
+  if (order === undefined) return [];
+  if (
+    Array.isArray(order) &&
+    order.every(
+      (name) =>
+        Array.isArray(name) &&
+        name.length === 3 &&
+        name[0] === TEXTURES &&
+        typeof name[1] === 'string' &&
+        typeof name[2] === 'string'
+    )
+  )
+    return order;
+  return state.getAllKeys(IDBKeyRange.bound([TEXTURES], [TEXTURES, []]));
+}
+
+async function storeTexture(id, key, texture) {
+  if (!texture) return;
+  try {
+    await write([STATE, TILES], async (tx) => {
+      // A late decode may outlive deletion or replacement. New templates
+      // always receive a fresh ID, including replacements and imports.
+      if (!(await tx.objectStore(TILES).getKey(id + ':' + key))) return;
+      const state = tx.objectStore(STATE);
+      const order = await textureOrder(state);
+      const next = order.filter((item) => item[1] !== id || item[2] !== key);
+      const name = [TEXTURES, id, key];
+      next.push(name);
+      while (next.length > MAX_TEXTURES) await state.delete(next.shift());
+      await state.put(texture, name);
+      await state.put(next, TEXTURES);
+    });
+  } catch {
+    // Private mode and full disks can still use the in-memory renderer.
+  }
+}
+
+async function removeTextures(tx, ids) {
+  const state = tx.objectStore(STATE);
+  const order = await textureOrder(state);
+  if (!order.length) return;
+  const removed = new Set(ids);
+  for (const name of order) if (removed.has(name[1])) await state.delete(name);
+  await state.put(
+    order.filter((item) => !removed.has(item[1])),
+    TEXTURES
+  );
 }
 
 async function loadTile(id, key) {
@@ -186,6 +253,8 @@ export function useIndexedDB() {
     deleteTemplates,
     clearLibrary,
     loadTile,
+    loadTexture,
+    storeTexture,
     getTemplateTileKeys,
   };
 }

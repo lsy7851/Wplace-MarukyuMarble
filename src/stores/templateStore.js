@@ -65,6 +65,13 @@ export const useTemplateStore = defineStore('template', () => {
         chunks: tiles,
       }))
     );
+    for (const { template, textures } of entries) {
+      if (textures?.size) {
+        await Promise.all(
+          [...textures].map(([key, value]) => db.storeTexture(template.id, key, value))
+        );
+      }
+    }
     const replaced = new Set(entries.map((entry) => entry.replaceId).filter(Boolean));
     templates.value = templates.value
       .filter((template) => !replaced.has(template.id))
@@ -73,8 +80,8 @@ export const useTemplateStore = defineStore('template', () => {
     libraryChanged();
   }
 
-  async function addTemplate(template, tiles, replaceId) {
-    await addTemplates([{ template, tiles, replaceId }]);
+  async function addTemplate(template, tiles, replaceId, textures) {
+    await addTemplates([{ template, tiles, replaceId, textures }]);
   }
 
   async function deleteTemplates(ids) {

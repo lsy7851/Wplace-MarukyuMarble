@@ -83,19 +83,20 @@ async function installMap(page, renderer = 'webgl') {
   });
 }
 
-async function waitForLayers(page, count, renderer = 'webgl') {
+async function waitForLayers(page, count, renderer = 'webgl', waitForBoard = false) {
   await page.waitForFunction(
-    ({ count, renderer }) => {
+    ({ count, renderer, waitForBoard }) => {
       // Context restoration can fire before MapLibre has rebuilt the style.
       const style = window.mmmap.getStyle();
       if (!style) return false;
+      if (waitForBoard && !window.mmmap.isSourceLoaded('pixel-art-layer')) return false;
       const shader = window.overlay();
       const ids = window.canvasIds(style);
       if (!count) return !shader && !ids.length;
       if (renderer === 'webgl') return shader?.tileNames().length === count;
       return !shader && ids.length === count && ids.every((id) => window.mmmap.isSourceLoaded(id));
     },
-    { count, renderer }
+    { count, renderer, waitForBoard }
   );
   await page.evaluate(async () => {
     const next = window.mmmap.once('render');
@@ -270,10 +271,9 @@ testBoth('mixed rendering preserves seam pixels and reloads only the affected bo
   const all = ['1023/1023.png', '1023/1024.png', '1024/1023.png', '1024/1024.png'];
   const right = all.slice(2);
   const takeRequests = () => requests.splice(0).sort();
-  const settled = async (count) => {
-    await page.waitForFunction(() => window.mmmap.isSourceLoaded('pixel-art-layer'));
-    await waitForLayers(page, count, renderer);
-  };
+  // Before the library transaction commits the previous raster is still
+  // loaded. Require the new layer count and the loaded raster in one frame.
+  const settled = (count) => waitForLayers(page, count, renderer, true);
   const dots = await png(page, 2, 2, 'black', [
     [0, 0, 'red'],
     [1, 0, 'lime'],
@@ -329,6 +329,7 @@ testBoth('mixed rendering preserves seam pixels and reloads only the affected bo
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('Delete All').click();
   await settled(0);
+  assert.deepEqual(takeRequests(), all);
   assert.deepEqual(await sampleSeam(page), Array(5).fill([255, 255, 255, 255]));
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
@@ -659,6 +660,68 @@ test('a one-pixel board correction updates a single mask byte and keeps the 1x t
   assert.deepEqual(state.flags, [33 * 33]);
   assert.deepEqual(state.shared, [33 * 33, 0]);
   assert.deepEqual(state.edits, [[0, 0, 1, 1, 1]]);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('WebGL rebuilds the optional indexed texture from the PNG and deletes it with the template', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await installMap(page);
+  await page.evaluate(() => {
+    window.textureHits = [];
+    window.cacheWrites = 0;
+    window.rejectCache = true;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'library-state' && key?.[0] === 'indexed-textures') {
+        window.cacheWrites++;
+        if (window.rejectCache) throw new DOMException('Full', 'QuotaExceededError');
+      }
+      return put.apply(this, arguments);
+    };
+    window.Worker = class extends window.Worker {
+      constructor(url, options) {
+        super(url, options);
+        if (options?.name === 'marukyu-textures') {
+          this.addEventListener('message', (e) => window.textureHits.push(e.data?.cached));
+        }
+      }
+    };
+    window.readTextures = async (corrupt = false) => {
+      const query = (r) => new Promise((resolve, reject) => {
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      const db = await query(indexedDB.open('marukyu-marble'));
+      const store = db.transaction('library-state', 'readwrite').objectStore('library-state');
+      const keys = (await query(store.getAllKeys())).filter((k) => k[0] === 'indexed-textures');
+      if (corrupt) await query(store.put({ version: 99 }, keys[0]));
+      db.close();
+      return keys.length;
+    };
+  });
+  await upload(page, await png(page, 512, 512, 'red'), [1024, 1024, 0, 0]);
+  await waitForLayers(page, 1);
+  assert.deepEqual((await sampleSeam(page))[3], [255, 0, 0, 255]);
+  assert.equal(await page.evaluate(() => window.readTextures()), 0);
+  assert.equal(await page.evaluate(() => window.cacheWrites), 2);
+  await page.evaluate(() => { window.rejectCache = false; });
+  await page.locator('#bm-button-manage').click();
+  for (const corrupt of [false, true, false]) {
+    await page.getByText('Disable All', { exact: true }).click();
+    await waitForLayers(page, 0);
+    if (corrupt) assert.equal(await page.evaluate(() => window.readTextures(true)), 1);
+    await page.getByText('Enable All', { exact: true }).click();
+    await waitForLayers(page, 1);
+    assert.deepEqual((await sampleSeam(page))[3], [255, 0, 0, 255]);
+    assert.equal(await page.evaluate(() => window.readTextures()), 1);
+  }
+  assert.deepEqual(await page.evaluate(() => window.textureHits), [false, false, false, true]);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByTitle('Delete this template').click();
+  await waitForLayers(page, 0);
+  assert.equal(await page.evaluate(() => window.readTextures()), 0);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });

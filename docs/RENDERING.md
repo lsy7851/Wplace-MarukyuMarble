@@ -85,6 +85,16 @@ For example, 12 independent tiles allow 48 MiB. The worker allocates samples on 
 Canvas surfaces, temporary patches, the GPU and compressed board responses have
 separate lifetimes and are outside this budget.
 
+With WebGL and Smart Cache enabled, a single visible chunk can share its decoded
+indices and original palette with the progress worker. IndexedDB keeps a separate
+FIFO of up to 32 indexed chunks of at least 250,000 pixels (at most 1,001,024
+payload bytes each). New opaque or fully transparent dots can be indexed during
+upload. Existing and partially transparent art must pass the lossless dot check
+on first use. The renderer applies color filters after loading the palette.
+Replacement and deletion remove the associated entries. A miss, invalid record
+or failed cache write leaves the original PNG available. Disabling Smart Cache
+bypasses these reads and writes. Exports only include the original art.
+
 - Moving a tile offscreen releases its samples, even if no further PNG arrives.
   Disabling Smart Cache or switching entirely to composition releases all samples.
   The worker keeps admitted visible chunks when a scan exceeds the limit, avoiding
@@ -92,6 +102,9 @@ separate lifetimes and are outside this budget.
 - The worker stores a 1× sample for progress. For chunks of at least 1,024 pixels
   with at most 256 distinct RGBA values, one byte per pixel indexes a lossless
   color table. Other samples keep the original RGBA bytes.
+- For a single indexed chunk the worker can keep counts per 32-row band within
+  the same sample budget. It compares every cell, recounts affected bands and
+  merges their counts and first destinations. Other chunks use a full count.
 - For diagnostics, the first decode checks that only the centers of the 3×3 cells
   contain data. This allows lossless restoration from the 1× sample. A checkerboard
   or an imported image with other subpixels keeps the full decode path.

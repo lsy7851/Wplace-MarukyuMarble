@@ -2,6 +2,7 @@
 import { Template } from '@/models/Template.js';
 import { filterDots } from '@/composables/rendering/templateFilter.js';
 import { compactDots, indexColors } from '@/workers/templateDots.js';
+import { unpackTexture } from '@/workers/textureCache.js';
 
 async function decode(blob) {
   const bitmap = await createImageBitmap(blob);
@@ -38,11 +39,15 @@ async function prepare(chunks) {
 
 self.onmessage = async ({ data: chunks }) => {
   try {
-    const dots = await prepare(chunks);
+    const { texture, coords } = chunks[0];
+    const cached = texture
+      ? await unpackTexture(texture, coords).catch(() => undefined)
+      : undefined;
+    const dots = cached ?? (await prepare(chunks));
     if (dots) {
       // Index after compositing, including alpha. More than 256 distinct
       // RGBA values keep the original image, without quantization.
-      const { width, height, data, indices } = indexColors(dots, 0);
+      const { width, height, data, indices } = cached ?? indexColors(dots, 0);
       const transfers = [data.buffer];
       if (indices) transfers.push(indices.buffer);
       let original;
@@ -53,7 +58,7 @@ self.onmessage = async ({ data: chunks }) => {
           filterDots({ width: data.length / 4, height: 1, data }, chunks[0].disabledColors, 1);
         } else filterDots(dots, chunks[0].disabledColors, 1);
       }
-      self.postMessage({ width, height, data, indices, original }, transfers);
+      self.postMessage({ width, height, data, indices, original, cached: !!cached }, transfers);
       return;
     }
   } catch {

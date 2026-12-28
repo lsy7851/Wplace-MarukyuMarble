@@ -10,6 +10,8 @@
  */
 
 import { Template } from '@/models/Template.js';
+import { indexColors } from '@/workers/templateDots.js';
+import { MAX_TEXTURES, MIN_TEXTURE_PIXELS, packTexture } from '@/workers/textureCache.js';
 
 async function decodeImage(file) {
   try {
@@ -45,10 +47,13 @@ function drawChunk(source, target, stats) {
   const dots = target.createImageData(width * step, height * step);
   const center = Math.floor(step / 2);
   const out = dots.data;
+  let exact = true;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
       const a = data[i + 3];
+      // Partial alpha can round during the PNG round trip.
+      if (a !== 255 && a !== 0) exact = false;
       if (a < 64) {
         stats.transparentPixelCount++;
         continue;
@@ -61,6 +66,7 @@ function drawChunk(source, target, stats) {
       const top = y * step;
       // Skirk's #deface marker is a translucent checkerboard, never a paint target.
       if (r === 222 && g === 250 && b === 206) {
+        exact = false;
         for (let dy = 0; dy < step; dy++) {
           for (let dx = 0; dx < step; dx++) {
             if ((left + dx + top + dy) % 2 === 0) {
@@ -80,10 +86,11 @@ function drawChunk(source, target, stats) {
     }
   }
   target.putImageData(dots, 0, 0);
+  return exact;
 }
 
 export function useImageProcessing() {
-  async function createTemplateTiles(file, coords, { onProgress } = {}) {
+  async function createTemplateTiles(file, coords, { onProgress, prepareTextures } = {}) {
     if (!Template.validateCoordinates(...coords)) throw new Error('Invalid template coordinates');
     const bitmap = await decodeImage(file);
     try {
@@ -98,6 +105,7 @@ export function useImageProcessing() {
         thumbnail: makeThumbnail(bitmap),
       };
       const chunks = new Map();
+      const textures = prepareTextures ? new Map() : undefined;
       const size = Template.TILE_SIZE;
       const step = Template.SHREAD_SIZE;
       const count = Math.ceil((coords[2] + width) / size) * Math.ceil((coords[3] + height) / size);
@@ -115,11 +123,16 @@ export function useImageProcessing() {
         input.drawImage(bitmap, x, y, w, h, 0, 0, w, h);
         output.width = w * step;
         output.height = h * step;
-        drawChunk(input.getImageData(0, 0, w, h), target, stats);
+        const image = input.getImageData(0, 0, w, h);
+        const exact = drawChunk(image, target, stats);
+        if (exact && textures && textures.size < MAX_TEXTURES) {
+          const texture = packTexture(indexColors(image, MIN_TEXTURE_PIXELS));
+          if (texture) textures.set(key, texture);
+        }
         chunks.set(key, await output.convertToBlob({ type: 'image/png' }));
         onProgress?.(Math.round((100 * chunks.size) / count));
       }
-      return { tiles: chunks, ...stats };
+      return { tiles: chunks, textures, ...stats };
     } finally {
       bitmap.close?.();
     }

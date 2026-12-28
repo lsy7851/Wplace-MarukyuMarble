@@ -92,8 +92,10 @@ export function useMapLibreRenderer() {
     layers?.clear();
     boards.setViewport([]);
     renderer = settings.templateRenderer;
-    const create = renderer === 'webgl' ? createShaderLayers : createCanvasLayers;
-    layers = create(map, db, fallback, boards.replay);
+    layers =
+      renderer === 'webgl'
+        ? createShaderLayers(map, db, fallback, boards.replay, () => settings.smartCacheEnabled)
+        : createCanvasLayers(map, db, fallback, boards.replay);
   }
 
   // A change in map capabilities requires refreshing the host raster.

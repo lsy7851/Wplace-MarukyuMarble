@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import TextureWorker from '@/workers/templateTexture.js?worker&inline';
+import { packTexture } from '@/workers/textureCache.js';
 import { readChunk, releaseChunks } from '@/composables/rendering/templateSource.js';
 import {
   createCanvasLayers,
@@ -22,7 +23,7 @@ function canMerge(tile) {
   );
 }
 
-export function createShaderLayers(map, db, onFailure, replay) {
+export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
   const canvases = createCanvasLayers(map, db, onFailure, replay);
   if (!map.triggerRepaint || !map.getCanvas || typeof Worker !== 'function') return canvases;
 
@@ -130,6 +131,8 @@ export function createShaderLayers(map, db, onFailure, replay) {
     const { tile } = entry;
     entry.timer = setTimeout(() => fallback(new Error('Template decode timeout')), DECODE_TIMEOUT);
     try {
+      const single = tile.chunks.length === 1 && tile.chunks[0];
+      const cached = single && cacheEnabled() && db.loadTexture(single.id, single.key);
       const chunks = await Promise.all(
         tile.chunks.map(async (chunk) => ({
           blob: await readChunk(db, tile, chunk),
@@ -137,6 +140,7 @@ export function createShaderLayers(map, db, onFailure, replay) {
           disabledColors: chunk.disabledColors,
         }))
       );
+      if (cached && chunks[0].blob) chunks[0].texture = await cached;
       if (!current()) return;
       worker ??= new TextureWorker({ name: 'marukyu-textures' });
       pending.set(entry, worker);
@@ -155,6 +159,9 @@ export function createShaderLayers(map, db, onFailure, replay) {
               incompatible.add(tile);
               update(visible, before);
             } else {
+              if (single && !data.cached && cacheEnabled()) {
+                void db.storeTexture(single.id, single.key, packTexture(data));
+              }
               if (entry.finishSample) {
                 const { width, height, indices, original } = data;
                 // Display filters must never erase colors from progress.
