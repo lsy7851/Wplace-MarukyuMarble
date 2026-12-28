@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import TextureWorker from '@/workers/templateTexture.js?worker&inline';
-import { createCanvasLayers, MAX_DECODES } from '@/composables/rendering/templateCanvas.js';
+import {
+  createCanvasLayers,
+  MAX_DECODES,
+  tileEffects,
+} from '@/composables/rendering/templateCanvas.js';
 import { applyMask, createProgram } from '@/composables/rendering/shaderProgram.js';
 
 const ID = 'mm-template-dots';
@@ -224,10 +228,37 @@ export function createShaderLayers(map, db, onFailure, replay) {
     });
   }
 
+  function refreshEffects(tiles, settings, change) {
+    if (!entries.size) return canvases.refreshEffects(tiles, settings, change);
+    if (entries.size !== visible.length || pending.size) return false;
+    for (const tile of tiles.values()) {
+      const entry = entries.get(tile.name);
+      const next = tileEffects(tile, settings);
+      if (!entry) {
+        tile.effects = next;
+        continue;
+      }
+      entry.original = next;
+      if (change === 'crosshair') {
+        // Style is read only by the shader. Keep in-flight mask jobs valid.
+        if (tile.effects) Object.assign(tile.effects, settings);
+        continue;
+      }
+      tile.effects = next && { ...next, shader: true };
+      tile.paintedId = undefined;
+      entry.mask = undefined;
+      entry.dirty.length = 0;
+      if (next) replay(tile);
+    }
+    map.triggerRepaint();
+    return true;
+  }
+
   return {
     update,
     paint,
     freeze,
+    refreshEffects,
     clear: () => update([]),
     restore() {
       // WebGL resources from a lost context are invalid, including programs.

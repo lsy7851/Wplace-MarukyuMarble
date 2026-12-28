@@ -102,6 +102,7 @@ export function createTileRoutes(map, discard) {
     update,
     clear,
     loaded,
+    hasComposite: () => reloadSource || composite.size > 0 || replacing.size > 0,
     shouldComposite,
     setIndex,
     isReplacing: (name) => replacing.has(name),

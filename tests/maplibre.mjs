@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { extension, mockTiles, png, upload } from './extension.mjs';
 import { applyRendering } from './canvas-map.mjs';
+import { trackProgressWorker } from './progress-worker.mjs';
 
 const dist = process.env.MAPLIBRE_DIST;
 if (!dist) throw new Error('Set MAPLIBRE_DIST to the local MapLibre GL JS dist directory.');
@@ -373,6 +374,48 @@ testBoth('panning a cached board back into view changes just the new overflow ti
   await settled(1024);
   assert.deepEqual(await sampleSeam(page), seam);
   assert.deepEqual(requests, ['1023/1024.png']);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+testBoth('crosshair styling retains the layer and reapplies the border without fetching the board', async (t, renderer) => {
+  const page = await extension(t);
+  const board = await png(page, 1000, 1000, null);
+  let requests = 0;
+  await mockTiles(page, () => {
+    requests++;
+    return board;
+  });
+  await installMap(page, renderer);
+  await page.evaluate(trackProgressWorker);
+  await upload(page, await png(page, 33, 33, 'black'), [1024, 1024, 0, 0]);
+  await page.locator('#bm-color-list').getByRole('checkbox').check();
+  await page.waitForFunction(() => window.progressWorker.patchCounts.some(Boolean));
+  await waitForLayers(page, 1, renderer);
+  const initial = requests;
+  const sent = await page.evaluate(() => {
+    window.originalLayer = window.overlay() ?? window.mmmap.getSource(window.canvasIds()[0]);
+    return window.progressWorker.sent;
+  });
+  for (const enabled of [true, false]) {
+    await page.locator('#bm-button-settings-direct').click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.locator('#bm-crosshair-border').setChecked(enabled);
+    await dialog.getByText('Apply Settings').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.waitForFunction((enabled) => {
+      const canvas = window.mmmap.getCanvas();
+      const gl = canvas.getContext('webgl2');
+      const p = new Uint8Array(4);
+      gl.readPixels(canvas.width / 2, canvas.height / 2 - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      return enabled ? p[2] > 150 : p[2] === 0;
+    }, enabled);
+    assert.ok(await page.evaluate(() =>
+      window.originalLayer === (window.overlay() ?? window.mmmap.getSource(window.canvasIds()[0]))
+    ));
+    if (renderer === 'webgl') assert.equal(await page.evaluate(() => window.progressWorker.sent), sent);
+    assert.equal(requests, initial);
+  }
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });

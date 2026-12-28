@@ -42,7 +42,9 @@ export const useTileRefresh = createSharedComposable(() => {
     };
   }
 
-  function refreshTiles({ overlayOnly = false } = {}) {
+  function refreshTiles({ overlayOnly = false, change } = {}) {
+    // Try a targeted edit before invalidating every board and pending read.
+    if (change && !cache.paused.value && updateOverlay?.(true, change)) return true;
     cache.invalidateForSettingsChange();
     if (cache.paused.value) return false;
     // A library or rendering edit can be satisfied from local chunks and observed boards.

@@ -10,6 +10,15 @@ import { isBoardSource } from '@/utils/boardTiles.js';
 export const MAX_DECODES = 2;
 const PREFIX = 'mm-template-';
 
+export function tileEffects(tile, settings) {
+  if (
+    settings.errorMapEnabled ||
+    settings.enhanceWrongColors ||
+    tile.chunks.some((chunk) => chunk.enhancedColors.length)
+  )
+    return settings;
+}
+
 // Index only keys. This also works for older records without image dimensions.
 export async function indexTemplateTiles(db, templates, settings) {
   const keys = await Promise.all(templates.map(({ id }) => db.getTemplateTileKeys(id)));
@@ -29,11 +38,9 @@ export async function indexTemplateTiles(db, templates, settings) {
       // Preserve the library's paint order, including overlapping templates.
       const tile = tiles.get(name);
       tile.chunks.push({ id, key, coords, ...filters });
-      if (settings.errorMapEnabled || settings.enhanceWrongColors || enhancedColors.size) {
-        tile.effects = settings;
-      }
     }
   });
+  for (const tile of tiles.values()) tile.effects = tileEffects(tile, settings);
   return tiles;
 }
 
@@ -238,5 +245,26 @@ export function createCanvasLayers(map, db, onFailure, replay) {
     }
   }
 
-  return { update, paint, freeze, clear: () => update([]) };
+  function refreshEffects(tiles, settings, change) {
+    // A plain canvas needs its original dots back after the last effect
+    // disappears. Let the normal reload handle that case and pending decodes.
+    for (const entry of entries.values()) {
+      if (!entry.ready || (entry.tile.effects && !tileEffects(entry.tile, settings))) return false;
+    }
+    for (const tile of tiles.values()) {
+      if (
+        change === 'crosshair' &&
+        !settings.enhanceWrongColors &&
+        !tile.chunks.some((chunk) => chunk.enhancedColors.length)
+      )
+        continue;
+      tile.effects = tileEffects(tile, settings);
+      if (!tile.visible || !tile.effects) continue;
+      tile.paintedId = undefined;
+      replay(tile);
+    }
+    return true;
+  }
+
+  return { update, paint, freeze, refreshEffects, clear: () => update([]) };
 }

@@ -398,7 +398,7 @@ async function handleApply() {
   try {
     const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
     await settingsStore.applySettings(Object.fromEntries(changes.value));
-    if (renderingChanged) refreshTiles({ overlayOnly: true });
+    if (renderingChanged) refreshTiles({ overlayOnly: true, change: 'crosshair' });
     isOpen.value = false;
   } catch {
     alert('Failed to apply settings. Please try again.');

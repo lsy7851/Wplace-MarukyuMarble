@@ -233,8 +233,17 @@ export function useMapLibreRenderer() {
     return reload(explicit);
   }
 
-  const unsubscribe = onRefresh((overlayOnly) => {
+  const unsubscribe = onRefresh((overlayOnly, change) => {
     if (!ready) return false;
+    if (change) {
+      if (!active || map !== window.mmmap || frozen || failed || replacingBoard) return false;
+      // Exclusions are computed from existing per-color totals. Visibility
+      // and enhancement edits are already applied by the template store.
+      if (change === 'progress') return true;
+      if (!tiles.size || routes.hasComposite() || renderer !== settings.templateRenderer)
+        return false;
+      return layers.refreshEffects(tiles, effectSettings(), change);
+    }
     if (map !== window.mmmap) return connectMap(true);
     // "Update Stats" needs fresh server pixels, not another canvas upload.
     if (active && !frozen && !overlayOnly) return true;

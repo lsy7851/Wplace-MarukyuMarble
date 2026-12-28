@@ -374,7 +374,7 @@ async function applyExclusions() {
 
 async function handleApply() {
   if (!(await applyExclusions())) return;
-  refreshTiles({ overlayOnly: true });
+  refreshTiles({ overlayOnly: true, change: 'progress' });
   handleClose();
 }
 
