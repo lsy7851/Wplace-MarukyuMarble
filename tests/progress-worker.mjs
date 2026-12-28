@@ -8,6 +8,7 @@ export function trackProgressWorker() {
     sent: 0,
     results: [],
     patchCounts: [],
+    patchBytes: [],
     viewports: [],
   });
   window.Worker = class extends window.Worker {
@@ -36,6 +37,9 @@ export function trackProgressWorker() {
         }
         if (event.data.progress instanceof Map) {
           trace.patchCounts.push(event.data.patches?.length ?? 0);
+          trace.patchBytes.push(
+            (event.data.patches ?? []).reduce((sum, { image }) => sum + image.data.byteLength, 0)
+          );
           trace.results.push([...event.data.progress.values()]);
         }
       });

@@ -37,7 +37,7 @@ export function useMapLibreRenderer() {
   const store = useTemplateStore();
   const cache = useTileCache();
   const db = useIndexedDB();
-  const boards = useBoardObservations((tile, patches) => layers?.paint(tile, patches));
+  const boards = useBoardObservations((tile, patches, id) => layers?.paint(tile, patches, id));
   const { onRefresh } = useTileRefresh();
   let map, layers, routes, anchor, frame;
   let ready = false;

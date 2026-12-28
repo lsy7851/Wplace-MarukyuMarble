@@ -63,7 +63,14 @@ export function useBoardObservations(paint) {
       }))
     );
     if (!current() || chunks.some((chunk) => !chunk.blob)) return;
-    return runner.measure(blob, chunks, current, cache.stats.value.enabled, effects);
+    return runner.measure(
+      blob,
+      chunks,
+      current,
+      cache.stats.value.enabled,
+      effects,
+      tile.paintedId
+    );
   }
 
   // Process one board at a time, coalescing repeated refreshes by coordinate.
@@ -87,7 +94,7 @@ export function useBoardObservations(paint) {
         (!tile.visible || effects === tile.effects);
       if (!current()) continue;
       try {
-        const { progress, patches } = await cache.processTile(
+        const { progress, patches, id } = await cache.processTile(
           board.blob,
           [tile.x, tile.y],
           async (blob) => ({
@@ -96,7 +103,7 @@ export function useBoardObservations(paint) {
           })
         );
         if (!current()) continue;
-        if (patches) paint(tile, patches);
+        if (patches) paint(tile, patches, id);
         store.setTileProgress(name, progress);
       } catch {
         // A failed observation must not block the board or the next update.

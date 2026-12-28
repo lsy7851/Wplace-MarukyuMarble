@@ -10,8 +10,6 @@
  */
 
 import { Template } from '@/models/Template.js';
-import { useErrorMap } from '@/composables/rendering/useErrorMap.js';
-import { useEnhancedRendering } from '@/composables/rendering/useEnhancedRendering.js';
 import { createOverlay } from '@/composables/rendering/overlayPatches.js';
 
 async function samplePixels(blob, isBoard, fullSize = false) {
@@ -127,29 +125,24 @@ export function usePixelProgress() {
   async function measureTile(
     blob,
     chunks,
-    { current = () => true, sample = sampleTemplate, yieldToMain = false, effects } = {}
+    { current = () => true, sample, yieldToMain = false, effects } = {}
   ) {
     const server = await samplePixels(blob, true);
     const progress = new Map();
-    const overlay = effects && createOverlay(effects, chunks);
-    const errorMap = effects && useErrorMap(effects).createErrorMap();
+    const overlay = effects && createOverlay(effects, chunks.length);
     for (const chunk of chunks) {
       if (!current()) return;
       const { id, coords } = chunk;
-      const full = !!overlay?.needsDots(chunk);
-      const image = await sample(chunk, full);
+      const { image, patch } = sample
+        ? await sample(chunk, server)
+        : { image: await sampleTemplate(chunk, !!effects) };
       if (!current()) return;
       const stats = progress.get(id) ?? createTileProgress();
       progress.set(id, stats);
-      const step = full ? Template.SHREAD_SIZE : 1;
-      const enhancement =
-        full && useEnhancedRendering(effects).createEnhancement(chunk, image, server, coords);
-      const options = {
-        step,
-        enhancement: enhancement || undefined,
-        errorMap,
-        disabled: errorMap && new Set(chunk.disabledColors),
-      };
+      // A cropped patch is painted separately from the complete 1× sample.
+      // Null means this board needs new statistics but no texture update.
+      const step = overlay && patch === undefined ? Template.SHREAD_SIZE : 1;
+      const options = { step, ...overlay?.prepare(chunk, image, server, patch) };
       // Run an uninterrupted scan in the worker. The page fallback still
       // yields every few milliseconds, on whole dot boundaries.
       const rows = yieldToMain ? 32 * step : image.height;
@@ -164,9 +157,9 @@ export function usePixelProgress() {
           since = performance.now();
         }
       }
-      if (full) overlay.add(chunk, image, enhancement);
+      options.enhancement?.apply();
     }
-    if (current()) return { progress, patches: overlay?.finish(errorMap) };
+    if (current()) return { progress, patches: overlay?.finish() };
   }
 
   return { createTileProgress, countPixelProgress, measureTile };

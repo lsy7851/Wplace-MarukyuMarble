@@ -42,6 +42,9 @@ export function createSampleCache(maxCanvases) {
     remove(name);
     const size = sample.image.data.byteLength;
     if (samples.size >= MAX_ENTRIES || bytes + size > limit) return;
+    // At most another 256 KiB per 4 MiB of admitted RGBA samples. Allocate
+    // history only for a single, losslessly restorable layer on this canvas.
+    if (sample.trackChanges) sample.states = new Uint8Array(Math.ceil(size / 16));
     samples.set(name, { tile, sample, bytes: size });
     bytes += size;
   }

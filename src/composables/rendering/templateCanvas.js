@@ -145,15 +145,18 @@ export function createCanvasLayers(map, db, onFailure, replay) {
     }
   }
 
-  function paint(tile, patches) {
+  function paint(tile, patches, id) {
     const entry = entries.get(tile.name);
     if (entry?.tile !== tile) return;
     if (!entry.ready) {
-      entry.patches = patches;
+      entry.pending = { patches, id };
       return;
     }
     try {
       paintPatches(entry.canvas, patches);
+      // Acknowledge only a frame that actually reached this canvas.
+      tile.paintedId = id;
+      if (!patches.length) return;
       // CanvasSource.pause uploads the changed texture once. The map keeps
       // its normal render loop and position while statistics are calculated.
       entry.source.play?.();
@@ -166,6 +169,7 @@ export function createCanvasLayers(map, db, onFailure, replay) {
   function remove(entry) {
     entries.delete(entry.tile.name);
     entry.tile.visible = false;
+    entry.tile.paintedId = undefined;
     if (!entry.canvas) return;
     try {
       const source = map.getSource(entry.id);
@@ -190,9 +194,10 @@ export function createCanvasLayers(map, db, onFailure, replay) {
       paintTile(db, entry, current)
         .then(() => {
           if (!current()) return;
-          if (entry.patches) {
-            paintPatches(entry.canvas, entry.patches);
-            entry.patches = undefined;
+          if (entry.pending) {
+            paintPatches(entry.canvas, entry.pending.patches);
+            entry.tile.paintedId = entry.pending.id;
+            entry.pending = undefined;
           }
           attach(entry);
           entry.ready = true;

@@ -158,6 +158,92 @@ test('dynamic overlays track new boards and replay after leaving the viewport', 
   assert.deepEqual(await page.evaluate(() => window.mmmap.refreshes), []);
 });
 
+test('cropped updates match a fresh decode through long crosshairs, missing markers and transparency', async (t) => {
+  const settings = {
+    mmCrosshairEnhancedSize: true,
+    mmCrosshairRadius: 12,
+    mmCrosshairColor: { rgb: [33, 199, 116], alpha: 143 },
+    mmCrosshairBorder: true,
+    mmShowUnpaintedAsWrong: true,
+  };
+  const cached = await configured(t, settings);
+  const uncached = await configured(t, { ...settings, mmSmartCacheEnabled: false });
+  const template = await png(cached, 25, 5, null, [
+    [0, 0, 'black'],
+    [8, 2, 'black'],
+    [12, 2, 'black'],
+    [17, 2, 'rgba(0,0,0,0.5)'],
+    [24, 4, 'white'],
+  ]);
+  let board;
+  for (const page of [cached, uncached]) {
+    await mockTiles(page, () => board);
+    await page.evaluate(installCanvasMap);
+    await upload(page, template, coords);
+    await page.locator('#bm-color-list').getByRole('checkbox').first().check();
+    await page.waitForFunction(() => window.mmmap.canvases().length === 1);
+  }
+  const capture = async (page, index) => {
+    await tile(page, 1024, 1024);
+    await page.waitForFunction((i) => window.progressWorker.results.length > i, index);
+    return page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      const ctx = window.mmmap.canvases()[0].canvas.getContext('2d');
+      return {
+        stats: window.progressWorker.results.at(-1),
+        rgba: [...ctx.getImageData(0, 0, 90, 27).data],
+      };
+    });
+  };
+  const left = [10, 5, 'white'];
+  const boards = [
+    [left, [14, 5, 'white']],
+    [left, [14, 5, 'black']],
+    [left],
+    [left, [13, 5, 'white']],
+    [left, [13, 5, 'red']],
+    [left, [26, 7, 'white']],
+    [left, [26, 7, 'white'], [2, 3, 'black']],
+    [],
+  ];
+  for (const [i, pixels] of boards.entries()) {
+    board = await png(cached, 1000, 1000, null, pixels);
+    assert.deepEqual(await capture(cached, i), await capture(uncached, i), 'board ' + i);
+  }
+  const bytes = await cached.evaluate(() => window.progressWorker.patchBytes);
+  assert.ok(bytes[1] > 0 && bytes[1] < 25 * 5 * 36);
+  assert.equal(bytes[4], 0, 'unchanged classifications do not require another texture upload');
+});
+
+test('dropping a warm worker reply forces a full repair before the next partial update', async (t) => {
+  const page = await configured(t);
+  let board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => board);
+  await page.evaluate(installCanvasMap);
+  await upload(page, await png(page, 20, 1, 'black'), coords);
+  const read = () => tile(page, 1024, 1024);
+  await read();
+  await page.waitForFunction(() => window.progressWorker.results.length === 1);
+  await page.evaluate(() => {
+    window.progressWorker.holdNext = true;
+  });
+  board = await png(page, 1000, 1000, 'white', [[2, 3, 'black']]);
+  await read();
+  await page.waitForFunction(() => !!window.progressWorker.release);
+  board = await png(page, 1000, 1000, 'white', [
+    [2, 3, 'black'],
+    [21, 3, 'black'],
+  ]);
+  await read();
+  await page.evaluate(() => window.progressWorker.release());
+  await page.locator('#bm-mini-tracker').getByText('2 / 20 pixels').waitFor();
+  const green = await page.evaluate(() => {
+    const ctx = window.mmmap.canvases()[0].canvas.getContext('2d');
+    return [6, 63].map((x) => ctx.getImageData(x, 9, 1, 1).data[1]);
+  });
+  assert.ok(green.every((value) => value > 100));
+});
+
 test('blocking the worker preserves independent diagnostics and the original response', async (t) => {
   const page = await configured(t);
   await page.evaluate(installCanvasMap);

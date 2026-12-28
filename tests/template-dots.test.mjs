@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compactDots, expandDots } from '../src/workers/templateDots.js';
+import { changedDots, compactDots, expandDots } from '../src/workers/templateDots.js';
 
 // The worker helpers only need the packed RGBA storage of ImageData.
 globalThis.ImageData = class {
@@ -37,4 +37,43 @@ test('a single noncentral subpixel or incomplete dot requires the original image
     }
   }
   assert.equal(compactDots(new ImageData(3, 4)), undefined);
+});
+
+test('dirty bounds use the last applied revision and include the reach of long arms', () => {
+  const image = new ImageData(17, 11);
+  const states = new Uint8Array(Math.ceil((image.width * image.height) / 4));
+  const sample = { image, states };
+  const board = new ImageData(32, 18);
+  const coords = { pixelX: 3, pixelY: 4 };
+  const change = (x, y, rgba) => board.data.set(rgba, ((4 + y) * 32 + 3 + x) * 4);
+  const scan = (prev, id, radius = 1) => changedDots(sample, board, coords, radius, prev, id);
+  const full = { x: 0, y: 0, width: 17, height: 11 };
+  assert.deepEqual(scan(undefined, 1), full);
+  assert.equal(scan(1, 2), null);
+  change(7, 6, [0, 0, 0, 255]);
+  assert.deepEqual(scan(2, 3), { x: 7, y: 6, width: 1, height: 1 });
+  change(7, 6, [1, 0, 0, 255]);
+  assert.deepEqual(scan(3, 4, 12), { x: 3, y: 2, width: 9, height: 9 });
+  change(7, 6, [2, 0, 0, 255]);
+  assert.equal(scan(4, 5), null);
+  change(16, 10, [0, 0, 0, 64]);
+  assert.deepEqual(scan(5, 6, 2), { x: 15, y: 9, width: 2, height: 2 });
+  assert.deepEqual(scan(5, 7), full, 'revision 6 was never painted');
+  change(16, 10, [0, 0, 0, 63]);
+  change(0, 0, [1, 0, 0, 255]);
+  assert.deepEqual(scan(7, 8), full);
+  assert.equal(scan(8, 9), null);
+});
+
+test('a compact sample can restore a rectangular subset without shifting rows', () => {
+  const dots = new ImageData(11, 8);
+  for (let i = 0; i < dots.data.length; i++) dots.data[i] = (i * 31) % 256;
+  const patch = expandDots(dots, { x: 3, y: 2, width: 4, height: 3 });
+  assert.deepEqual([patch.width, patch.height], [12, 9]);
+  const expected = new ImageData(4, 3);
+  for (let row = 0; row < 3; row++) {
+    const start = ((row + 2) * 11 + 3) * 4;
+    expected.data.set(dots.data.slice(start, start + 16), row * 16);
+  }
+  assert.deepEqual(compactDots(patch), expected);
 });

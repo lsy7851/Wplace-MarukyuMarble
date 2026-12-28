@@ -22,7 +22,7 @@ function rgba(bytes) {
 const BORDER = rgba([0, 100, 255, 200]);
 
 export function useEnhancedRendering(settings) {
-  function createEnhancement(filters, image, server, coords) {
+  function createEnhancement(filters, image, server, coords, patch) {
     const disabled = new Set(filters.disabledColors);
     const enhanced = new Set(filters.enhancedColors);
     const {
@@ -61,6 +61,7 @@ export function useEnhancedRendering(settings) {
 
     function mark(x, y, key, kind) {
       if (disabled.has(key)) {
+        if (x < 0 || y < 0 || x >= width || y >= height) return;
         marks[y * width + x] = HIDE;
         changed = true;
         return;
@@ -94,7 +95,16 @@ export function useEnhancedRendering(settings) {
       return true;
     }
 
-    return { mark, apply };
+    function markSample(x, y, key, kind) {
+      // Centers just outside the restored rectangle can still reach into
+      // it. Replay those arms in the same order as a complete redraw.
+      const px = (x - patch.x) * Template.SHREAD_SIZE + 1;
+      const py = (y - patch.y) * Template.SHREAD_SIZE + 1;
+      if (px < -radius || py < -radius || px >= width + radius || py >= height + radius) return;
+      mark(px, py, key, kind);
+    }
+
+    return { mark: patch ? markSample : mark, apply };
   }
 
   return { createEnhancement };

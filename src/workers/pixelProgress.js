@@ -3,7 +3,7 @@
 import { sampleTemplate, usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
 import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
 import { createSampleCache } from '@/workers/sampleCache.js';
-import { compactDots, expandDots } from '@/workers/templateDots.js';
+import { changedDots, compactDots, expandDots } from '@/workers/templateDots.js';
 
 if (typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') {
   throw new Error('Image decoding is unavailable in this worker');
@@ -13,15 +13,30 @@ const { measureTile } = usePixelProgress();
 
 const samples = createSampleCache(CANVAS_TILE_LIMIT.max);
 
-async function cachedTemplate(chunk, full) {
+async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) {
   const name = `${chunk.id}:${chunk.key}`;
   const cached = samples.get(name);
-  if (cached && !full) return cached.image;
-  if (cached?.dots) return expandDots(cached.image);
-  const image = await sampleTemplate(chunk, full);
-  const original = full ? compactDots(image) : image;
-  if (original) samples.put(name, chunk.coords, { image: original, dots: full });
-  return image;
+  if (cached && !effects) return { image: cached.image };
+  const radius = effects?.crosshairEnhancedSize ? effects.crosshairRadius : 1;
+  if (cached?.states) {
+    const region = changedDots(cached, server, chunk.coords, radius, previous, id);
+    const patch = region && { ...region, image: expandDots(cached.image, region) };
+    return { image: cached.image, patch };
+  }
+  if (cached?.dots) return { image: expandDots(cached.image) };
+
+  const image = await sampleTemplate(chunk, !!effects);
+  const original = effects ? compactDots(image) : image;
+  if (original) {
+    const sample = {
+      image: original,
+      dots: !!effects,
+      trackChanges: !!effects && chunks.length === 1,
+    };
+    samples.put(name, chunk.coords, sample);
+    if (sample.states) changedDots(sample, server, chunk.coords, radius, undefined, id);
+  }
+  return { image };
 }
 
 // Keep the board in the worker. Only transfer transparent overlay pixels
@@ -33,7 +48,9 @@ self.onmessage = async ({ data }) => {
   }
   const { id, board, chunks, cacheEnabled, effects } = data;
   try {
-    const sample = cacheEnabled ? cachedTemplate : sampleTemplate;
+    const sample = cacheEnabled
+      ? (chunk, server) => cachedTemplate(chunk, server, data)
+      : undefined;
     const { progress, patches } = await measureTile(board, chunks, { sample, effects });
     const transfers = patches?.map(({ image }) => image.data.buffer) ?? [];
     self.postMessage({ id, progress, patches }, transfers);
