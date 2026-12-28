@@ -66,6 +66,32 @@ test('one worker counts original layers, first errors, transparency and cached b
   assert.deepEqual([started, sent, results.length], [1, 2, 2]);
 });
 
+test('the worker releases samples on pan and cache disable without needing more board jobs', async (t) => {
+  const { page, read, progress } = await fixture(t);
+  await upload(page, await png(page, 1, 1, 'black'), coords);
+  await page.waitForFunction(() => window.mmmap.canvases().length === 1);
+  await read();
+  await progress('0 / 1 pixels');
+  const viewports = () => page.evaluate(() => window.progressWorker.viewports);
+  assert.deepEqual(await viewports(), [['1024,1024']]);
+  for (const zoom of [9, 14]) {
+    await page.evaluate((zoom) => {
+      window.mmmap.zoom = zoom;
+      window.mmmap.fire('moveend');
+    }, zoom);
+    await page.waitForFunction(
+      (zoom) => window.mmmap.canvases().length === Number(zoom === 14),
+      zoom
+    );
+  }
+  assert.deepEqual(await viewports(), [['1024,1024'], [], ['1024,1024']]);
+  await page.locator('#bm-button-settings-direct').click();
+  await page.locator('#bm-cache-toggle').getByText('OFF').click();
+  await page.getByText('Apply Settings').click();
+  await page.waitForFunction(() => window.progressWorker.viewports.at(-1).length === 0);
+  assert.equal(await page.evaluate(() => window.progressWorker.sent), 1);
+});
+
 test('a delayed worker reply cannot replace a newer board or enter the cache', async (t) => {
   const { page, read, setBoard, progress } = await fixture(t);
   await upload(page, await png(page, 1, 1, 'black'), coords);

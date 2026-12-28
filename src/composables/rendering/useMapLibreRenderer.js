@@ -117,6 +117,7 @@ export function useMapLibreRenderer() {
         replacingBoard = false;
       }
       const canvases = active ? routes.update(visible, anchor.source, settings) : [];
+      boards.setViewport(canvases);
       layers.update(canvases, anchor?.before);
       boards.trim();
       return active && !refresh;

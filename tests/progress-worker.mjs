@@ -8,6 +8,7 @@ export function trackProgressWorker() {
     sent: 0,
     results: [],
     patchCounts: [],
+    viewports: [],
   });
   window.Worker = class extends window.Worker {
     constructor(url, options) {
@@ -15,7 +16,8 @@ export function trackProgressWorker() {
       if (options?.name !== 'marukyu-progress') return;
       trace.started++;
       this.postMessage = (job) => {
-        trace.sent++;
+        if (job.type === 'viewport') trace.viewports.push(job.names);
+        else trace.sent++;
         return super.postMessage(job);
       };
       this.terminate = () => {

@@ -12,6 +12,7 @@ export function createProgressRunner() {
   let worker;
   let pending;
   let sequence = 0;
+  let names = [];
   let unavailable = typeof Worker !== 'function';
 
   function finish(result) {
@@ -36,9 +37,20 @@ export function createProgressRunner() {
     stop();
   }
 
+  function setViewport(tiles) {
+    if (tiles.length === names.length && tiles.every((tile, i) => tile.name === names[i])) return;
+    names = tiles.map((tile) => tile.name);
+    try {
+      worker?.postMessage({ type: 'viewport', names });
+    } catch {
+      fail();
+    }
+  }
+
   function start() {
     worker = new PixelProgressWorker({ name: 'marukyu-progress' });
     worker.onerror = worker.onmessageerror = fail;
+    worker.postMessage({ type: 'viewport', names });
     worker.onmessage = ({ data }) => {
       if (!pending || data?.id !== pending.id) return;
       // A bad PNG should only affect this observation.
@@ -68,5 +80,5 @@ export function createProgressRunner() {
     if (current()) return measureTile(board, chunks, { current, yieldToMain: true, effects });
   }
 
-  return { measure, stop };
+  return { measure, stop, setViewport };
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { watch } from 'vue';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
@@ -20,6 +21,18 @@ export function useBoardObservations(paint) {
   const queue = new Set();
   let index = new Map();
   let running = false;
+  let canvases = [];
+
+  function setViewport(tiles) {
+    canvases = tiles;
+    runner.setViewport(cache.stats.value.enabled ? tiles : []);
+  }
+
+  watch(
+    () => cache.stats.value.enabled,
+    () => setViewport(canvases),
+    { flush: 'sync' }
+  );
 
   // The recent-board budget must not evict a live surface or a visible board
   // awaiting its template index. Eviction would invalidate its worker reply.
@@ -130,6 +143,7 @@ export function useBoardObservations(paint) {
   function setTiles(tiles) {
     // A new library must not reuse any sampled pixels from the previous one.
     pause();
+    setViewport([]);
     index = tiles;
     for (const [name, board] of recent) {
       if (board.blob) schedule(name);
@@ -156,5 +170,5 @@ export function useBoardObservations(paint) {
     if (recent.get(tile.name)?.blob) schedule(tile.name);
   }
 
-  return { observe, setTiles, pause, clear, discard, replay, trim };
+  return { observe, setTiles, setViewport, pause, clear, discard, replay, trim };
 }

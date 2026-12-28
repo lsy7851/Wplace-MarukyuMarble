@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSampleCache } from '../src/workers/sampleCache.js';
+import { CANVAS_TILE_LIMIT } from '../src/utils/renderingOptions.js';
+
+const coords = (tileX) => ({ tileX, tileY: 0 });
+const viewport = (n) => Array.from({ length: n }, (_, i) => `${i},0`);
+const image = (byteLength) => ({ data: { byteLength } });
+const full = image(4_000_000);
+
+test('the sample budget follows visible canvases up to 20 even in independent-only mode', () => {
+  const cache = createSampleCache(CANVAS_TILE_LIMIT.max);
+  for (const n of [1, 8, 9, 12, 20, 21]) {
+    cache.resize(viewport(n));
+    for (let i = 0; i < n; i++) cache.put(i, coords(i), full);
+    for (let i = 0; i < n; i++) assert.equal(cache.get(i), i < 20 ? full : undefined);
+  }
+  // Do not evict the entire working set on every over-budget scan.
+  cache.put(20, coords(20), full);
+  assert.equal(cache.get(0), full);
+  assert.equal(cache.get(20), undefined);
+});
+
+test('a viewport change releases old samples, even when a decode completes late', () => {
+  const cache = createSampleCache(CANVAS_TILE_LIMIT.max);
+  cache.resize(viewport(3));
+  cache.put('a', coords(0), full);
+  cache.put('b', coords(1), full);
+  cache.put('c', coords(1), full);
+  cache.get('b');
+  cache.resize(['1,0']);
+  cache.put('late', coords(2), image(4));
+  assert.equal(cache.get('late'), undefined);
+  assert.equal(cache.get('a'), undefined);
+  assert.equal(cache.get('b'), full);
+  assert.equal(cache.get('c'), undefined);
+  cache.resize(['2,0']);
+  assert.equal(cache.get('b'), undefined);
+  cache.put('d', coords(2), full);
+  assert.equal(cache.get('d'), full);
+  cache.resize([]);
+  assert.equal(cache.get('d'), undefined);
+});
+
+test('both bytes and entry count bound overlapping small chunks', () => {
+  const cache = createSampleCache(CANVAS_TILE_LIMIT.max);
+  cache.resize(viewport(1));
+  cache.put('oversize', coords(0), image(4 * 1024 ** 2 + 1));
+  assert.equal(cache.get('oversize'), undefined);
+  const tiny = image(4);
+  for (let i = 0; i <= 128; i++) cache.put(i, coords(0), tiny);
+  assert.equal(cache.get(127), tiny);
+  assert.equal(cache.get(128), undefined);
+});

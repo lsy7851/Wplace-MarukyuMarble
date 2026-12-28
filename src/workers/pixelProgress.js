@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { sampleTemplate, usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
+import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
+import { createSampleCache } from '@/workers/sampleCache.js';
 
 if (typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') {
   throw new Error('Image decoding is unavailable in this worker');
@@ -8,44 +10,29 @@ if (typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'funct
 
 const { measureTile } = usePixelProgress();
 
-// Template chunks are immutable for the lifetime of this worker. Keep at most
-// eight full 1000×1000 RGBA samples, or a bounded set of smaller fragments.
-const MAX_BYTES = 32 * 1024 * 1024;
-const MAX_ENTRIES = 128;
-const samples = new Map();
-let bytes = 0;
+const samples = createSampleCache(CANVAS_TILE_LIMIT.max);
 
 async function cachedTemplate(chunk, full) {
   // Full-resolution patches may be edited and transferred, so they cannot
   // share a buffer with the read-only progress sample cache.
   if (full) return sampleTemplate(chunk, true);
   const name = `${chunk.id}:${chunk.key}`;
-  let image = samples.get(name);
-  if (image) {
-    samples.delete(name);
-  } else {
-    image = await sampleTemplate(chunk);
-    const size = image.data.byteLength;
-    if (size > MAX_BYTES) return image;
-    while (samples.size >= MAX_ENTRIES || bytes + size > MAX_BYTES) {
-      const oldest = samples.keys().next().value;
-      bytes -= samples.get(oldest).data.byteLength;
-      samples.delete(oldest);
-    }
-    bytes += size;
-  }
-  samples.set(name, image);
+  const cached = samples.get(name);
+  if (cached) return cached;
+  const image = await sampleTemplate(chunk);
+  samples.put(name, chunk.coords, image);
   return image;
 }
 
 // Keep the board in the worker. Only transfer transparent overlay pixels
 // when a diagnostic view needs them, alongside the original statistics.
-self.onmessage = async ({ data: { id, board, chunks, cacheEnabled, effects } }) => {
+self.onmessage = async ({ data }) => {
+  if (data.type === 'viewport') {
+    samples.resize(data.names);
+    return;
+  }
+  const { id, board, chunks, cacheEnabled, effects } = data;
   try {
-    if (!cacheEnabled) {
-      samples.clear();
-      bytes = 0;
-    }
     const sample = cacheEnabled ? cachedTemplate : sampleTemplate;
     const { progress, patches } = await measureTile(board, chunks, { sample, effects });
     const transfers = patches?.map(({ image }) => image.data.buffer) ?? [];
