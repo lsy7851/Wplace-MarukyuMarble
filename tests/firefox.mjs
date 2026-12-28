@@ -3,133 +3,10 @@
 // Use an empty profile and fulfill Wplace requests locally, just as in extension.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
 import { addHostStyles, hostButtonStyle, panelMetrics } from './host-styles.mjs';
 import { installCanvasMap } from './canvas-map.mjs';
 import { trackProgressWorker } from './progress-worker.mjs';
-
-const binary =
-  process.env.FIREFOX_BIN ||
-  (process.platform === 'darwin' ? '/Applications/Firefox.app/Contents/MacOS/firefox' : 'firefox');
-const origin = 'https://wplace.live/';
-
-async function startFirefox(t) {
-  const profile = await mkdtemp(join(tmpdir(), 'marukyu-firefox-'));
-  const child = spawn(binary, [
-    '-no-remote',
-    '-profile',
-    profile,
-    '--headless',
-    '--remote-debugging-port=0',
-    'about:blank',
-  ]);
-  let socket;
-  const closed = new Promise((resolve) => child.once('close', resolve));
-  t.after(async () => {
-    socket?.close();
-    if (child.exitCode === null) child.kill();
-    await closed;
-    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
-  });
-  const endpoint = await new Promise((resolve, reject) => {
-    const ready = (chunk) => {
-      const url = chunk
-        .toString()
-        .match(/WebDriver BiDi listening on (ws:\/\/(?:127\.0\.0\.1|localhost):\d+)/);
-      if (url) resolve(url[1] + '/session');
-    };
-    child.stdout.on('data', ready);
-    child.stderr.on('data', ready);
-    child.once('error', reject);
-    child.once('exit', () =>
-      reject(new Error('Firefox closed before startup. Check FIREFOX_BIN.'))
-    );
-  });
-  socket = new WebSocket(endpoint);
-  const pending = new Map();
-  let seq = 0;
-  await once(socket, 'open');
-  function send(method, params = {}) {
-    const id = ++seq;
-    return new Promise((resolve, reject) => {
-      pending.set(id, (message) => {
-        if (message.error) reject(new Error(method + ' failed. ' + message.message));
-        else resolve(message.result);
-      });
-      socket.send(JSON.stringify({ id, method, params }));
-    });
-  }
-  const fixtures = new Map([
-    [
-      origin,
-      {
-        mime: 'text/html',
-        body: {
-          type: 'string',
-          value:
-            '<!doctype html><body><div id="map"><canvas class="maplibregl-canvas"></canvas></div>',
-        },
-      },
-    ],
-  ]);
-  async function intercept({ request, url }) {
-    if (!url.startsWith('http')) return send('network.continueRequest', { request });
-    const response = fixtures.get(url);
-    if (!response) return send('network.failRequest', { request });
-    return send('network.provideResponse', {
-      request,
-      statusCode: 200,
-      headers: [{ name: 'Content-Type', value: { type: 'string', value: response.mime } }],
-      body: response.body,
-    });
-  }
-  const errors = [];
-  socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.method === 'network.beforeRequestSent' && message.params.isBlocked) {
-      intercept(message.params.request).catch((error) => errors.push(error.message));
-      return;
-    }
-    pending.get(message.id)?.(message);
-    pending.delete(message.id);
-  };
-  const session = await send('session.new', { capabilities: { alwaysMatch: {} } });
-  t.diagnostic('Firefox ' + session.capabilities.browserVersion);
-  const {
-    contexts: [{ context }],
-  } = await send('browsingContext.getTree');
-  const { extension } = await send('webExtension.install', {
-    extensionData: { type: 'path', path: resolve('.output/firefox-mv2') },
-  });
-  assert.equal(extension, '{6063830c-b527-43b8-b55a-4d1ea1e3e860}');
-  await send('session.subscribe', { events: ['network.beforeRequestSent'] });
-  await send('network.addIntercept', { phases: ['beforeRequestSent'] });
-  await send('browsingContext.navigate', { context, url: origin, wait: 'complete' });
-
-  async function evaluate(fn, ...args) {
-    const expression = '(' + fn.toString() + ')(...' + JSON.stringify(args) + ')';
-    const reply = await send('script.evaluate', {
-      expression,
-      target: { context },
-      awaitPromise: true,
-    });
-    assert.notEqual(reply.type, 'exception', reply.exceptionDetails?.text);
-    return reply.result.value;
-  }
-  async function until(predicate) {
-    for (let i = 0; i < 60; i++) {
-      if (await evaluate(predicate)) return;
-      await wait(100);
-    }
-    assert.fail('Firefox timed out waiting for ' + predicate);
-  }
-  return { send, fixtures, context, errors, evaluate, until };
-}
+import { origin, startFirefox } from './firefox-session.mjs';
 
 // The following callbacks execute in the synthetic page.
 function ready() {
@@ -176,7 +53,7 @@ test(
   'Firefox keeps styles, sync storage and a cross-tile template across reload',
   { timeout: 45000 },
   async (t) => {
-    const { send, context, errors, fixtures, evaluate, until } = await startFirefox(t);
+    const { send, context, fixtures, evaluate, until } = await startFirefox(t);
     await until(ready);
     const style = await evaluate(() => {
       const root = document.querySelector('marukyu-marble-ui').shadowRoot;
@@ -188,6 +65,7 @@ test(
       ].join(',');
     });
     assert.equal(style, 'fixed,320,textfield');
+    await evaluate(() => localStorage.setItem('previous-case', '1'));
     await evaluate(() => chrome.storage.sync.set({ mmSmokeTest: 'saved' }));
     const png = await evaluate(upload);
     for (const x of [1000, 1001])
@@ -236,20 +114,28 @@ test(
     );
     // Check both the worker transfer and the visible result in Firefox.
     await evaluate(() => {
-      document.querySelector('marukyu-marble-ui').shadowRoot.querySelector('#bm-button-error-map').click();
+      document
+        .querySelector('marukyu-marble-ui')
+        .shadowRoot.querySelector('#bm-button-error-map')
+        .click();
     });
     await until(() => window.progressWorker.results.length === 2);
-    await until(() => window.mmmap.canvases().some(({canvas}) => {
-      const corner = canvas.getContext('2d').getImageData(0, 0, 1, 1).data;
-      return corner[0] === 255 && corner[3] === 204;
-    }));
+    await until(() =>
+      window.mmmap.canvases().some(({ canvas }) => {
+        const corner = canvas.getContext('2d').getImageData(0, 0, 1, 1).data;
+        return corner[0] === 255 && corner[3] === 204;
+      })
+    );
     assert.equal(await evaluate(sample, 1001, 1), '1000,255,255,255,255');
     await evaluate(() => {
       const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
       ui.querySelector('#bm-button-settings-direct').click();
     });
-    await until(() =>
-      document.querySelector('marukyu-marble-ui').shadowRoot.querySelector('#bm-canvas-tile-limit')?.value === '12'
+    await until(
+      () =>
+        document
+          .querySelector('marukyu-marble-ui')
+          .shadowRoot.querySelector('#bm-canvas-tile-limit')?.value === '12'
     );
     await evaluate(async () => {
       const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
@@ -257,23 +143,41 @@ test(
       field.value = '1';
       field.dispatchEvent(new Event('input'));
       await Promise.resolve();
-      [...ui.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Apply Settings').click();
+      [...ui.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Apply Settings')
+        .click();
     });
     await until(() => window.mmmap.canvases().length === 1);
     assert.equal(await evaluate(sample, 1000, 999), '1000,255,255,255,255');
     // The error map is still on. Its 80% red marker covers the black dot.
     assert.equal(await evaluate(sample, 1001, 1), '3000,204,0,0,255');
     assert.equal(
-      await evaluate(async () => (await chrome.storage.sync.get('mmCanvasTileLimit')).mmCanvasTileLimit),
+      await evaluate(
+        async () => (await chrome.storage.sync.get('mmCanvasTileLimit')).mmCanvasTileLimit
+      ),
       1
     );
-    assert.deepEqual(errors, []);
   }
 );
 
 test('Firefox keeps page and extension styles separate', { timeout: 45000 }, async (t) => {
-  const { evaluate, until, errors } = await startFirefox(t);
+  const { evaluate, until } = await startFirefox(t);
   await until(ready);
+  assert.equal(
+    await evaluate(async () => 'mmSmokeTest' in (await chrome.storage.sync.get('mmSmokeTest'))),
+    false
+  );
+  assert.ok(await evaluate(() => localStorage.getItem('previous-case') === null));
+  assert.ok(
+    await evaluate(async () => {
+      try {
+        await fetch('https://fixture.invalid/unhandled');
+        return false;
+      } catch {
+        return true;
+      }
+    })
+  );
   assert.equal(await evaluate(hostButtonStyle), 'dashed rgb(200, 5, 80)');
   const before = await evaluate(panelMetrics);
   await evaluate(addHostStyles);
@@ -289,14 +193,13 @@ test('Firefox keeps page and extension styles separate', { timeout: 45000 }, asy
     const rect = close.getBoundingClientRect();
     return root.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === close;
   });
-  assert.deepEqual(errors, []);
 });
 
 test(
   'Firefox restores a saved Wplace view alongside older favorites',
   { timeout: 45000 },
   async (t) => {
-    const { send, context, errors, evaluate, until } = await startFirefox(t);
+    const { send, context, evaluate, until } = await startFirefox(t);
     await until(ready);
     await evaluate(async () => {
       await chrome.storage.sync.set({
@@ -366,6 +269,5 @@ test(
     );
     await until(() => Boolean(window.lastView));
     assert.equal(await evaluate(() => window.lastView), '126.91,0,16.375');
-    assert.deepEqual(errors, []);
   }
 );

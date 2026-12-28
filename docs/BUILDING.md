@@ -144,10 +144,15 @@ Run `pnpm test:firefox` with a recent Firefox release and Node 22. The command u
 Firefox application path on macOS and `firefox` on the system path elsewhere. Set `FIREFOX_BIN` to
 the Firefox executable to override it. The check has been run with Firefox 162.0.2.
 
-The test launches a headless browser in a temporary profile, uses WebDriver BiDi to install the
-unpacked MV2 build for that session and serves local Wplace fixtures. It checks style isolation,
-extension storage and exact tile pixels across a reload. It also saves a view alongside a legacy
-favorite and checks that navigation restores the saved center and zoom. No Firefox account is needed.
+This separate command starts Firefox once in a temporary profile. It disables nonlocal
+connections, redirects DNS lookups to loopback and uses WebDriver BiDi to install the
+unpacked MV2 build. BiDi serves local Wplace fixtures and rejects unmatched HTTP requests.
+Each case gets a new Firefox container. The runner clears extension storage and removes
+that container before starting the next case.
+
+The checks cover style isolation, extension storage and exact tile pixels across a reload.
+They also save a view alongside a legacy favorite and verify the restored center and zoom.
+No Firefox account is needed. The default `pnpm test` runs without Firefox.
 
 ### Optional Skirk Marble compatibility check
 
