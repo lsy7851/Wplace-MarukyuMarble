@@ -36,10 +36,12 @@ export function createShaderMask(settings, count) {
       if (arms) {
         // A long arm can land on a transparent cell. Even a hidden source
         // dot blocks an arm at its center, just like the canvas compositor.
+        const stride = server.stride ?? server.width;
+        const offset = server.offset ?? 0;
         let i = 0;
         for (let dy = y; dy < y + height; dy++) {
           let dot = dy * image.width + x;
-          let board = ((dy + pixelY) * server.width + x + pixelX) * 4 + 3;
+          let board = (offset + (dy + pixelY) * stride + x + pixelX) * 4 + 3;
           for (let dx = 0; dx < width; dx++, dot++, board += 4) {
             const a = image.data[(image.indices ? image.indices[dot] : dot) * 4 + 3];
             data[i++] = (server.data[board] < 64 ? EMPTY : 0) | (a ? BLOCKED : 0);

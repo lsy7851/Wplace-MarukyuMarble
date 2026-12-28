@@ -79,6 +79,7 @@ export function createSampleCache(maxCanvases) {
     }
     samples.set(name, { tile, sample, bytes: size });
     bytes += size;
+    return true;
   }
 
   return { resize, get, put, canCache };

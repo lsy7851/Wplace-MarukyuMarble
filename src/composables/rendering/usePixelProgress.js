@@ -13,9 +13,13 @@ import { Template } from '@/models/Template.js';
 import { createShaderMask } from '@/workers/shaderMask.js';
 import { createOverlay } from '@/composables/rendering/overlayPatches.js';
 
-async function samplePixels(blob, isBoard, fullSize = false) {
+async function samplePixels(blob, isBoard, fullSize = false, prepare) {
   const bitmap = await createImageBitmap(blob);
   try {
+    if (prepare && bitmap.width === Template.TILE_SIZE && bitmap.height === Template.TILE_SIZE) {
+      const regions = await prepare(bitmap);
+      if (regions) return regions;
+    }
     const divisor = fullSize ? 1 : Template.SHREAD_SIZE;
     const width = isBoard ? Template.TILE_SIZE : bitmap.width / divisor;
     const height = isBoard ? Template.TILE_SIZE : bitmap.height / divisor;
@@ -46,6 +50,8 @@ export function usePixelProgress() {
     const center = Math.floor(step / 2);
     const boardStep = server.width / Template.TILE_SIZE;
     const boardCenter = Math.floor(boardStep / 2);
+    const stride = server.stride ?? server.width;
+    const offset = server.offset ?? 0;
     const { data: pixels, indices } = image;
     // Look up repeated palette colors by packed RGB. Limit extra entries for
     // photos while still reporting every color in the public breakdown.
@@ -91,7 +97,7 @@ export function usePixelProgress() {
           }
         }
         const { key, color } = entry;
-        const j = (gy * server.width + gx) * 4;
+        const j = (offset + gy * stride + gx) * 4;
         let kind;
         if (server.data[j + 3] < 64) {
           kind = 'missing';
@@ -122,15 +128,16 @@ export function usePixelProgress() {
   async function measureTile(
     blob,
     chunks,
-    { current = () => true, sample, yieldToMain = false, effects } = {}
+    { current = () => true, sample, yieldToMain = false, effects, prepare } = {}
   ) {
-    const server = await samplePixels(blob, true);
+    const board = await samplePixels(blob, true, false, prepare);
     const progress = new Map();
     const shader = effects?.shader;
     const overlay = effects && (shader ? createShaderMask : createOverlay)(effects, chunks.length);
     for (const chunk of chunks) {
       if (!current()) return;
       const { id, coords } = chunk;
+      const server = board instanceof Map ? board.get(chunk) : board;
       const { image, patches, count } = sample
         ? await sample(chunk, server)
         : { image: await sampleTemplate(chunk, !!effects && !shader) };

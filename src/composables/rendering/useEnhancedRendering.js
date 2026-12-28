@@ -46,6 +46,8 @@ export function useEnhancedRendering(settings) {
     // Native samples span a 3×3 cell. Nonstandard composite tiles retain
     // one board sample per subpixel.
     const scale = (Template.TILE_SIZE * Template.SHREAD_SIZE) / server.width;
+    const stride = server.stride ?? server.width;
+    const offset = server.offset ?? 0;
     const dx = coords.pixelX * Template.SHREAD_SIZE;
     const dy = coords.pixelY * Template.SHREAD_SIZE;
     const radius = crosshairEnhancedSize ? crosshairRadius : 1;
@@ -60,7 +62,7 @@ export function useEnhancedRendering(settings) {
       if (marks[index] || data[index * 4 + 3] !== 0) return;
       if (!allowPainted) {
         const serverIndex =
-          Math.floor((y + dy) / scale) * server.width + Math.floor((x + dx) / scale);
+          offset + Math.floor((y + dy) / scale) * stride + Math.floor((x + dx) / scale);
         if (server.data[serverIndex * 4 + 3] >= 64) return;
       }
       marks[index] = style;

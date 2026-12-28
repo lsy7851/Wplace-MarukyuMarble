@@ -85,6 +85,8 @@ export function expandDots(dots, { x = 0, y = 0, width, height } = dots) {
 export function changedDots(sample, server, coords, pad, previous, id) {
   const { image, states } = sample;
   const { width, height, data, indices } = image;
+  const stride = server.stride ?? server.width;
+  const offset = server.offset ?? 0;
   const compare = previous !== undefined && previous === sample.revision;
   // Bound the number of transfers to at most 32 bands. A changed center
   // affects one radius of pixels, which can themselves receive marks from
@@ -96,7 +98,7 @@ export function changedDots(sample, server, coords, pad, previous, id) {
   for (let y = 0; y < height; y++) {
     let left = width,
       right = -1;
-    let j = ((coords.pixelY + y) * server.width + coords.pixelX) * 4;
+    let j = (offset + (coords.pixelY + y) * stride + coords.pixelX) * 4;
     for (let x = 0; x < width; x++, index++, j += 4) {
       const i = (indices ? indices[index] : index) * 4;
       const state =

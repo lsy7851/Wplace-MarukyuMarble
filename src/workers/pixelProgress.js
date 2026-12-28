@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { Template } from '@/models/Template.js';
+import { packRegions, readRegions } from '@/workers/boardRegions.js';
 import { sampleTemplate, usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
 import { crosshairPadding } from '@/composables/rendering/useEnhancedRendering.js';
 import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
@@ -15,19 +17,18 @@ const { measureTile } = usePixelProgress();
 
 const samples = createSampleCache(CANVAS_TILE_LIMIT.max);
 
-async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) {
+async function loadSample(chunk, { effects, chunks }) {
   const shader = effects?.shader;
   // Offscreen progress samples have not been checked for noncentral pixels.
   const kind = shader ? 'mask' : effects ? 'dots' : 'plain';
   const name = `${kind}:${chunk.id}:${chunk.key}`;
-  const pad = shader ? 0 : crosshairPadding(effects, chunk);
   let sample = samples.get(name);
   let original;
   if (!sample) {
     original = chunk.sample ?? (await sampleTemplate(chunk, !!effects && !shader));
-    if (!samples.canCache(chunk.coords)) return { image: original };
+    if (!samples.canCache(chunk.coords)) return { original };
     const dots = effects && !shader ? compactDots(original) : original;
-    if (!dots) return { image: original };
+    if (!dots) return { original };
     const image = dots.indices ? dots : indexColors(dots);
     const single = chunks.length === 1;
     sample = {
@@ -35,8 +36,17 @@ async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) 
       trackChanges: single && !!effects,
       counterBytes: single && image.indices ? bandBytes(image) : 0,
     };
-    samples.put(name, chunk.coords, sample);
+    sample.cached = samples.put(name, chunk.coords, sample);
   }
+  // A single cold canvas can transfer the decoded original. Do not hold
+  // multiple full-resolution decodes while validating a sparse layout.
+  return { sample, original: chunks.length === 1 ? original : undefined };
+}
+
+function cachedTemplate(chunk, server, { id, previous, effects }, { sample, original }) {
+  if (!sample) return { image: original };
+  const shader = effects?.shader;
+  const pad = shader ? 0 : crosshairPadding(effects, chunk);
   const { image, states, bands } = sample;
   if (!states) {
     if (!effects || shader) return { image };
@@ -68,6 +78,29 @@ async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) 
   return { image, patches, count };
 }
 
+async function measure(job) {
+  const { board, chunks, effects, cacheEnabled } = job;
+  if (!cacheEnabled || !samples.canCache(chunks[0].coords)) {
+    return measureTile(board, chunks, { effects });
+  }
+
+  const prepared = new Map();
+  async function prepare(bitmap) {
+    for (const chunk of chunks) {
+      const loaded = await loadSample(chunk, job);
+      prepared.set(chunk, loaded);
+      // Stop preloading at the first unsupported or over-budget chunk.
+      // The regular path consumes what we have already decoded.
+      if (!loaded.sample?.cached) return;
+    }
+    const layout = packRegions(chunks, prepared, Template.TILE_SIZE);
+    if (layout) return readRegions(bitmap, layout, Template.TILE_SIZE);
+  }
+  const sample = async (chunk, server) =>
+    cachedTemplate(chunk, server, job, prepared.get(chunk) ?? (await loadSample(chunk, job)));
+  return measureTile(board, chunks, { prepare, sample, effects });
+}
+
 // Keep the board in the worker. Only transfer transparent overlay pixels
 // when a diagnostic view needs them, alongside the original statistics.
 self.onmessage = async ({ data }) => {
@@ -75,12 +108,9 @@ self.onmessage = async ({ data }) => {
     samples.resize(data.names, data.budget);
     return;
   }
-  const { id, board, chunks, cacheEnabled, effects } = data;
+  const { id } = data;
   try {
-    const sample = cacheEnabled
-      ? (chunk, server) => cachedTemplate(chunk, server, data)
-      : undefined;
-    const { progress, patches } = await measureTile(board, chunks, { sample, effects });
+    const { progress, patches } = await measure(data);
     const transfers = patches?.map(({ image }) => image.data.buffer) ?? [];
     self.postMessage({ id, progress, patches }, transfers);
   } catch {
