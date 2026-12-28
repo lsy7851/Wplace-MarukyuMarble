@@ -5,6 +5,7 @@ import {
   fragmentShader,
   rasterOrigin,
   tileMatrix,
+  tileOffset,
 } from '@/composables/rendering/templateShader.js';
 
 function link(gl) {
@@ -60,7 +61,9 @@ export function createProgram(gl) {
   const uniforms = {};
   for (const name of [
     'clip',
+    'tileOffset',
     'dots',
+    'filterProbe',
     'palette',
     'indexed',
     'flags',
@@ -73,7 +76,7 @@ export function createProgram(gl) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
   const tiles = new Map();
-  let blank;
+  let blank, filterProbe;
 
   function upload(width, height, data, format = gl.RGBA, internal = gl.RGBA8) {
     const texture = gl.createTexture();
@@ -144,7 +147,7 @@ export function createProgram(gl) {
       blank ??= upload(1, 1, new Uint8Array(1), gl.RED_INTEGER, gl.R8UI);
       gl.bindTexture(gl.TEXTURE_2D, blank);
     }
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
   function draw(map, matrix, entries) {
@@ -152,18 +155,32 @@ export function createProgram(gl) {
     gl.useProgram(program);
     gl.uniform1i(uniforms.dots, 0);
     gl.uniform1i(uniforms.flags, 1);
+    gl.uniform1i(uniforms.filterProbe, 3);
     gl.uniform1i(uniforms.palette, 2);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     try {
+      gl.activeTexture(gl.TEXTURE3);
+      if (!filterProbe) {
+        filterProbe = upload(2, 2, Uint8Array.of(0, 255, 255, 0), gl.RED, gl.R8);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      } else gl.bindTexture(gl.TEXTURE_2D, filterProbe);
       for (const entry of entries) {
         if (!entry.art) continue;
-        gl.uniformMatrix4fv(uniforms.clip, false, tileMatrix(matrix, entry.tile, origin));
+        entry.offset ??= tileOffset(entry.tile);
+        gl.uniform2f(uniforms.tileOffset, ...entry.offset);
+        gl.uniformMatrix4fv(
+          uniforms.clip,
+          false,
+          tileMatrix(matrix, entry.tile, origin, entry.offset)
+        );
         drawTile(entry);
       }
     } finally {
       // MapLibre resets its tracked state around a custom layer. Leave
       // untracked texture bindings and byte alignment at the defaults.
-      for (const unit of [gl.TEXTURE2, gl.TEXTURE1, gl.TEXTURE0]) {
+      for (const unit of [gl.TEXTURE3, gl.TEXTURE2, gl.TEXTURE1, gl.TEXTURE0]) {
         gl.activeTexture(unit);
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
@@ -181,6 +198,7 @@ export function createProgram(gl) {
   function dispose() {
     for (const entry of tiles.keys()) release(entry);
     if (blank) gl.deleteTexture(blank);
+    if (filterProbe) gl.deleteTexture(filterProbe);
     gl.deleteProgram(program);
   }
 

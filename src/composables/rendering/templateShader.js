@@ -2,10 +2,13 @@
 
 export const vertexShader = `#version 300 es
 uniform mat4 clip;
+uniform vec2 tileOffset;
 out highp vec2 uv;
 void main() {
-  uv = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
-  gl_Position = clip * vec4(uv, 0., 1.);
+  const int order[6] = int[6](1, 0, 2, 1, 2, 3);
+  int corner = order[gl_VertexID];
+  uv = vec2(float(corner & 1), float(corner >> 1));
+  gl_Position = clip * vec4(uv + tileOffset, 0., 1.);
 }`;
 
 // Reconstruct a virtual 3000² premultiplied texture. Use the same nearest
@@ -16,6 +19,7 @@ precision highp int;
 precision highp sampler2D;
 precision highp usampler2D;
 uniform sampler2D dots;
+uniform sampler2D filterProbe;
 uniform sampler2D palette;
 uniform bool indexed;
 uniform usampler2D flags;
@@ -87,8 +91,11 @@ vec4 sampleAt(ivec2 coord) {
 
 void main() {
   vec2 texel = uv * 3000.;
-  float footprint = max(length(dFdx(texel)), length(dFdy(texel)));
-  if (footprint <= 1.0001) {
+  // A pitched map can magnify and minify within one triangle. Ask the
+  // GPU's texture unit to choose the filter using our virtual texture's
+  // gradients. Only linear sampling can mix the two checker colors.
+  float probe = texture(filterProbe, uv * 1500.).r;
+  if (probe == 0. || probe == 1.) {
     color = sampleAt(ivec2(floor(texel)));
   } else if (!diagnostics) {
     // A bilinear footprint can touch at most one center in the 3x3 grid.
@@ -123,10 +130,22 @@ export function rasterOrigin(map) {
   return { center, dx: snap(center * world, xHalf, yHalf), dy: snap(y * world, yHalf, xHalf) };
 }
 
-export function tileMatrix(matrix, { x, y }, { center, dx, dy }) {
+// CanvasSource chooses the enclosing Mercator tile from the projected
+// corner span. Round-trip longitude/latitude can put that span just above
+// 1/2048, selecting the parent. Use the same local origin so rounding in
+// the vertex shader agrees even when the camera is tilted.
+export function tileOffset({ x, y, nw, se }) {
+  const u = (lng) => (lng + 180) / 360;
+  const v = (lat) =>
+    (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360;
+  const span = Math.max(u(se.lng) - u(nw.lng), v(se.lat) - v(nw.lat));
+  return span > 1 / 2048 ? [x & 1, y & 1] : [0, 0];
+}
+
+export function tileMatrix(matrix, { x, y }, { center, dx, dy }, offset = [0, 0]) {
   const scale = 1 / 2048;
-  const wx = x * scale + Math.round(center - (x + 0.5) * scale) + dx;
-  const wy = y * scale + dy;
+  const wx = (x - offset[0]) * scale + Math.round(center - (x + 0.5) * scale) + dx;
+  const wy = (y - offset[1]) * scale + dy;
   const clip = new Float32Array(matrix);
   for (let j = 0; j < 4; j++) {
     clip[12 + j] = matrix[12 + j] + matrix[j] * wx + matrix[4 + j] * wy;
