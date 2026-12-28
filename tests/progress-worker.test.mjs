@@ -83,6 +83,28 @@ test('a delayed worker reply cannot replace a newer board or enter the cache', a
   assert.equal(await page.evaluate(() => window.progressWorker.sent), 2);
 });
 
+test('visible observations survive more than 32 other board responses', async (t) => {
+  const { page, read, progress } = await fixture(t);
+  await upload(page, await png(page, 1, 1, 'white'), coords);
+  await page.evaluate(() => {
+    window.progressWorker.holdNext = true;
+  });
+  await read();
+  await page.waitForFunction(() => !!window.progressWorker.release);
+  await page.evaluate(async () => {
+    // Simulate a large viewport without allocating 33 full-size WebGL surfaces.
+    await Promise.all(
+      Array.from({ length: 33 }, async (_, i) => {
+        const res = await fetch(`https://backend.wplace.live/files/s0/tiles/${i}/1024.png`);
+        await res.arrayBuffer();
+      })
+    );
+    window.progressWorker.release();
+  });
+  await progress('1 / 1 pixels');
+  assert.equal(await page.evaluate(() => window.progressWorker.sent), 1);
+});
+
 test('counts and first destinations are exact beyond the fast palette lookup limit', async (t) => {
   const { page, read, setBoard, progress } = await fixture(t);
   const source = [];

@@ -244,6 +244,29 @@ test(
       return corner[0] === 255 && corner[3] === 204;
     }));
     assert.equal(await evaluate(sample, 1001, 1), '1000,255,255,255,255');
+    await evaluate(() => {
+      const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+      ui.querySelector('#bm-button-settings-direct').click();
+    });
+    await until(() =>
+      document.querySelector('marukyu-marble-ui').shadowRoot.querySelector('#bm-canvas-tile-limit')?.value === '12'
+    );
+    await evaluate(async () => {
+      const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+      const field = ui.querySelector('#bm-canvas-tile-limit');
+      field.value = '1';
+      field.dispatchEvent(new Event('input'));
+      await Promise.resolve();
+      [...ui.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Apply Settings').click();
+    });
+    await until(() => window.mmmap.canvases().length === 1);
+    assert.equal(await evaluate(sample, 1000, 999), '1000,255,255,255,255');
+    // The error map is still on. Its 80% red marker covers the black dot.
+    assert.equal(await evaluate(sample, 1001, 1), '3000,204,0,0,255');
+    assert.equal(
+      await evaluate(async () => (await chrome.storage.sync.get('mmCanvasTileLimit')).mmCanvasTileLimit),
+      1
+    );
     assert.deepEqual(errors, []);
   }
 );

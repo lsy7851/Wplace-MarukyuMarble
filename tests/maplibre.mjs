@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { extension, mockTiles, png, upload } from './extension.mjs';
+import { applyRendering } from './canvas-map.mjs';
 
 const dist = process.env.MAPLIBRE_DIST;
 if (!dist) throw new Error('Set MAPLIBRE_DIST to the local MapLibre GL JS dist directory.');
@@ -217,6 +218,125 @@ test('diagnostics update existing WebGL textures and switch locally while the bo
   await page.locator('#bm-mini-tracker').getByText('0 / 1 pixels').waitFor();
   assert.deepEqual(await sampleSeam(page), initial);
   assert.equal(requests, 12);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('mixed rendering preserves seam pixels and reloads only the affected board coordinates', async (t) => {
+  const page = await extension(t);
+  const board = await png(page, 1000, 1000, 'white');
+  const requests = [];
+  let hold;
+  await page.route('**/tiles/**', async (route) => {
+    const coord = route.request().url().split('/tiles/')[1];
+    requests.push(coord);
+    if (coord === '1024/1024.png') await hold;
+    await route.fulfill({
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+      body: board,
+    });
+  });
+  await installMap(page);
+  const all = ['1023/1023.png', '1023/1024.png', '1024/1023.png', '1024/1024.png'];
+  const right = all.slice(2);
+  const takeRequests = () => requests.splice(0).sort();
+  const settled = async (count) => {
+    await page.waitForFunction(() => window.mmmap.isSourceLoaded('pixel-art-layer'));
+    await waitForLayers(page, count);
+  };
+  const dots = await png(page, 2, 2, 'black', [
+    [0, 0, 'red'],
+    [1, 0, 'lime'],
+    [0, 1, 'blue'],
+  ]);
+  await upload(page, dots, [1023, 1023, 999, 999]);
+  await settled(4);
+  const original = await sampleSeam(page);
+  assert.deepEqual(takeRequests(), all);
+  await applyRendering(page, 'auto', 2);
+  await settled(2);
+  assert.deepEqual(await sampleSeam(page), original);
+  assert.deepEqual(takeRequests(), right);
+  await page.evaluate(() => {
+    window.retained = window.overlayIds().map((id) => window.mmmap.getSource(id));
+  });
+  let release;
+  hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  try {
+    await applyRendering(page, 'independent');
+    await waitForLayers(page, 3);
+    assert.deepEqual(await sampleSeam(page), original);
+    assert.ok(
+      await page.evaluate(() =>
+        window.retained.every((source) => window.mmmap.getSource(source.id) === source)
+      )
+    );
+  } finally {
+    release();
+  }
+  await settled(4);
+  assert.deepEqual(await sampleSeam(page), original);
+  assert.deepEqual(takeRequests(), right);
+  await applyRendering(page, 'composite');
+  await settled(0);
+  assert.deepEqual(await sampleSeam(page), original);
+  assert.deepEqual(takeRequests(), all);
+  await applyRendering(page, 'auto');
+  await settled(2);
+  assert.deepEqual(await sampleSeam(page), original);
+  assert.deepEqual(takeRequests(), all.slice(0, 2));
+  await page.locator('#bm-button-manage').click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('Delete All').click();
+  await settled(0);
+  assert.deepEqual(await sampleSeam(page), Array(5).fill([255, 255, 255, 255]));
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('panning a cached board back into view changes just the new overflow tile', async (t) => {
+  const page = await extension(t);
+  const board = await png(page, 1000, 1000, 'white');
+  const requests = [];
+  await mockTiles(page, (url) => {
+    requests.push(url.split('/tiles/')[1]);
+    return board;
+  });
+  await installMap(page);
+  await applyRendering(page, 'auto', 1);
+  requests.length = 0;
+  await upload(page, await png(page, 2, 1, 'black'), [1023, 1024, 999, 0]);
+  const settled = async (x) => {
+    await page.waitForFunction(
+      (x) =>
+        window.mmmap.isSourceLoaded('pixel-art-layer') &&
+        window.overlayIds().includes(`mm-template-${x}-1024`),
+      x
+    );
+    await waitForLayers(page, 1);
+  };
+  await settled(1023);
+  const seam = await sampleSeam(page);
+  assert.deepEqual(seam.slice(2, 4), Array(2).fill([0, 0, 0, 255]));
+  assert.deepEqual(requests.splice(0), ['1024/1024.png']);
+  // Move far enough for just the left tile to disappear. The right tile
+  // becomes independent and should keep its canvas on the return trip.
+  await page.evaluate(() => {
+    window.mmmap.jumpTo({ center: [0.05, 0] });
+  });
+  await settled(1024);
+  assert.deepEqual(requests.splice(0), ['1024/1024.png']);
+  await page.evaluate(async () => {
+    const idle = window.mmmap.once('idle');
+    window.mmmap.jumpTo({ center: [0, 0] });
+    await idle;
+  });
+  await settled(1024);
+  assert.deepEqual(await sampleSeam(page), seam);
+  assert.deepEqual(requests, ['1023/1024.png']);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
