@@ -25,15 +25,44 @@ For ZIP archives, run `pnpm zip` or `pnpm zip:firefox`. Check the output in `.ou
 
 [Map favorites](../README.md#working-on-the-map) require no geocoding service, API key or build configuration.
 
-## Browser regression tests
+## Regression tests
 
 Use Node 22 and install the development dependencies with `pnpm install --frozen-lockfile`.
-Install the matching test browser once with `pnpm exec playwright install chromium`.
-Run `pnpm test` to build the Chrome extension and test it in disposable Chromium profiles.
 
-Tests serve local HTML and PNG fixtures, block external requests and exercise the extension through
-its actual UI and intercepted tile responses. They require no Wplace account. For a focused rerun
-after building, use `node --test tests/tiles.test.mjs`.
+| Command | Coverage | Browser launches |
+| --- | --- | --- |
+| `pnpm test:unit` | Coordinates, bounds, settings validation, timers, counts, tile assignment, cache and patch calculations in Node. No extension build required. | 0 |
+| `pnpm test:browser` | Builds Chrome MV3 and exercises the extension UI, storage bridge, browser image decoding, workers, downloads and map integration. | 1 |
+| `pnpm test` | Runs both groups in order. A unit failure stops the run before the browser starts. | At most 1 |
+
+For the browser group, install the matching test browser once with
+`pnpm exec playwright install chromium`. The suite uses a disposable headless Chromium profile.
+Your usual Chrome profile and Wplace account are never used.
+
+The extension needs a matching page URL to inject its content script. Playwright supplies
+the HTML, tiles and API responses from local fixtures. Unmatched HTTP requests and WebSockets
+are blocked. The context also runs offline, with service workers blocked, proxying disabled
+and external hostnames mapped to failed lookups. The isolation check probes both network
+barriers with a reserved `.invalid` hostname.
+
+Keep pure tests in `tests/unit/*.test.mjs`. Put browser cases in `tests/browser/*.mjs` and call
+`extension(t)` once per case. [The browser entry point](../tests/browser.test.mjs) imports
+them serially in one Node process. After each case the runner closes all tested tabs, clears
+site storage including IndexedDB, cookies, permissions, HTTP cache and extension storage, and
+keeps a fresh tab for the next case. A reload inside a test preserves that test's state.
+Avoid context-wide mocks such as Playwright's clock. Use the Node timer mocks for time arithmetic.
+
+To run just one file after building, use `node --test tests/browser/tiles.mjs`. For several
+files, keep file isolation disabled as in the examples below. The default Node test runner
+starts a separate process for each file. Setting concurrency to one alone still launches
+one browser per process.
+
+With local reference files, set either or both environment variables to include the optional
+checks in the same browser as the main suite.
+
+```bash
+MAPLIBRE_DIST=/path/to/maplibre-gl/dist SKIRK_SOURCE=../skirk-reference pnpm test
+```
 
 ### MapLibre canvas checks
 
@@ -60,7 +89,8 @@ the 12-tile boundary, color filters, crosshairs, error markers, overlapping temp
 cache reuse, pause, resume and cleanup.
 
 ```bash
-node --test --test-concurrency=1 tests/rendering-options.test.mjs tests/tile-routes.test.mjs tests/canvas.test.mjs tests/canvas-effects.test.mjs
+node --test tests/unit/rendering-options.test.mjs tests/unit/tile-routes.test.mjs
+node --test --experimental-test-isolation=none tests/browser/rendering-options.mjs tests/browser/canvas.mjs tests/browser/canvas-effects.mjs
 ```
 
 See the [rendering decision](./RENDERING.md) for the comparison
@@ -68,10 +98,18 @@ of one, two and separate per-feature canvases.
 
 ### Progress worker checks
 
-After building Chrome, run `node --test tests/progress-worker.test.mjs`. The tests inspect
-actual replies from the `marukyu-progress` worker, including per-color counts and first error
-coordinates. They also delay replies, change the board and template library, block workers with
-a page policy and simulate a timeout. The Firefox check verifies a worker reply after reload.
+After building Chrome, run the worker and canvas checks together.
+
+```sh
+node --test tests/unit/sample-cache.test.mjs tests/unit/template-dots.test.mjs tests/unit/pixel-progress.test.mjs
+node --test --experimental-test-isolation=none tests/browser/progress-worker.mjs tests/browser/canvas-effects.mjs
+```
+
+The browser tests inspect actual replies from the `marukyu-progress` worker, including
+per-color counts and first error coordinates. They compare cached updates with fresh
+decodes, check overlapping templates and delayed replies, change the library, block
+workers with a page policy and wait for a stalled worker to time out. The Firefox check verifies a
+worker reply after reload.
 
 The first matching tile starts one worker bundled into `vue-app.js`. It receives compressed
 PNGs and returns counts. For visible tiles with crosshairs or an error map, it also transfers
@@ -92,7 +130,7 @@ visible tiles even when the view exceeds the ordinary 32-response history.
 After `pnpm build`, run the overlay and native control checks together.
 
 ```bash
-node --test --test-concurrency=1 tests/host-ui.test.mjs tests/palette.test.mjs tests/palette-layout.test.mjs tests/selected-pixel.test.mjs tests/compact.test.mjs
+node --test --experimental-test-isolation=none tests/browser/host-ui.mjs tests/browser/palette.mjs tests/browser/palette-layout.mjs tests/browser/selected-pixel.mjs tests/browser/compact.mjs
 ```
 
 The overlay runs inside a shadow root on `wplace.live` and its subdomains. The fixtures change page
