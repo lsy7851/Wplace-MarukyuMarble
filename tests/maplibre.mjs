@@ -744,3 +744,37 @@ test('an image with 257 distinct colors uses RGBA without changing the dot layer
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
+
+test('two disjoint templates repair one shared WebGL mask in board coordinates', async (t) => {
+  const page = await extension(t);
+  let board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => board);
+  await installMap(page);
+  await trackTextureUploads(page);
+  await page.locator('#bm-button-error-map').click();
+  await upload(page, await png(page, 45, 45, 'black'), [1024, 1024, 0, 0]);
+  await upload(page, await png(page, 90, 60, 'black'), [1024, 1024, 55, 60], 'second.png');
+  await waitForLayers(page, 1, 'webgl', true);
+  await waitForCorner(page, 'wrong');
+  await page.evaluate(() => {
+    window.uploads.edits.length = 0;
+  });
+  board = await png(page, 1000, 1000, 'white', [
+    [0, 0, 'black'],
+    [80, 80, 'black'],
+  ]);
+  await page.evaluate(() =>
+    window.mmmap.refreshTiles('pixel-art-layer', [{ x: 1024, y: 1024, z: 11 }])
+  );
+  await waitForCorner(page, 'correct');
+  const edits = await page.evaluate(() => window.uploads.edits);
+  assert.deepEqual(
+    edits.sort((a, b) => a[0] - b[0]),
+    [
+      [0, 0, 32, 32, 1024],
+      [64, 64, 32, 32, 1024],
+    ]
+  );
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});

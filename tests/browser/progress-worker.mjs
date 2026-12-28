@@ -228,3 +228,45 @@ test('a stalled worker times out and subsequent boards continue updating', async
   await progress('0 / 1 pixels');
   assert.equal(await page.evaluate(() => window.progressWorker.started), 1);
 });
+
+test('a four-way template uses a helper only while distinct boards overlap', async (t) => {
+  const { page, read, setBoard, progress } = await fixture(t);
+  await upload(page, await png(page, 100, 200, 'black'), [1023, 1023, 950, 900]);
+  await page.waitForFunction(() => window.mmmap.canvases().length === 4);
+  setBoard(await png(page, 1000, 1000, 'black'));
+  await page.evaluate(() => {
+    window.progressWorker.holdNext = true;
+  });
+  await read();
+  await page.waitForFunction(() => !!window.progressWorker.release);
+  assert.equal(await page.evaluate(() => window.progressWorker.started), 1);
+
+  // The other three replies must arrive while the first is still held.
+  for (const [x, y] of [
+    [1023, 1023],
+    [1023, 1024],
+    [1024, 1023],
+  ]) {
+    assert.equal((await tile(page, x, y)).width, 1000);
+  }
+  await page.waitForFunction(() => window.progressWorker.results.length === 3);
+  assert.equal(await page.evaluate(() => window.progressWorker.started), 2);
+  await page.evaluate(() => window.progressWorker.release());
+  const [total, remaining] = await page.evaluate(() =>
+    [20000, 15000].map((n) => n.toLocaleString())
+  );
+  await progress(`${total} / ${total} pixels`);
+  await page.waitForFunction(() => window.progressWorker.stopped === 1);
+  const trace = await page.evaluate(() => window.progressWorker);
+  assert.deepEqual(
+    trace.results.map(([stats]) => stats.painted),
+    [5000, 5000, 5000, 5000]
+  );
+  assert.equal(trace.viewports.at(-1).length, 4);
+
+  // The primary now owns the helper's former tile and must handle it alone.
+  setBoard(await png(page, 1000, 1000, 'white'));
+  await tile(page, 1023, 1024);
+  await progress(`${remaining} / ${total} pixels`);
+  assert.equal(await page.evaluate(() => window.progressWorker.started), 2);
+});

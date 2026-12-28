@@ -422,3 +422,77 @@ test('only a changed board tile uploads a new texture when diagnostics are enabl
   });
   assert.deepEqual(state, { uploads: [1, 2], jobs: 3, retained: true, wrong: true, correct: true });
 });
+
+test('scattered template repairs match complete overlays across 32-pixel boundaries', async (t) => {
+  const page = await configured(t, {
+    mmCrosshairEnhancedSize: true,
+    mmCrosshairRadius: 32,
+    mmCrosshairBorder: true,
+  });
+  await page.evaluate(installCanvasMap);
+  let board;
+  await mockTiles(page, () => board);
+  const first = await png(page, 83, 74, null, [
+    [0, 0, 'black'],
+    [48, 2, 'black'],
+    [49, 2, 'black'],
+    [55, 2, 'black'],
+    [82, 73, 'black'],
+  ]);
+  await upload(page, first, [1024, 1024, 15, 30]);
+  await upload(page, await png(page, 36, 21, 'black'), [1024, 1024, 99, 63], 'neighbor.png');
+  const images = [];
+  for (const pixels of [
+    [
+      [63, 32, 'white'],
+      [64, 32, 'white'],
+    ],
+    [
+      [63, 32, 'black'],
+      [64, 32, 'white'],
+    ],
+    [
+      [63, 32, 'black'],
+      [64, 32, 'white'],
+      [777, 777, 'white'],
+    ],
+    [
+      [63, 32, 'white'],
+      [100, 65, 'black'],
+    ],
+  ])
+    images.push(await png(page, 1000, 1000, null, pixels));
+
+  async function replay() {
+    await page.waitForFunction(() => window.mmmap.canvases().length === 1);
+    const frames = [];
+    for (const [i, image] of images.entries()) {
+      board = image;
+      await tile(page, 1024, 1024);
+      await page.waitForFunction((i) => window.progressWorker.results.length > i, i);
+      frames.push(
+        await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame);
+          const ctx = window.mmmap.canvases()[0].canvas.getContext('2d');
+          const pixels = ctx.getImageData(0, 0, 420, 330).data;
+          const hash = await crypto.subtle.digest('SHA-256', pixels);
+          return { pixels: [...new Uint8Array(hash)], stats: window.progressWorker.results.at(-1) };
+        })
+      );
+    }
+    return frames;
+  }
+  const cached = await replay();
+  const lengths = await page.evaluate(() => window.progressWorker.patchBytes);
+  assert.ok(lengths[1] > 0 && lengths[1] < lengths[0]);
+  assert.equal(lengths[2], 0);
+  assert.notDeepEqual(cached[0].pixels, cached[1].pixels);
+  assert.deepEqual(cached[1], cached[2]);
+  await page.evaluate(() => chrome.storage.sync.set({ mmSmartCacheEnabled: false }));
+  await page.reload();
+  await page.locator('#bm-overlay').waitFor();
+  await page.evaluate(trackProgressWorker);
+  await page.evaluate(installCanvasMap);
+  assert.deepEqual(await replay(), cached);
+  assert.ok(await page.evaluate(() => window.progressWorker.patchBytes.every((n) => n > 0)));
+});
