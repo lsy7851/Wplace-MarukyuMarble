@@ -1,5 +1,14 @@
 # Stage 3 rendering decision
 
+> **WebGL experiment C.** This branch draws eligible independent tiles in
+> one MapLibre custom layer using 8-bit indices and an RGBA8 palette at board resolution.
+> Tiles with more than 256 distinct RGBA values use RGBA8 directly.
+> It reconstructs the 3×3 dot pattern and effects in the shader. The display
+> limit still counts tile coordinates. Saved PNGs and the overflow policy
+> are unchanged. The canvas path below remains the baseline and fallback.
+> See the [offline comparison of A, B and C](./WEBGL_COMPARISON.md) for
+> the tested commits, timings, memory measurements and image differences.
+
 Each independent tile uses **one MapLibre canvas**. This keeps the template,
 crosshairs and error indicators together above `pixel-art-layer`. The board PNG
 passes through to Wplace unchanged on this path. The extension places its layers
