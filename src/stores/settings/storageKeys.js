@@ -40,6 +40,7 @@ export const STORAGE_KEYS = {
   SMART_CACHE_ENABLED: `${KEY_PREFIX}SmartCacheEnabled`,
   SMART_DETECTION_ENABLED: `${KEY_PREFIX}SmartDetectionEnabled`,
   TEMPLATE_RENDER_MODE: `${KEY_PREFIX}TemplateRenderMode`,
+  TEMPLATE_RENDERER: `${KEY_PREFIX}TemplateRenderer`,
   CANVAS_TILE_LIMIT: `${KEY_PREFIX}CanvasTileLimit`,
 
   // Wrong color settings
@@ -113,6 +114,7 @@ export const DEFAULTS = {
   smartCacheEnabled: true,
   smartDetectionEnabled: true,
   templateRenderMode: 'auto',
+  templateRenderer: 'canvas',
   canvasTileLimit: CANVAS_TILE_LIMIT.default,
 
   // Wrong color settings

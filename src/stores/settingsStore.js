@@ -163,6 +163,7 @@ export const useSettingsStore = defineStore('settings', () => {
     smartCacheEnabled: performance.smartCacheEnabled,
     smartDetectionEnabled: performance.smartDetectionEnabled,
     templateRenderMode: performance.templateRenderMode,
+    templateRenderer: performance.templateRenderer,
     canvasTileLimit: performance.canvasTileLimit,
 
     // State - Error Map
