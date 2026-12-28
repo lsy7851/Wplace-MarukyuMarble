@@ -160,6 +160,7 @@ export function createTemplateLayers(map, db, onFailure, replay) {
     visible = tiles;
     before = beforeId;
     const supported =
+      tiles.length > 0 &&
       !disabled &&
       (map.getProjection?.()?.type ?? 'mercator') === 'mercator' &&
       !map.getTerrain?.();
@@ -176,7 +177,8 @@ export function createTemplateLayers(map, db, onFailure, replay) {
     );
     if (!gpu.size) {
       stop();
-      if (owned()) map.removeLayer(ID);
+      // Map.remove emits its last event after dropping the style.
+      if (map.getStyle() && owned()) map.removeLayer(ID);
       return;
     }
     for (const tile of gpu) {

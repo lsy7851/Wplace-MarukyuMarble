@@ -56,3 +56,19 @@ test('overlapping diagnostics give a correct dot precedence in board coordinates
   }
   assert.equal(mask.finish()[0].image.data[2005], 3);
 });
+
+test('ImageData dimensions can be inherited getters on uncached or small samples', () => {
+  const native = Object.create({
+    get width() {
+      return 5;
+    },
+    get height() {
+      return 1;
+    },
+  });
+  native.data = image.data;
+  const mask = createShaderMask(settings, 1);
+  mask.prepare(chunk, native, board);
+  const [patch] = mask.finish();
+  assert.deepEqual([patch.image.width, patch.image.height, patch.image.data.length], [5, 1, 5]);
+});

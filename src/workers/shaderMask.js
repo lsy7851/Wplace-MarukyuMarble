@@ -29,7 +29,7 @@ export function createShaderMask(settings, count) {
     const arms = settings.enhanceWrongColors || enhanced.size;
     const rows = regions && new Array(image.height);
     let painter;
-    for (const region of regions ?? [{ x: 0, y: 0, ...image }]) {
+    for (const region of regions ?? [{ x: 0, y: 0, width: image.width, height: image.height }]) {
       const { x, y, width, height } = region;
       const data = shared ?? new Uint8Array(width * height);
       if (!shared) patch(x, y, width, height, data);
