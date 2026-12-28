@@ -82,16 +82,20 @@ export function expandDots(dots, { x = 0, y = 0, width, height } = dots) {
 // Two bits per site pixel distinguish empty, matching and other paint.
 // Include transparent template cells: a nearby crosshair can extend into
 // them only when the board there is empty. Never retain the board itself.
-export function changedDots(sample, server, coords, radius, previous, id) {
+export function changedDots(sample, server, coords, pad, previous, id) {
   const { image, states } = sample;
   const { width, height, data, indices } = image;
   const compare = previous !== undefined && previous === sample.revision;
-  let left = width,
-    top = height,
-    right = -1,
-    bottom = -1;
+  // Bound the number of transfers to at most 32 bands. A changed center
+  // affects one radius of pixels, which can themselves receive marks from
+  // another radius outside the band. Those input rows must never overlap.
+  const gap = Math.max(32, 4 * pad);
+  const bands = [];
+  let band;
   let index = 0;
   for (let y = 0; y < height; y++) {
+    let left = width,
+      right = -1;
     let j = ((coords.pixelY + y) * server.width + coords.pixelX) * 4;
     for (let x = 0; x < width; x++, index++, j += 4) {
       const i = (indices ? indices[index] : index) * 4;
@@ -111,21 +115,28 @@ export function changedDots(sample, server, coords, radius, previous, id) {
       if (!compare) continue;
       if (x < left) left = x;
       if (x > right) right = x;
-      if (y < top) top = y;
-      bottom = y;
+    }
+    if (right < 0) continue;
+    if (!band || y - band.bottom > gap) {
+      band = { left, right, top: y, bottom: y };
+      bands.push(band);
+    } else {
+      band.left = Math.min(band.left, left);
+      band.right = Math.max(band.right, right);
+      band.bottom = y;
     }
   }
   sample.revision = id;
   // A dropped reply or a recreated canvas cannot serve as a patch base.
-  if (!compare) return { x: 0, y: 0, width, height };
-  if (right < 0) return null;
-  const pad = Math.floor((radius + 1) / 3);
-  const x = Math.max(0, left - pad);
-  const y = Math.max(0, top - pad);
-  return {
-    x,
-    y,
-    width: Math.min(width, right + 1 + pad) - x,
-    height: Math.min(height, bottom + 1 + pad) - y,
-  };
+  if (!compare) return [{ x: 0, y: 0, width, height }];
+  return bands.map(({ left, top, right, bottom }) => {
+    const x = Math.max(0, left - pad);
+    const y = Math.max(0, top - pad);
+    return {
+      x,
+      y,
+      width: Math.min(width, right + 1 + pad) - x,
+      height: Math.min(height, bottom + 1 + pad) - y,
+    };
+  });
 }

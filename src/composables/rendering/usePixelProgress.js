@@ -41,14 +41,7 @@ export function usePixelProgress() {
   }
 
   function countPixelProgress(stats, server, image, coords, options) {
-    const {
-      errorMap,
-      enhancement,
-      disabled,
-      step = Template.SHREAD_SIZE,
-      start = 0,
-      end = image.height,
-    } = options;
+    const { disabled, step = Template.SHREAD_SIZE, start = 0, end = image.height } = options;
     const center = Math.floor(step / 2);
     const boardStep = server.width / Template.TILE_SIZE;
     const boardCenter = Math.floor(boardStep / 2);
@@ -60,6 +53,7 @@ export function usePixelProgress() {
       entry;
 
     for (let y = start + center; y < end; y += step) {
+      const { errorMap, enhancement } = options.rows?.[y] ?? options;
       const py = coords.pixelY + Math.floor(y / step);
       const gy = py * boardStep + boardCenter;
       if (gy < 0 || gy >= server.height) continue;
@@ -135,16 +129,16 @@ export function usePixelProgress() {
     for (const chunk of chunks) {
       if (!current()) return;
       const { id, coords } = chunk;
-      const { image, patch } = sample
+      const { image, patches } = sample
         ? await sample(chunk, server)
         : { image: await sampleTemplate(chunk, !!effects) };
       if (!current()) return;
       const stats = progress.get(id) ?? createTileProgress();
       progress.set(id, stats);
-      // A cropped patch is painted separately from the complete 1× sample.
-      // Null means this board needs new statistics but no texture update.
-      const step = overlay && patch === undefined ? Template.SHREAD_SIZE : 1;
-      const options = { step, ...overlay?.prepare(chunk, image, server, patch) };
+      // Cropped patches are painted separately from the complete 1× sample.
+      // An empty list needs new statistics but no texture update.
+      const step = overlay && !patches ? Template.SHREAD_SIZE : 1;
+      const options = { step, ...overlay?.prepare(chunk, image, server, patches) };
       // Run an uninterrupted scan in the worker. The page fallback still
       // yields every few milliseconds, on whole dot boundaries.
       const rows = yieldToMain ? 32 * step : image.height;
@@ -159,7 +153,7 @@ export function usePixelProgress() {
           since = performance.now();
         }
       }
-      options.enhancement?.apply();
+      options.apply?.();
     }
     if (current()) return { progress, patches: overlay?.finish() };
   }

@@ -21,6 +21,14 @@ function rgba(bytes) {
 
 const BORDER = rgba([0, 100, 255, 200]);
 
+// How many neighboring site pixels a crosshair can reach from a dot center.
+export function crosshairPadding(settings, chunk) {
+  if (!settings?.crosshairEnhancedSize) return 0;
+  if (!settings.enhanceWrongColors && !chunk.enhancedColors.length) return 0;
+  const step = Template.SHREAD_SIZE;
+  return Math.floor((settings.crosshairRadius + Math.floor(step / 2)) / step);
+}
+
 export function useEnhancedRendering(settings) {
   function createEnhancement(filters, image, server, coords, patch) {
     const disabled = new Set(filters.disabledColors);

@@ -169,12 +169,12 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
   const cached = await configured(t, settings);
   const uncached = await configured(t, { ...settings, mmSmartCacheEnabled: false });
   // Large enough to take the indexed-color path, with two black alphas.
-  const template = await png(cached, 65, 17, null, [
+  const template = await png(cached, 65, 71, null, [
     [0, 0, 'black'],
     [8, 2, 'black'],
     [12, 2, 'black'],
     [17, 2, 'rgba(0,0,0,0.5)'],
-    [64, 16, 'white'],
+    [64, 70, 'white'],
   ]);
   let board;
   for (const page of [cached, uncached]) {
@@ -192,7 +192,7 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
       const ctx = window.mmmap.canvases()[0].canvas.getContext('2d');
       return {
         stats: window.progressWorker.results.at(-1),
-        rgba: [...ctx.getImageData(0, 0, 204, 63).data],
+        rgba: [...ctx.getImageData(0, 0, 204, 39).data, ...ctx.getImageData(0, 196, 204, 30).data],
       };
     });
   };
@@ -203,8 +203,8 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
     [left],
     [left, [13, 5, 'white']],
     [left, [13, 5, 'red']],
-    [left, [66, 19, 'white']],
-    [left, [66, 19, 'white'], [2, 3, 'black']],
+    [left, [66, 73, 'white']],
+    [left, [66, 73, 'white'], [2, 3, 'black']],
     [],
   ];
   for (const [i, pixels] of boards.entries()) {
@@ -212,8 +212,9 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
     assert.deepEqual(await capture(cached, i), await capture(uncached, i), 'board ' + i);
   }
   const bytes = await cached.evaluate(() => window.progressWorker.patchBytes);
-  assert.ok(bytes[1] > 0 && bytes[1] < 65 * 17 * 36);
+  assert.ok(bytes[1] > 0 && bytes[1] < 65 * 71 * 36);
   assert.equal(bytes[4], 0, 'unchanged classifications do not require another texture upload');
+  assert.equal(await cached.evaluate(() => window.progressWorker.patchCounts[5]), 4);
 });
 
 test('overlaps reuse regular dots while preserving noncentral checkerboard pixels', async (t) => {

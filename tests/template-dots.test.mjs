@@ -46,18 +46,22 @@ test('dirty bounds use the last applied revision and include the reach of long a
   const board = new ImageData(32, 18);
   const coords = { pixelX: 3, pixelY: 4 };
   const change = (x, y, rgba) => board.data.set(rgba, ((4 + y) * 32 + 3 + x) * 4);
-  const scan = (prev, id, radius = 1) => changedDots(sample, board, coords, radius, prev, id);
+  const scan = (prev, id, pad = 0) => {
+    const bands = changedDots(sample, board, coords, pad, prev, id);
+    assert.ok(bands.length <= 1);
+    return bands[0] ?? null;
+  };
   const full = { x: 0, y: 0, width: 17, height: 11 };
   assert.deepEqual(scan(undefined, 1), full);
   assert.equal(scan(1, 2), null);
   change(7, 6, [0, 0, 0, 255]);
   assert.deepEqual(scan(2, 3), { x: 7, y: 6, width: 1, height: 1 });
   change(7, 6, [1, 0, 0, 255]);
-  assert.deepEqual(scan(3, 4, 12), { x: 3, y: 2, width: 9, height: 9 });
+  assert.deepEqual(scan(3, 4, 4), { x: 3, y: 2, width: 9, height: 9 });
   change(7, 6, [2, 0, 0, 255]);
   assert.equal(scan(4, 5), null);
   change(16, 10, [0, 0, 0, 64]);
-  assert.deepEqual(scan(5, 6, 2), { x: 15, y: 9, width: 2, height: 2 });
+  assert.deepEqual(scan(5, 6, 1), { x: 15, y: 9, width: 2, height: 2 });
   assert.deepEqual(scan(5, 7), full, 'revision 6 was never painted');
   change(16, 10, [0, 0, 0, 63]);
   change(0, 0, [1, 0, 0, 255]);
@@ -76,6 +80,28 @@ test('a compact sample can restore a rectangular subset without shifting rows', 
     expected.data.set(dots.data.slice(start, start + 16), row * 16);
   }
   assert.deepEqual(compactDots(patch), expected);
+});
+
+test('separated changes share a band only when their input rows can overlap', () => {
+  const image = new ImageData(40, 1000);
+  const board = new ImageData(40, 1000);
+  const sample = { image, states: new Uint8Array(10000) };
+  const scan = (id) => changedDots(sample, board, { pixelX: 0, pixelY: 0 }, 11, id - 1, id);
+  scan(1);
+  for (const [x, y] of [
+    [2, 0],
+    [5, 44],
+    [32, 89],
+    [39, 999],
+  ]) {
+    board.data[(y * 40 + x) * 4 + 3] = 255;
+  }
+  assert.deepEqual(scan(2), [
+    { x: 0, y: 0, width: 17, height: 56 },
+    { x: 21, y: 78, width: 19, height: 23 },
+    { x: 28, y: 988, width: 12, height: 12 },
+  ]);
+  assert.deepEqual(scan(3), []);
 });
 
 test('256 distinct alpha values survive indexing and a 257th color retains the original RGBA', () => {
