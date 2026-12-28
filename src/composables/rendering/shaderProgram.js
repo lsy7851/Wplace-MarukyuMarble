@@ -61,6 +61,8 @@ export function createProgram(gl) {
   for (const name of [
     'clip',
     'dots',
+    'palette',
+    'indexed',
     'flags',
     'origin',
     'diagnostics',
@@ -92,8 +94,15 @@ export function createProgram(gl) {
     tiles.set(entry, textures);
     gl.activeTexture(gl.TEXTURE0);
     if (!textures.dots) {
-      textures.dots = upload(width, height, new Uint8Array(art.data.buffer));
+      textures.dots = art.indices
+        ? upload(width, height, art.indices, gl.RED, gl.R8)
+        : upload(width, height, new Uint8Array(art.data.buffer));
     } else gl.bindTexture(gl.TEXTURE_2D, textures.dots);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.uniform1i(uniforms.indexed, !!art.indices);
+    if (art.indices && !textures.palette) {
+      textures.palette = upload(art.data.byteLength / 4, 1, new Uint8Array(art.data.buffer));
+    } else gl.bindTexture(gl.TEXTURE_2D, textures.palette ?? textures.dots);
     const pos = tile.chunks.length === 1 ? tile.chunks[0].coords : null;
     gl.uniform2i(uniforms.origin, pos?.pixelX ?? 0, pos?.pixelY ?? 0);
     gl.activeTexture(gl.TEXTURE1);
@@ -143,6 +152,7 @@ export function createProgram(gl) {
     gl.useProgram(program);
     gl.uniform1i(uniforms.dots, 0);
     gl.uniform1i(uniforms.flags, 1);
+    gl.uniform1i(uniforms.palette, 2);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     try {
       for (const entry of entries) {
@@ -153,7 +163,7 @@ export function createProgram(gl) {
     } finally {
       // MapLibre resets its tracked state around a custom layer. Leave
       // untracked texture bindings and byte alignment at the defaults.
-      for (const unit of [gl.TEXTURE1, gl.TEXTURE0]) {
+      for (const unit of [gl.TEXTURE2, gl.TEXTURE1, gl.TEXTURE0]) {
         gl.activeTexture(unit);
         gl.bindTexture(gl.TEXTURE_2D, null);
       }

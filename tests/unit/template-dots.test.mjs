@@ -121,3 +121,43 @@ test('256 distinct alpha values survive indexing and a 257th color retains the o
   dots.data[4] = 1;
   assert.equal(indexColors(dots), dots);
 });
+
+test('GPU palettes can index tiny odd-width textures without changing the worker cache threshold', () => {
+  const data = Uint8ClampedArray.of(
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3,
+    128,
+    1,
+    2,
+    3,
+    255,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3,
+    128
+  );
+  const art = { width: 5, height: 1, data };
+  assert.equal(indexColors(art), art);
+  const encoded = indexColors(art, 0);
+  assert.deepEqual([...encoded.indices], [0, 1, 2, 0, 1]);
+  assert.deepEqual([...encoded.data], [...data.slice(0, 12)]);
+});
+
+test('a 257th GPU palette entry falls back to original RGBA with no color loss', () => {
+  const data = new Uint8ClampedArray(257 * 4);
+  for (let i = 0; i <= 256; i++) data.set([i & 255, i >> 8, 31, 255], i * 4);
+  const art = { width: 257, height: 1, data };
+  assert.equal(indexColors(art, 0), art);
+  const full = indexColors({ ...art, width: 256 }, 0);
+  assert.equal(full.indices[255], 255);
+  assert.equal(full.data.byteLength, 1024);
+});

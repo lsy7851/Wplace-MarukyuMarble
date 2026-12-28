@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Template } from '@/models/Template.js';
 import { filterDots } from '@/composables/rendering/templateFilter.js';
-import { compactDots } from '@/workers/templateDots.js';
+import { compactDots, indexColors } from '@/workers/templateDots.js';
 
 async function decode(blob) {
   const bitmap = await createImageBitmap(blob);
@@ -40,8 +40,12 @@ self.onmessage = async ({ data: chunks }) => {
   try {
     const dots = await prepare(chunks);
     if (dots) {
-      const { width, height, data } = dots;
-      self.postMessage({ width, height, data }, [data.buffer]);
+      // Index after compositing, including alpha. More than 256 distinct
+      // RGBA values keep the original image, without quantization.
+      const { width, height, data, indices } = indexColors(dots, 0);
+      const transfers = [data.buffer];
+      if (indices) transfers.push(indices.buffer);
+      self.postMessage({ width, height, data, indices }, transfers);
       return;
     }
   } catch {

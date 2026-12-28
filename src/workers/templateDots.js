@@ -2,9 +2,9 @@
 
 // Most Wplace art uses a small palette. Keep alpha in the key so this is
 // lossless even for imported art. Photos can always keep the original RGBA.
-export function indexColors(image) {
+export function indexColors(image, minPixels = 1024) {
   const { width, height, data } = image;
-  if (width * height < 1024) return image;
+  if (width * height < minPixels) return image;
   const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
   const palette = new Uint32Array(256);
   // Linear probing at up to 25% occupancy avoids a Map lookup for every

@@ -16,6 +16,8 @@ precision highp int;
 precision highp sampler2D;
 precision highp usampler2D;
 uniform sampler2D dots;
+uniform sampler2D palette;
+uniform bool indexed;
 uniform usampler2D flags;
 uniform ivec2 origin;
 uniform bool diagnostics;
@@ -27,6 +29,8 @@ out vec4 color;
 
 vec4 dotColor(ivec2 cell) {
   vec4 c = texelFetch(dots, cell, 0);
+  // Exact R8 lookup. Filtering indices would mix unrelated colors.
+  if (indexed) c = texelFetch(palette, ivec2(int(c.r * 255. + .5), 0), 0);
   return vec4(c.rgb * c.a, c.a);
 }
 
