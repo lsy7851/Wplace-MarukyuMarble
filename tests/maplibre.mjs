@@ -55,11 +55,9 @@ async function installMap(page) {
       fadeDuration: 0,
     });
     map.on('error', (event) => window.mapErrors.push(event.error.message));
+    window.overlay = () => map.getLayer('mm-template-dots')?.implementation;
     window.overlayIds = () =>
-      map
-        .getStyle()
-        .layers.map((layer) => layer.id)
-        .filter((id) => id.startsWith('mm-template-'));
+      (window.overlay()?.tileNames() ?? []).map((name) => 'mm-template-' + name.replace(',', '-'));
     await map.once('idle');
     if (window.mmmap !== map) throw new Error('The extension did not capture MapLibre');
   });
@@ -68,7 +66,7 @@ async function installMap(page) {
 async function waitForLayers(page, count) {
   await page.waitForFunction((count) => {
     const ids = window.overlayIds();
-    return ids.length === count && ids.every((id) => window.mmmap.isSourceLoaded(id));
+    return ids.length === count && !!window.overlay() === !!count;
   }, count);
   await page.evaluate(async () => {
     const next = window.mmmap.once('render');
@@ -121,8 +119,12 @@ test('MapLibre aligns four template corners and preserves the board, hover and l
   const white = [255, 255, 255, 255];
   const expected = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [0, 0, 0, 255], white];
   assert.deepEqual(await sampleSeam(page), expected);
-  const order = await page.evaluate(() => window.mmmap.getStyle().layers.map((layer) => layer.id));
-  assert.equal(order.indexOf('hotspots-halo') - order.indexOf('pixel-art-layer'), 5);
+  const order = await page.evaluate(() => window.mmmap.getLayersOrder());
+  assert.deepEqual(order.slice(order.indexOf('pixel-art-layer'), -1), [
+    'pixel-art-layer',
+    'mm-template-dots',
+    'hotspots-halo',
+  ]);
   assert.equal(order.at(-1), 'pixel-hover');
   await page.evaluate(() => {
     window.mmmap.setPaintProperty('pixel-hover', 'background-color', '#ffee00');
@@ -259,7 +261,7 @@ test('mixed rendering preserves seam pixels and reloads only the affected board 
   assert.deepEqual(await sampleSeam(page), original);
   assert.deepEqual(takeRequests(), right);
   await page.evaluate(() => {
-    window.retained = window.overlayIds().map((id) => window.mmmap.getSource(id));
+    window.retained = window.overlay();
   });
   let release;
   hold = new Promise((resolve) => {
@@ -269,11 +271,7 @@ test('mixed rendering preserves seam pixels and reloads only the affected board 
     await applyRendering(page, 'independent');
     await waitForLayers(page, 3);
     assert.deepEqual(await sampleSeam(page), original);
-    assert.ok(
-      await page.evaluate(() =>
-        window.retained.every((source) => window.mmmap.getSource(source.id) === source)
-      )
-    );
+    assert.ok(await page.evaluate(() => window.retained === window.overlay()));
   } finally {
     release();
   }
@@ -337,6 +335,60 @@ test('panning a cached board back into view changes just the new overflow tile',
   await settled(1024);
   assert.deepEqual(await sampleSeam(page), seam);
   assert.deepEqual(requests, ['1023/1024.png']);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('non-center subpixels keep a canvas while an adjacent tile uses the shader', async (t) => {
+  const page = await extension(t);
+  const board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => board);
+  await installMap(page);
+  const image = await png(page, 2, 1, 'red', [[1, 0, '#deface']]);
+  await upload(page, image, [1023, 1024, 999, 0]);
+  await waitForLayers(page, 1);
+  await page.waitForFunction(
+    () =>
+      window.mmmap.getSource('mm-template-1024-1024') &&
+      window.mmmap.isSourceLoaded('mm-template-1024-1024')
+  );
+  await waitForLayers(page, 1);
+  assert.deepEqual(await page.evaluate(() => window.overlay().tileNames()), ['1023,1024']);
+  const pixels = await sampleSeam(page);
+  assert.deepEqual(pixels[2], [255, 0, 0, 255]);
+  assert.deepEqual(pixels[3], [223, 223, 223, 255]);
+  assert.deepEqual(pixels[4], [223, 223, 223, 255]);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('restoring a lost WebGL context repopulates the template and diagnostic textures', async (t) => {
+  const page = await extension(t);
+  const board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => board);
+  await installMap(page);
+  await upload(page, await png(page, 2, 2, 'black'), [1024, 1024, 0, 0]);
+  await page.locator('#bm-button-error-map').click();
+  await waitForLayers(page, 1);
+  await waitForCorner(page, 'wrong');
+  const expected = await sampleSeam(page);
+  const supported = await page.evaluate(async () => {
+    const map = window.mmmap;
+    const loss = map.getCanvas().getContext('webgl2').getExtension('WEBGL_lose_context');
+    if (!loss) return false;
+    const lost = map.once('webglcontextlost');
+    loss.loseContext();
+    await lost;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const restored = map.once('webglcontextrestored');
+    loss.restoreContext();
+    await restored;
+    return true;
+  });
+  if (!supported) return t.skip('WEBGL_lose_context unavailable');
+  await waitForLayers(page, 1);
+  await waitForCorner(page, 'wrong');
+  assert.deepEqual(await sampleSeam(page), expected);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
