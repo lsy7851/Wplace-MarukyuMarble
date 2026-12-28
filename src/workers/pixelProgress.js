@@ -15,9 +15,26 @@ const { measureTile } = usePixelProgress();
 const samples = createSampleCache(CANVAS_TILE_LIMIT.max);
 
 async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) {
-  const name = `${chunk.id}:${chunk.key}`;
+  const name = `${effects?.shader ? 'mask:' : ''}${chunk.id}:${chunk.key}`;
   const cached = samples.get(name);
   if (cached && !effects) return { image: cached.image };
+  if (effects?.shader) {
+    // Only the origin and target cells are stateful. Neighbor lookups happen
+    // in the shader, so even long arms need no padding on incremental uploads.
+    if (cached?.states) {
+      return {
+        image: cached.image,
+        patches: changedDots(cached, server, chunk.coords, 0, previous, id),
+      };
+    }
+    if (cached) return { image: cached.image };
+    const image = await sampleTemplate(chunk);
+    if (!samples.canCache(chunk.coords)) return { image };
+    const sample = { image: indexColors(image), trackChanges: chunks.length === 1 };
+    samples.put(name, chunk.coords, sample);
+    if (sample.states) changedDots(sample, server, chunk.coords, 0, undefined, id);
+    return { image: sample.image };
+  }
   const pad = crosshairPadding(effects, chunk);
   if (cached?.states) {
     const regions = changedDots(cached, server, chunk.coords, pad, previous, id);

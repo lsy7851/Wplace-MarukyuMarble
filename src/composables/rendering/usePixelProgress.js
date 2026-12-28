@@ -10,6 +10,7 @@
  */
 
 import { Template } from '@/models/Template.js';
+import { createShaderMask } from '@/workers/shaderMask.js';
 import { createOverlay } from '@/composables/rendering/overlayPatches.js';
 
 async function samplePixels(blob, isBoard, fullSize = false) {
@@ -125,19 +126,20 @@ export function usePixelProgress() {
   ) {
     const server = await samplePixels(blob, true);
     const progress = new Map();
-    const overlay = effects && createOverlay(effects, chunks.length);
+    const shader = effects?.shader;
+    const overlay = effects && (shader ? createShaderMask : createOverlay)(effects, chunks.length);
     for (const chunk of chunks) {
       if (!current()) return;
       const { id, coords } = chunk;
       const { image, patches } = sample
         ? await sample(chunk, server)
-        : { image: await sampleTemplate(chunk, !!effects) };
+        : { image: await sampleTemplate(chunk, !!effects && !shader) };
       if (!current()) return;
       const stats = progress.get(id) ?? createTileProgress();
       progress.set(id, stats);
       // Cropped patches are painted separately from the complete 1× sample.
       // An empty list needs new statistics but no texture update.
-      const step = overlay && !patches ? Template.SHREAD_SIZE : 1;
+      const step = overlay && !shader && !patches ? Template.SHREAD_SIZE : 1;
       const options = { step, ...overlay?.prepare(chunk, image, server, patches) };
       // Run an uninterrupted scan in the worker. The page fallback still
       // yields every few milliseconds, on whole dot boundaries.
