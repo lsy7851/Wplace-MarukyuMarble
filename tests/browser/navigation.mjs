@@ -54,7 +54,10 @@ test('OpenURL uses the current tab, including zero latitude and longitude', asyn
   await enter(page, [1024, 1024, 0, 0]);
   const target = 'https://wplace.live/?lat=0&lng=0&zoom=13.62';
   await page.route(target, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Map</title>' })
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><title>Map</title>',
+    })
   );
   await Promise.all([page.waitForURL(target), page.locator('#bm-button-flyto').click()]);
   assert.equal(page.context().pages().length, 1);

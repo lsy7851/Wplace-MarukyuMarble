@@ -14,7 +14,7 @@ test('a Wplace subdomain keeps map and pixel controls clickable alongside the ov
   const url = 'https://app.wplace.live/';
   await page.route(url, (route) =>
     route.fulfill({
-      contentType: 'text/html',
+      contentType: 'text/html; charset=utf-8',
       body: `<!doctype html><style>
       #map { position: fixed; inset: 0; z-index: 40; }
       .selected-pixel { position: absolute; right: 1em; bottom: 1em; }

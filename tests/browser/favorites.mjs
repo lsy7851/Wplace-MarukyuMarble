@@ -181,7 +181,7 @@ test('OpenURL restores a favorite zoom and keeps the default for legacy records'
   }, key);
   await page.route('https://wplace.live/?lat=**', (route) =>
     route.fulfill({
-      contentType: 'text/html',
+      contentType: 'text/html; charset=utf-8',
       body: '<!doctype html><body><div id="map"><canvas class="maplibregl-canvas"></canvas></div></body>',
     })
   );
