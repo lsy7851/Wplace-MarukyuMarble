@@ -62,16 +62,25 @@ export function useTemplateRenderer() {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
-    // Draw base tile from server
+    // Keep the 3× output, but read the untouched board at its native size.
+    // A nonstandard source can cover different subpixels within a single cell.
+    let server;
     const baseBitmap = await createImageBitmap(tileBlob);
     try {
       ctx.drawImage(baseBitmap, 0, 0, canvas.width, canvas.height);
+      if (baseBitmap.width === tileSize && baseBitmap.height === tileSize) {
+        const sample = new OffscreenCanvas(tileSize, tileSize);
+        const board = sample.getContext('2d', { willReadFrequently: true });
+        board.drawImage(baseBitmap, 0, 0);
+        server = board.getImageData(0, 0, tileSize, tileSize);
+        sample.width = 0;
+      } else {
+        server = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      }
     } finally {
       baseBitmap.close();
     }
 
-    // Snapshot the original pixels once for progress, diagnostics and crosshairs.
-    const server = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const errorMap = createErrorMap();
     const progress = new Map();
     for (const { template, tileKey, coords } of matchingTemplates) {

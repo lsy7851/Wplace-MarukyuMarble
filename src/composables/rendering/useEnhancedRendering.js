@@ -43,8 +43,8 @@ export function useEnhancedRendering(settings) {
     if (!disabled.size && !enhanced.size && !enhanceWrongColors) return null;
 
     const { width, height, data } = image;
-    // A worker has one board pixel per site pixel. The legacy compositor
-    // already expanded the board to the same resolution as the dots.
+    // Native samples span a 3×3 cell. Nonstandard composite tiles retain
+    // one board sample per subpixel.
     const scale = (Template.TILE_SIZE * Template.SHREAD_SIZE) / server.width;
     const dx = coords.pixelX * Template.SHREAD_SIZE;
     const dy = coords.pixelY * Template.SHREAD_SIZE;

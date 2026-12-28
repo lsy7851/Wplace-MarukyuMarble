@@ -3,6 +3,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
 
+test('composition samples native board pixels and keeps the 3x image and nonstandard fallback', async (t) => {
+  const page = await extension(t);
+  let board = await png(page, 1000, 1000, 'white', [[999, 999, 'black']]);
+  await mockTiles(page, () => board);
+  await upload(page, await png(page, 2, 1, 'black'), [11, 12, 998, 999]);
+  await page.evaluate(() => {
+    const proto = Object.getPrototypeOf(new OffscreenCanvas(1, 1).getContext('2d'));
+    const read = proto.getImageData;
+    window.boardReads = [];
+    proto.getImageData = function (...args) {
+      if (this.canvas.width >= 1000) window.boardReads.push(args.slice(2, 4));
+      return read.apply(this, args);
+    };
+  });
+  const points = [[2994, 2997], [2995, 2998], [2999, 2999]];
+  assert.deepEqual(await tile(page, 11, 12, points), {
+    width: 3000,
+    samples: [[255, 255, 255, 255], [0, 0, 0, 255], [0, 0, 0, 255]],
+  });
+  assert.match(await page.locator('#bm-mini-tracker').innerText(), /1 \/ 2 pixels/);
+  board = await png(page, 500, 500, 'white');
+  assert.equal((await tile(page, 11, 12)).width, 3000);
+  assert.match(await page.locator('#bm-mini-tracker').innerText(), /0 \/ 2 pixels/);
+  assert.deepEqual(await page.evaluate(() => window.boardReads), [[1000, 1000], [3000, 3000]]);
+});
+
 test('the error map marks correct and incorrect pixels without changing progress', async (t) => {
   const page = await extension(t);
   await mockTiles(
