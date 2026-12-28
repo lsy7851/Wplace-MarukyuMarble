@@ -35,19 +35,28 @@ export function createSampleCache(maxCanvases) {
     return entry.sample;
   }
 
+  function canCache(coords) {
+    return visible.has(`${coords.tileX},${coords.tileY}`);
+  }
+
   function put(name, coords, sample) {
     const tile = `${coords.tileX},${coords.tileY}`;
     // The viewport may have changed while the PNG was decoding.
     if (!visible.has(tile)) return;
     remove(name);
-    const size = sample.image.data.byteLength;
+    const { data, indices, width, height } = sample.image;
+    let size = data.byteLength + (indices?.byteLength ?? 0);
     if (samples.size >= MAX_ENTRIES || bytes + size > limit) return;
-    // At most another 256 KiB per 4 MiB of admitted RGBA samples. Allocate
-    // history only for a single, losslessly restorable layer on this canvas.
-    if (sample.trackChanges) sample.states = new Uint8Array(Math.ceil(size / 16));
+    // Optional change history competes for the same budget. If it does not
+    // fit we can still reuse the sample to restore the complete overlay.
+    const history = Math.ceil((width * height) / 4);
+    if (sample.trackChanges && bytes + size + history <= limit) {
+      sample.states = new Uint8Array(history);
+      size += history;
+    }
     samples.set(name, { tile, sample, bytes: size });
     bytes += size;
   }
 
-  return { resize, get, put };
+  return { resize, get, put, canCache };
 }

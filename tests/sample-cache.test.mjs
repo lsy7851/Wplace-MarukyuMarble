@@ -7,7 +7,7 @@ import { CANVAS_TILE_LIMIT } from '../src/utils/renderingOptions.js';
 
 const coords = (tileX) => ({ tileX, tileY: 0 });
 const viewport = (n) => Array.from({ length: n }, (_, i) => `${i},0`);
-const image = (byteLength) => ({ image: { data: { byteLength } } });
+const image = (byteLength) => ({ image: { width: 1000, height: 1000, data: { byteLength } } });
 const full = image(4_000_000);
 
 test('the sample budget follows visible canvases up to 20 even in independent-only mode', () => {
@@ -53,4 +53,24 @@ test('both bytes and entry count bound overlapping small chunks', () => {
   for (let i = 0; i <= 128; i++) cache.put(i, coords(0), tiny);
   assert.equal(cache.get(127), tiny);
   assert.equal(cache.get(128), undefined);
+});
+
+test('the palette, indices and optional two-bit history all count against the same limit', () => {
+  const cache = createSampleCache(CANVAS_TILE_LIMIT.max);
+  cache.resize(viewport(1));
+  const large = { ...image(4_000_000), trackChanges: true };
+  cache.put('large', coords(0), large);
+  assert.equal(cache.get('large'), large);
+  assert.equal(large.states, undefined);
+  cache.resize([]);
+  cache.resize(viewport(1));
+  const indexed = { ...image(120), trackChanges: true };
+  indexed.image.indices = { byteLength: 1_000_000 };
+  cache.put('indexed', coords(0), indexed);
+  assert.equal(cache.get('indexed').states.byteLength, 250_000);
+  const remaining = 4 * 1024 ** 2 - 1_250_120;
+  cache.put('too big', coords(0), image(remaining + 1));
+  assert.equal(cache.get('too big'), undefined);
+  cache.put('fit', coords(0), image(remaining));
+  assert.ok(cache.get('fit'));
 });

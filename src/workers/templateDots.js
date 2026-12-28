@@ -1,5 +1,31 @@
 // SPDX-License-Identifier: MPL-2.0
 
+// Most Wplace art uses a small palette. Keep alpha in the key so this is
+// lossless even for imported art. Photos can always keep the original RGBA.
+export function indexColors(image) {
+  const { width, height, data } = image;
+  if (width * height < 1024) return image;
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
+  const palette = new Uint32Array(256);
+  // Linear probing at up to 25% occupancy avoids a Map lookup for every
+  // pixel. Slots hold index + 1 so zero can mean empty, even for clear RGBA.
+  const slots = new Uint16Array(1024);
+  const indices = new Uint8Array(pixels.length);
+  let count = 0;
+  for (let i = 0; i < pixels.length; i++) {
+    const color = pixels[i];
+    let slot = Math.imul(color, 0x9e3779b1) >>> 22;
+    while (slots[slot] && palette[slots[slot] - 1] !== color) slot = (slot + 1) & 1023;
+    if (!slots[slot]) {
+      if (count === palette.length) return image;
+      palette[count] = color;
+      slots[slot] = ++count;
+    }
+    indices[i] = slots[slot] - 1;
+  }
+  return { width, height, indices, data: new Uint8ClampedArray(palette.slice(0, count).buffer) };
+}
+
 // A normal tile contains exactly one possible RGBA dot per 3×3 cell.
 // Archives and #deface checkerboards may also have pixels between dots.
 // Prove that a round trip is lossless before discarding any subpixels.
@@ -46,7 +72,8 @@ export function expandDots(dots, { x = 0, y = 0, width, height } = dots) {
     const row = (line * 3 + 1) * image.width;
     let index = (y + line) * dots.width + x;
     for (let i = row + 1; i < row + image.width; i += 3) {
-      pixels[i] = source[index++];
+      pixels[i] = source[dots.indices ? dots.indices[index] : index];
+      index++;
     }
   }
   return image;
@@ -57,7 +84,7 @@ export function expandDots(dots, { x = 0, y = 0, width, height } = dots) {
 // them only when the board there is empty. Never retain the board itself.
 export function changedDots(sample, server, coords, radius, previous, id) {
   const { image, states } = sample;
-  const { width, height, data } = image;
+  const { width, height, data, indices } = image;
   const compare = previous !== undefined && previous === sample.revision;
   let left = width,
     top = height,
@@ -67,7 +94,7 @@ export function changedDots(sample, server, coords, radius, previous, id) {
   for (let y = 0; y < height; y++) {
     let j = ((coords.pixelY + y) * server.width + coords.pixelX) * 4;
     for (let x = 0; x < width; x++, index++, j += 4) {
-      const i = index * 4;
+      const i = (indices ? indices[index] : index) * 4;
       const state =
         server.data[j + 3] < 64
           ? 0

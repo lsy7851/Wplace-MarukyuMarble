@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedDots, compactDots, expandDots } from '../src/workers/templateDots.js';
+import { changedDots, compactDots, expandDots, indexColors } from '../src/workers/templateDots.js';
 
 // The worker helpers only need the packed RGBA storage of ImageData.
 globalThis.ImageData = class {
@@ -76,4 +76,17 @@ test('a compact sample can restore a rectangular subset without shifting rows', 
     expected.data.set(dots.data.slice(start, start + 16), row * 16);
   }
   assert.deepEqual(compactDots(patch), expected);
+});
+
+test('256 distinct alpha values survive indexing and a 257th color retains the original RGBA', () => {
+  const dots = new ImageData(64, 32);
+  for (let i = 0; i < dots.width * dots.height; i++) dots.data[4 * i + 3] = i % 256;
+  const indexed = indexColors(dots);
+  assert.equal(indexed.indices.byteLength, 2048);
+  assert.equal(indexed.data.byteLength, 1024);
+  assert.deepEqual(expandDots(indexed), expandDots(dots));
+  const region = { x: 19, y: 7, width: 3, height: 11 };
+  assert.deepEqual(expandDots(indexed, region), expandDots(dots, region));
+  dots.data[4] = 1;
+  assert.equal(indexColors(dots), dots);
 });

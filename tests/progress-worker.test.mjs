@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, mockTiles, png, tile, upload } from './extension.mjs';
 import { installCanvasMap } from './canvas-map.mjs';
-import { trackProgressWorker } from './progress-worker.mjs';
+import { trackProgressWorker, trackTemplateDecodes } from './progress-worker.mjs';
 
 const coords = [1024, 1024, 0, 0];
 
@@ -167,16 +167,7 @@ test('the worker reuses template pixels only when smart caching is enabled', asy
   await upload(page, await png(page, 1, 1, 'white'), coords);
   await read();
   await progress('1 / 1 pixels');
-  const [worker] = page.workers();
-  await worker.evaluate(() => {
-    const decode = self.createImageBitmap.bind(self);
-    self.widths = [];
-    self.createImageBitmap = async (...args) => {
-      const image = await decode(...args);
-      self.widths.push(image.width);
-      return image;
-    };
-  });
+  const worker = await trackTemplateDecodes(page);
   setBoard(black);
   await read();
   await progress('0 / 1 pixels');

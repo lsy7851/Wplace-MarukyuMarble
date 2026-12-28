@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, mockTiles, png, tile, upload } from './extension.mjs';
 import { installCanvasMap } from './canvas-map.mjs';
-import { trackProgressWorker } from './progress-worker.mjs';
+import { trackProgressWorker, trackTemplateDecodes } from './progress-worker.mjs';
 
 const coords = [1024, 1024, 2, 3];
 
@@ -168,12 +168,13 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
   };
   const cached = await configured(t, settings);
   const uncached = await configured(t, { ...settings, mmSmartCacheEnabled: false });
-  const template = await png(cached, 25, 5, null, [
+  // Large enough to take the indexed-color path, with two black alphas.
+  const template = await png(cached, 65, 17, null, [
     [0, 0, 'black'],
     [8, 2, 'black'],
     [12, 2, 'black'],
     [17, 2, 'rgba(0,0,0,0.5)'],
-    [24, 4, 'white'],
+    [64, 16, 'white'],
   ]);
   let board;
   for (const page of [cached, uncached]) {
@@ -191,7 +192,7 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
       const ctx = window.mmmap.canvases()[0].canvas.getContext('2d');
       return {
         stats: window.progressWorker.results.at(-1),
-        rgba: [...ctx.getImageData(0, 0, 90, 27).data],
+        rgba: [...ctx.getImageData(0, 0, 204, 63).data],
       };
     });
   };
@@ -202,8 +203,8 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
     [left],
     [left, [13, 5, 'white']],
     [left, [13, 5, 'red']],
-    [left, [26, 7, 'white']],
-    [left, [26, 7, 'white'], [2, 3, 'black']],
+    [left, [66, 19, 'white']],
+    [left, [66, 19, 'white'], [2, 3, 'black']],
     [],
   ];
   for (const [i, pixels] of boards.entries()) {
@@ -211,8 +212,30 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
     assert.deepEqual(await capture(cached, i), await capture(uncached, i), 'board ' + i);
   }
   const bytes = await cached.evaluate(() => window.progressWorker.patchBytes);
-  assert.ok(bytes[1] > 0 && bytes[1] < 25 * 5 * 36);
+  assert.ok(bytes[1] > 0 && bytes[1] < 65 * 17 * 36);
   assert.equal(bytes[4], 0, 'unchanged classifications do not require another texture upload');
+});
+
+test('overlaps reuse regular dots while preserving noncentral checkerboard pixels', async (t) => {
+  const page = await configured(t);
+  let board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => board);
+  await page.evaluate(installCanvasMap);
+  await upload(page, await png(page, 4, 2, 'black'), coords);
+  await upload(page, await png(page, 7, 1, null, [[6, 0, '#deface']]), coords, 'marker.png');
+  await page.waitForFunction(() => window.mmmap.canvases().length === 1);
+  await tile(page, 1024, 1024);
+  await page.waitForFunction(() => window.progressWorker.results.length === 1);
+  const worker = await trackTemplateDecodes(page);
+  board = await png(page, 1000, 1000, 'black');
+  await tile(page, 1024, 1024);
+  await page.waitForFunction(() => window.progressWorker.results[1]?.some((s) => s.painted === 8));
+  assert.deepEqual(await worker.evaluate(() => self.widths), [1000, 21]);
+  const alphas = await page.evaluate(() => {
+    const ctx = window.mmmap.canvases()[0].canvas.getContext('2d');
+    return [...ctx.getImageData(24, 9, 3, 3).data].filter((_, i) => i % 4 === 3);
+  });
+  assert.deepEqual(alphas, [32, 0, 32, 0, 32, 0, 32, 0, 32]);
 });
 
 test('dropping a warm worker reply forces a full repair before the next partial update', async (t) => {

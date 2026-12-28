@@ -52,10 +52,10 @@ export function usePixelProgress() {
     const center = Math.floor(step / 2);
     const boardStep = server.width / Template.TILE_SIZE;
     const boardCenter = Math.floor(boardStep / 2);
-    const pixels = image.data;
+    const { data: pixels, indices } = image;
     // Look up repeated palette colors by packed RGB. Limit extra entries for
     // photos while still reporting every color in the public breakdown.
-    const palette = new Map();
+    const palette = indices ? [] : new Map();
     let previous = -1,
       entry;
 
@@ -68,7 +68,8 @@ export function usePixelProgress() {
         const gx = px * boardStep + boardCenter;
         if (gx < 0 || gx >= server.width) continue;
 
-        const i = (y * image.width + x) * 4;
+        const pos = y * image.width + x;
+        const i = (indices ? indices[pos] : pos) * 4;
         if (pixels[i + 3] < 64) continue;
         const r = pixels[i],
           g = pixels[i + 1],
@@ -78,7 +79,7 @@ export function usePixelProgress() {
         const rgb = (r << 16) | (g << 8) | b;
         if (rgb !== previous) {
           previous = rgb;
-          entry = palette.get(rgb);
+          entry = indices ? palette[i >> 2] : palette.get(rgb);
           if (!entry) {
             const key = `${r},${g},${b}`;
             const color = (stats.colorBreakdown[key] ??= {
@@ -90,7 +91,8 @@ export function usePixelProgress() {
               firstMissingPixel: null,
             });
             entry = { key, color };
-            if (palette.size < 128) palette.set(rgb, entry);
+            if (indices) palette[i >> 2] = entry;
+            else if (palette.size < 128) palette.set(rgb, entry);
           }
         }
         const { key, color } = entry;

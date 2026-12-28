@@ -3,7 +3,7 @@
 import { sampleTemplate, usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
 import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
 import { createSampleCache } from '@/workers/sampleCache.js';
-import { changedDots, compactDots, expandDots } from '@/workers/templateDots.js';
+import { changedDots, compactDots, expandDots, indexColors } from '@/workers/templateDots.js';
 
 if (typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') {
   throw new Error('Image decoding is unavailable in this worker');
@@ -23,20 +23,22 @@ async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) 
     const patch = region && { ...region, image: expandDots(cached.image, region) };
     return { image: cached.image, patch };
   }
-  if (cached?.dots) return { image: expandDots(cached.image) };
+  if (cached?.dots) {
+    return { image: cached.image, patch: { x: 0, y: 0, image: expandDots(cached.image) } };
+  }
 
   const image = await sampleTemplate(chunk, !!effects);
+  if (!samples.canCache(chunk.coords)) return { image };
   const original = effects ? compactDots(image) : image;
-  if (original) {
-    const sample = {
-      image: original,
-      dots: !!effects,
-      trackChanges: !!effects && chunks.length === 1,
-    };
-    samples.put(name, chunk.coords, sample);
-    if (sample.states) changedDots(sample, server, chunk.coords, radius, undefined, id);
-  }
-  return { image };
+  if (!original) return { image };
+  const sample = {
+    image: indexColors(original),
+    dots: !!effects,
+    trackChanges: !!effects && chunks.length === 1,
+  };
+  samples.put(name, chunk.coords, sample);
+  if (sample.states) changedDots(sample, server, chunk.coords, radius, undefined, id);
+  return { image: sample.image, patch: effects ? { x: 0, y: 0, image } : undefined };
 }
 
 // Keep the board in the worker. Only transfer transparent overlay pixels
