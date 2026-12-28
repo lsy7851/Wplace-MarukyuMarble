@@ -9,8 +9,8 @@ import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { refreshBoard, useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useBoardObservations } from '@/composables/rendering/useBoardObservations.js';
 import { createTileRoutes } from '@/composables/rendering/tileRoutes.js';
+import { createTemplateLayers } from '@/composables/rendering/shaderLayers.js';
 import {
-  createCanvasLayers,
   indexTemplateTiles,
   pixelLayer,
   visibleTiles,
@@ -181,7 +181,10 @@ export function useMapLibreRenderer() {
     sourcedata: checkReplacement,
     idle: checkReplacement,
     'style.load': styleChanged,
-    webglcontextrestored: styleChanged,
+    webglcontextrestored() {
+      layers?.restore?.();
+      styleChanged();
+    },
     remove: disconnect,
   };
 
@@ -208,7 +211,7 @@ export function useMapLibreRenderer() {
     disconnect();
     map = window.mmmap;
     if (!MAP_METHODS.every((method) => typeof map?.[method] === 'function')) return;
-    layers = createCanvasLayers(map, db, fallback, boards.replay);
+    layers = createTemplateLayers(map, db, fallback, boards.replay);
     routes = createTileRoutes(map, boards.discard);
     for (const [name, handler] of Object.entries(events)) map.on(name, handler);
     return reload(explicit);
