@@ -3,6 +3,7 @@
 import { sampleTemplate, usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
 import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
 import { createSampleCache } from '@/workers/sampleCache.js';
+import { compactDots, expandDots } from '@/workers/templateDots.js';
 
 if (typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') {
   throw new Error('Image decoding is unavailable in this worker');
@@ -13,14 +14,13 @@ const { measureTile } = usePixelProgress();
 const samples = createSampleCache(CANVAS_TILE_LIMIT.max);
 
 async function cachedTemplate(chunk, full) {
-  // Full-resolution patches may be edited and transferred, so they cannot
-  // share a buffer with the read-only progress sample cache.
-  if (full) return sampleTemplate(chunk, true);
   const name = `${chunk.id}:${chunk.key}`;
   const cached = samples.get(name);
-  if (cached) return cached;
-  const image = await sampleTemplate(chunk);
-  samples.put(name, chunk.coords, image);
+  if (cached && !full) return cached.image;
+  if (cached?.dots) return expandDots(cached.image);
+  const image = await sampleTemplate(chunk, full);
+  const original = full ? compactDots(image) : image;
+  if (original) samples.put(name, chunk.coords, { image: original, dots: full });
   return image;
 }
 

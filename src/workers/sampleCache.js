@@ -32,17 +32,17 @@ export function createSampleCache(maxCanvases) {
     if (!entry) return;
     samples.delete(name);
     samples.set(name, entry);
-    return entry.image;
+    return entry.sample;
   }
 
-  function put(name, coords, image) {
+  function put(name, coords, sample) {
     const tile = `${coords.tileX},${coords.tileY}`;
     // The viewport may have changed while the PNG was decoding.
     if (!visible.has(tile)) return;
     remove(name);
-    const size = image.data.byteLength;
+    const size = sample.image.data.byteLength;
     if (samples.size >= MAX_ENTRIES || bytes + size > limit) return;
-    samples.set(name, { tile, image, bytes: size });
+    samples.set(name, { tile, sample, bytes: size });
     bytes += size;
   }
 

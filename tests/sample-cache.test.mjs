@@ -7,7 +7,7 @@ import { CANVAS_TILE_LIMIT } from '../src/utils/renderingOptions.js';
 
 const coords = (tileX) => ({ tileX, tileY: 0 });
 const viewport = (n) => Array.from({ length: n }, (_, i) => `${i},0`);
-const image = (byteLength) => ({ data: { byteLength } });
+const image = (byteLength) => ({ image: { data: { byteLength } } });
 const full = image(4_000_000);
 
 test('the sample budget follows visible canvases up to 20 even in independent-only mode', () => {
