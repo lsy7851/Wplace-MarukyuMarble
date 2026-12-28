@@ -78,23 +78,23 @@ tar -xzf "$maplibre_dir/maplibre-gl-5.21.1.tgz" -C "$maplibre_dir"
 MAPLIBRE_DIST="$maplibre_dir/package/dist" pnpm test:maplibre
 ```
 
-The tests read rendered pixels across a four-tile seam at two pixel ratios, move the camera,
-replace the style, cover templates with a hover layer and update diagnostics while a board
-response is delayed. They also check mixed rendering, per-coordinate requests and the
-transition to independent canvases when one board response is delayed. They use local tiles.
-The extension uses the map already running on Wplace.
+The tests run Canvas 2D and WebGL 2 on the same local tiles. They read pixels across
+a four-tile seam at two pixel ratios, move the camera, replace the style, cover templates
+with a hover layer and update diagnostics during a delayed board response. They also
+switch renderers in Settings, check that mixed views keep their tile assignments and
+verify pause, resume, rejected layers, worker cleanup and WebGL context recovery.
 
 After building Chrome, run the focused tests for preferences, tile assignment, crossing
 the 12-tile boundary, color filters, crosshairs, error markers, overlapping templates,
 cache reuse, pause, resume and cleanup.
 
 ```bash
-node --test tests/unit/rendering-options.test.mjs tests/unit/tile-routes.test.mjs
-node --test --experimental-test-isolation=none tests/browser/rendering-options.mjs tests/browser/canvas.mjs tests/browser/canvas-effects.mjs
+node --test tests/unit/rendering-options.test.mjs tests/unit/performance-settings.test.mjs tests/unit/tile-routes.test.mjs
+node --test --experimental-test-isolation=none tests/browser/rendering-options.mjs tests/browser/preference-writes.mjs tests/browser/canvas.mjs tests/browser/canvas-effects.mjs
 ```
 
-See the [rendering decision](./RENDERING.md) for the comparison
-of one, two and separate per-feature canvases.
+See the [renderer settings](./RENDERING.md#template-rendering-settings) and the
+[offline shader comparison](./WEBGL_COMPARISON.md) for the trade-offs.
 
 ### Progress worker checks
 
@@ -113,8 +113,8 @@ worker reply after reload.
 
 The first matching tile starts one worker bundled into `vue-app.js`. It receives compressed
 PNGs and returns counts. For visible tiles with crosshairs or an error map, it also transfers
-transparent patches to the template canvas. Smart Cache allows up to 4 MiB per active
-independent canvas, capped at 80 MiB and 128 template chunks across the worker. This
+transparent patches to Canvas 2D or mask updates to WebGL 2. Smart Cache allows up to
+4 MiB per active independent tile, capped at 80 MiB and 128 template chunks across the worker. This
 budget includes the color tables, pixel data and optional change history. See
 [worker sample reuse](RENDERING.md#worker-sample-reuse) for the policy and measurements.
 Full-resolution patches use separate temporary buffers. Reloading templates, pausing or

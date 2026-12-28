@@ -1,58 +1,61 @@
-# Stage 3 rendering decision
+# Template rendering
 
-> **WebGL experiment C.** This branch draws eligible independent tiles in
-> one MapLibre custom layer using 8-bit indices and an RGBA8 palette at board resolution.
-> Tiles with more than 256 distinct RGBA values use RGBA8 directly.
-> It reconstructs the 3×3 dot pattern and effects in the shader. The display
-> limit still counts tile coordinates. Saved PNGs and the overflow policy
-> are unchanged. The canvas path below remains the baseline and fallback.
-> See the [offline comparison of A, B and C](./WEBGL_COMPARISON.md) for
-> the tested commits, timings, memory measurements and image differences.
-
-Each independent tile uses **one MapLibre canvas**. This keeps the template,
-crosshairs and error indicators together above `pixel-art-layer`. The board PNG
-passes through to Wplace unchanged on this path. The extension places its layers
-below the next host layer, so the host's hover and hotspot indicators stay visible.
-
-When the board changes, the progress worker classifies the original server pixels
-and returns transparent patches with the counts. The renderer keeps the same canvas
-and updates the texture at most once per changed tile. It skips full-resolution patches
-for offscreen tiles and replays a recent board on re-entry. Template edits and
-display options can use the last observed board without requesting it again.
-Explicit refresh and resume still request fresh tiles.
+Both independent renderers draw templates, crosshairs and error indicators above
+`pixel-art-layer` and below the host's hover and hotspot indicators. They leave the
+board PNG unchanged. Progress uses the original board pixels in either renderer.
 
 ## Template rendering settings
 
-**Settings → Template Rendering** controls how the extension displays templates. All modes
-use the same 1,000 × 1,000 board pixels and 3,000 × 3,000 template resolution. Overlapping
-templates at the same board coordinate count as one tile.
+Open **Settings → Template Rendering**. Choose a mode and an **Independent renderer**,
+then select **Apply Settings**. The limit counts board coordinates, even when multiple
+templates overlap or share one GPU layer.
+
+- **Canvas 2D (A)** is the default for new installations and existing settings without
+  a renderer preference. Each independent tile uses one 3,000 × 3,000 MapLibre canvas.
+  The progress worker returns transparent patches to update the affected areas. This
+  renderer displayed simple templates sooner in the [offline comparison](./WEBGL_COMPARISON.md).
+- **WebGL 2 (C)** uses one MapLibre custom layer for eligible tiles. Each tile stores
+  8-bit indices and an RGBA8 palette at board resolution, or full RGBA8 if it has more
+  than 256 distinct colors including alpha. The shader reconstructs the 3 × 3 dot pattern
+  and draws effects from a mask. This reduced memory use and sped up full updates with
+  effects in the same tests. Tilted views can differ slightly from Canvas 2D.
+
+WebGL uses Canvas 2D for individual tiles with non-center subpixels or overlapping
+chunks with crosshairs. It also uses Canvas 2D if custom layers, WebGL 2 or texture
+workers are unavailable, or if the map uses terrain or a non-Mercator projection.
+These fallbacks preserve the selected renderer. Saved template PNGs stay unchanged.
+
+Switching the renderer releases the previous layers and replays diagnostics from
+recent board images. The switch alone keeps each tile's assignment and requires no
+new board requests. During **Pause** the display stays frozen until **Resume**.
+Explicit refresh and resume still request fresh tiles.
 
 | Mode | Behavior |
 | --- | --- |
-| Automatic (default) | Keep up to 12 independent canvases. Choose any whole number from 1 to 20. Extra visible tiles use local raster composition. |
-| Independent canvases only | Keep a canvas for every visible tile regardless of the saved limit. This requires MapLibre canvas support and can use substantial memory. |
-| Composite only | Draw each matching template onto a local copy of its board tile. No independent layers are installed. |
+| Automatic (default) | Keep up to 12 independent tiles. Choose any whole number from 1 to 20. Extra visible tiles use local raster composition. |
+| Independent tiles only | Keep all visible template tiles separate from the board regardless of the saved limit. This can use substantial memory. |
+| Composite only | Draw each matching template onto a local copy of its board tile. The renderer selector is disabled and its value is preserved. |
 
 Automatic mode keeps independent tiles that remain in view. When space opens up, it first
 uses board tiles that already contain just the original pixels. If slots remain, it requests
-the originals of visible composited tiles. Each new canvas waits for its own board to load
+the originals of visible composited tiles. Each new overlay waits for its own board to load
 so two copies of the template do not appear together. MapLibre may reuse a composited tile
 when panning back into the area.
 
-For example, when a thirteenth tile appears at the default limit, the first twelve canvases
-stay attached. Only the new coordinate needs composition. If one of the twelve leaves and
-the thirteenth stays, the renderer restores that tile to an independent canvas. Each switch
+For example, when a thirteenth tile appears at the default limit, the first twelve tiles
+stay independent. Only the new coordinate needs composition. If one of the twelve leaves and
+the thirteenth stays, the renderer restores that tile to an independent overlay. Each switch
 invalidates cached output and pending results at that coordinate. Removing a template baked
 into the map may require a source refresh to clear MapLibre's offscreen textures.
 
-One full-size RGBA surface takes about 34 MiB before texture uploads and temporary buffers.
-Lowering the limit reduces the number of resident canvases. Compositing also needs memory
+One full-size Canvas 2D surface takes about 34 MiB before texture uploads and temporary buffers.
+Lowering the limit reduces the number of resident overlays. Compositing also needs memory
 while decoding, drawing and encoding tiles, so the limit does not bound total browser memory.
 The progress worker has a separate [sample budget](#worker-sample-reuse).
 
-If the map rejects canvas layers, Automatic uses local composition. Independent canvases only
-keeps the board unmodified and reports an installation error. Select Composite only to keep
-using templates on that map.
+If the selected renderer and any fallback cannot install independent layers, Automatic
+uses local composition. Independent tiles only keeps the board unmodified and reports
+the error. Try the other renderer or select Composite only to keep using templates.
 
 ### Panning across a limit
 
@@ -77,12 +80,12 @@ enabled. A new area or an evicted texture can require more requests on the live 
 
 With Smart Cache on, identical board PNGs already bypass progress work. When a board
 changes, the worker can reuse the original template pixels. The byte limit is
-`4 MiB × min(active independent canvases, 20)`, with at most 128 template chunks.
-For example, 12 canvases allow 48 MiB. The worker allocates samples on demand.
+`4 MiB × min(active independent tiles, 20)`, with at most 128 template chunks.
+For example, 12 independent tiles allow 48 MiB. The worker allocates samples on demand.
 Canvas surfaces, temporary patches, the GPU and compressed board responses have
 separate lifetimes and are outside this budget.
 
-- Moving a canvas offscreen releases its samples, even if no further PNG arrives.
+- Moving a tile offscreen releases its samples, even if no further PNG arrives.
   Disabling Smart Cache or switching entirely to composition releases all samples.
   The worker keeps admitted visible chunks when a scan exceeds the limit, avoiding
   repeated eviction of every chunk on the next pass.
@@ -92,17 +95,17 @@ separate lifetimes and are outside this budget.
 - For diagnostics, the first decode checks that only the centers of the 3×3 cells
   contain data. This allows lossless restoration from the 1× sample. A checkerboard
   or an imported image with other subpixels keeps the full decode path.
-- A single restorable chunk can also retain two bits per pixel for empty, matching
+- In Canvas 2D, a single restorable chunk can also retain two bits per pixel for empty, matching
   or other board paint. The history includes transparent cells where a nearby
   crosshair might land. The worker compares against the last result actually
   painted on this canvas. It restores changed areas from the original dots before
   adding the current crosshairs and error marks. This clears obsolete effects and
   avoids stacking translucent marks. The renderer skips the texture upload if the
   classifications are unchanged.
-- Overlaps still repaint in library order with a shared error map. The same full
+- Canvas 2D repaints overlaps in library order with a shared error map. The same full
   repair is safe after a dropped reply, on a new canvas, or when the optional
-  history does not fit. All paths keep the 3,000 × 3,000 canvas and calculate
-  progress against the unmodified board.
+  history does not fit. WebGL updates changed regions of its effect mask and reuses
+  the original template texture.
 
 ### Cost of a changed board
 
@@ -145,7 +148,13 @@ to 40 bytes. These transfers stay inside the browser. The final large MapLibre
 repeat stopped under system memory pressure, so the twelve-tile map figures
 above describe the indexed build before row splitting.
 
-## Alternatives
+## Earlier Canvas 2D experiments
+
+The remaining measurements compare the number of Canvas 2D layers in Stage 3.
+Here C means one canvas per feature. For the **WebGL 2 (C)** option in Settings,
+see the [later shader comparison](./WEBGL_COMPARISON.md).
+
+### Alternatives
 
 | Build | Measured commit | Attached canvases with all effects on four tiles |
 | --- | --- | ---: |
@@ -161,7 +170,7 @@ diagnostics on a second surface. C separates template dots, selected-color cross
 wrong-color crosses and the error map. A temporary per-template mask in C hides
 colors without erasing lower layers. Extra layers can be needed for overlaps.
 
-## Results
+### Results
 
 Median time in milliseconds from a board refresh to the expected WebGL markers,
 correct progress, loaded sources and a ready toggle. Rows use four tiles unless
@@ -203,7 +212,7 @@ and transferring a native-resolution error mask. At that setting A also rebuilds
 the template dots. A prioritizes lower memory use for the combined workload.
 Template-only timings were similar in all four builds.
 
-## What changes when zooming out
+### What changes when zooming out
 
 At the reference zoom and at pixel ratio 2, A, B and C matched each other
 exactly across 6.48 million sampled pixels. The largest channel difference
@@ -218,7 +227,7 @@ at least one channel. This can change edge colors. Applying nearest-neighbor
 minification in an isolated test reduced the maximum difference to one.
 The extension leaves the host's WebGL filters alone.
 
-## Method and limits
+### Method and limits
 
 - Apple M1, macOS, Chromium 151.0.7922.34, MapLibre GL JS 5.21.1,
   a 1200 × 720 map at pixel ratio 1 and zoom 13.55075. Production extension builds.
