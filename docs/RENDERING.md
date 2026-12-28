@@ -7,7 +7,7 @@ below the next host layer, so the host's hover and hotspot indicators stay visib
 
 When the board changes, the progress worker classifies the original server pixels
 and returns transparent patches with the counts. The renderer keeps the same canvas
-and updates the texture once per changed tile. It skips full-resolution patches
+and updates the texture at most once per changed tile. It skips full-resolution patches
 for offscreen tiles and replays a recent board on re-entry. Template edits and
 display options can use the last observed board without requesting it again.
 Explicit refresh and resume still request fresh tiles.
@@ -39,7 +39,7 @@ into the map may require a source refresh to clear MapLibre's offscreen textures
 One full-size RGBA surface takes about 34 MiB before texture uploads and temporary buffers.
 Lowering the limit reduces the number of resident canvases. Compositing also needs memory
 while decoding, drawing and encoding tiles, so the limit does not bound total browser memory.
-The progress worker's 32 MiB sample cache stays the same at every limit.
+The progress worker has a separate [sample budget](#worker-sample-reuse).
 
 If the map rejects canvas layers, Automatic uses local composition. Independent canvases only
 keeps the board unmodified and reports an installation error. Select Composite only to keep
@@ -63,6 +63,78 @@ viewport, the first 12 → 13 move took 363 ms with one request for the extra ti
 canvases remained attached. These are local timings on an Apple M1 with Chromium 151,
 MapLibre GL JS 5.21.1, 500 × 500 template pixels per coordinate, Smart Cache and all effects
 enabled. A new area or an evicted texture can require more requests on the live map.
+
+## Worker sample reuse
+
+With Smart Cache on, identical board PNGs already bypass progress work. When a board
+changes, the worker can reuse the original template pixels. The byte limit is
+`4 MiB × min(active independent canvases, 20)`, with at most 128 template chunks.
+For example, 12 canvases allow 48 MiB. The worker allocates samples on demand.
+Canvas surfaces, temporary patches, the GPU and compressed board responses have
+separate lifetimes and are outside this budget.
+
+- Moving a canvas offscreen releases its samples, even if no further PNG arrives.
+  Disabling Smart Cache or switching entirely to composition releases all samples.
+  The worker keeps admitted visible chunks when a scan exceeds the limit, avoiding
+  repeated eviction of every chunk on the next pass.
+- The worker stores a 1× sample for progress. For chunks of at least 1,024 pixels
+  with at most 256 distinct RGBA values, one byte per pixel indexes a lossless
+  color table. Other samples keep the original RGBA bytes.
+- For diagnostics, the first decode checks that only the centers of the 3×3 cells
+  contain data. This allows lossless restoration from the 1× sample. A checkerboard
+  or an imported image with other subpixels keeps the full decode path.
+- A single restorable chunk can also retain two bits per pixel for empty, matching
+  or other board paint. The history includes transparent cells where a nearby
+  crosshair might land. The worker compares against the last result actually
+  painted on this canvas. It restores changed areas from the original dots before
+  adding the current crosshairs and error marks. This clears obsolete effects and
+  avoids stacking translucent marks. The renderer skips the texture upload if the
+  classifications are unchanged.
+- Overlaps still repaint in library order with a shared error map. The same full
+  repair is safe after a dropped reply, on a new canvas, or when the optional
+  history does not fit. All paths keep the 3,000 × 3,000 canvas and calculate
+  progress against the unmodified board.
+
+### Cost of a changed board
+
+The following comparison ran the bundled workers in a single offline Chromium
+151 session on an Apple M1 with 16 GiB of memory. Each pass sent twelve changed
+1,000 × 1,000 board PNGs and the same 3,000 × 3,000 template PNG under twelve
+different tile keys. Effects were off. The table reports median round-trip time
+after warm-up and retained worker backing storage after garbage collection.
+It excludes map drawing. Each row used three fresh workers in rotated order,
+each with four timed passes.
+
+| Worker | 30 colors | Retained | 530 colors | Retained |
+| --- | ---: | ---: | ---: | ---: |
+| Original 32 MiB LRU (`b3125c2`) | 984.9 ms | 30.53 MiB | 1,695.3 ms | 30.53 MiB |
+| Current code with a fixed 32 MiB ceiling | 324.3 ms | 11.46 MiB | 1,501.1 ms | 30.53 MiB |
+| Adaptive ceiling (`982825d`) | 324.5 ms | 11.46 MiB | 1,387.9 ms | 45.79 MiB |
+
+The 30-color samples fit under either ceiling once indexed. At 530 colors the
+adaptive ceiling avoided four extra template decodes per pass, saving about
+7.5% in exchange for 15.26 MiB more retained data compared with the fixed
+ceiling on the same code. A separate 20-tile run stopped on a system memory
+pressure warning. The 20-canvas cap is a budget limit without a timing claim.
+
+### Map and effects
+
+Local MapLibre GL JS 5.21.1 tests used a 1,200 × 720 viewport at pixel ratio 1.
+With twelve full tiles and no effects, changing the capacity and admission policy
+alone reduced a full refresh from 1,104 to 787 ms across three paired runs. The
+worker retained 45.79 MiB instead of 30.53 MiB. With indexing (`8437dc9`, four
+paired runs), refresh time fell from 1,108 to 421 ms. The browser process group's
+median peak increase over the loaded map dropped from 2,148 to 1,497 MiB.
+
+With the error map and crosshairs enabled, the original worker skipped the cache.
+On twelve full tiles, indexing and partial updates retained 14.32 MiB and cut the
+one-pixel update from 231 to 64 ms. The browser group's peak increase was similar
+at 1,641 and 1,649 MiB. The final row-splitting change (`982825d`) matched 180
+paired pixel and progress checks. In a separate four-tile spot check it reduced
+a one-pixel update from 227 to 49 ms and the transferred buffers from 40,000,000
+to 40 bytes. These transfers stay inside the browser. The final large MapLibre
+repeat stopped under system memory pressure, so the twelve-tile map figures
+above describe the indexed build before row splitting.
 
 ## Alternatives
 

@@ -75,11 +75,13 @@ a page policy and simulate a timeout. The Firefox check verifies a worker reply 
 
 The first matching tile starts one worker bundled into `vue-app.js`. It receives compressed
 PNGs and returns counts. For visible tiles with crosshairs or an error map, it also transfers
-transparent patches to the template canvas. Smart Cache keeps up to 32 MiB of decoded
-progress samples in the worker, with a maximum of 128 entries. Full-resolution patches
-use separate buffers. Reloading the templates, pausing or disconnecting the map discards
-the samples. If the worker cannot start, fails or takes more than 10 seconds to reply,
-the page runs the same pixel checks in short batches.
+transparent patches to the template canvas. Smart Cache allows up to 4 MiB per active
+independent canvas, capped at 80 MiB and 128 template chunks across the worker. This
+budget includes the color tables, pixel data and optional change history. See
+[worker sample reuse](RENDERING.md#worker-sample-reuse) for the policy and measurements.
+Full-resolution patches use separate temporary buffers. Reloading templates, pausing or
+disconnecting the map discards the samples. If the worker cannot start, fails or takes
+more than 10 seconds to reply, the page runs the same pixel checks in short batches.
 
 In Automatic mode, tiles above the configured limit use local raster composition and
 count pixels during composition. The extension keeps compressed board responses for
