@@ -34,6 +34,10 @@ async function samplePixels(blob, isBoard, fullSize = false, prepare) {
   }
 }
 
+export function sampleBoard(blob, prepare) {
+  return samplePixels(blob, true, false, prepare);
+}
+
 export function sampleTemplate({ blob }, fullSize = false) {
   return samplePixels(blob, false, fullSize);
 }
@@ -128,9 +132,9 @@ export function usePixelProgress() {
   async function measureTile(
     blob,
     chunks,
-    { current = () => true, sample, yieldToMain = false, effects, prepare } = {}
+    { current = () => true, sample, yieldToMain = false, effects, board } = {}
   ) {
-    const board = await samplePixels(blob, true, false, prepare);
+    board ??= await sampleBoard(blob);
     const progress = new Map();
     const shader = effects?.shader;
     const overlay = effects && (shader ? createShaderMask : createOverlay)(effects, chunks.length);

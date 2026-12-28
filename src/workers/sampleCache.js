@@ -57,30 +57,46 @@ export function createSampleCache(maxCanvases) {
     return visible.has(`${coords.tileX},${coords.tileY}`);
   }
 
+  // Reserve all histories together after proving the chunks are disjoint.
+  // An eviction during an asynchronous decode invalidates the entire plan.
+  function track(plans) {
+    const pending = [];
+    let extra = 0;
+    for (const { name, sample, counterBytes = 0 } of plans) {
+      const entry = samples.get(name);
+      if (!entry || entry.sample !== sample) return false;
+      if (sample.states) continue;
+      const { width, height } = sample.image;
+      const history = Math.ceil((width * height) / 4);
+      extra += history + counterBytes;
+      if (bytes + extra > limit) return false;
+      pending.push({ entry, history, counterBytes });
+    }
+    for (const { entry, history, counterBytes } of pending) {
+      entry.sample.states = new Uint8Array(history);
+      if (counterBytes) entry.sample.bands = new Uint16Array(counterBytes / 2);
+      entry.bytes += history + counterBytes;
+    }
+    bytes += extra;
+    return true;
+  }
+
   function put(name, coords, sample) {
     const tile = `${coords.tileX},${coords.tileY}`;
     // The viewport may have changed while the PNG was decoding.
     if (!visible.has(tile)) return;
     remove(name);
-    const { data, indices, width, height } = sample.image;
-    let size = data.byteLength + (indices?.byteLength ?? 0);
+    const { data, indices } = sample.image;
+    const size = data.byteLength + (indices?.byteLength ?? 0);
     if (samples.size >= entries || bytes + size > limit) return;
-    // Optional change history competes for the same budget. If it does not
-    // fit we can still reuse the sample to restore the complete overlay.
-    const history = Math.ceil((width * height) / 4);
-    const counters = sample.counterBytes;
-    if (counters && bytes + size + history + counters <= limit) {
-      sample.bands = new Uint16Array(counters / 2);
-      size += counters;
-    }
-    if ((sample.trackChanges || sample.bands) && bytes + size + history <= limit) {
-      sample.states = new Uint8Array(history);
-      size += history;
-    }
     samples.set(name, { tile, sample, bytes: size });
     bytes += size;
+    // A single template can still patch its dots without counters.
+    const { counterBytes } = sample;
+    if (counterBytes && track([{ name, sample, counterBytes }])) return true;
+    if (sample.trackChanges) track([{ name, sample }]);
     return true;
   }
 
-  return { resize, get, put, canCache };
+  return { resize, get, put, canCache, track };
 }

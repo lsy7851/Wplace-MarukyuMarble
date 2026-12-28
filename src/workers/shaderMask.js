@@ -13,8 +13,8 @@ const BLOCKED = 32;
 
 // An overlapping stack without crosshairs only needs the highest priority
 // error at each coordinate. Its texture covers the entire board tile.
-export function createShaderMask(settings, count) {
-  const shared = count > 1 ? new Uint8Array(TILE * TILE) : null;
+export function createShaderMask(settings, count, partial = false) {
+  const shared = count > 1 && !partial ? new Uint8Array(TILE * TILE) : null;
   const patches = [];
   const errors = settings.errorMapEnabled;
   function patch(x, y, width, height, data) {
@@ -32,7 +32,8 @@ export function createShaderMask(settings, count) {
     for (const region of regions ?? [{ x: 0, y: 0, width: image.width, height: image.height }]) {
       const { x, y, width, height } = region;
       const data = shared ?? new Uint8Array(width * height);
-      if (!shared) patch(x, y, width, height, data);
+      if (partial) patch(x + pixelX, y + pixelY, width, height, data);
+      else if (!shared) patch(x, y, width, height, data);
       if (arms) {
         // A long arm can land on a transparent cell. Even a hidden source
         // dot blocks an arm at its center, just like the canvas compositor.

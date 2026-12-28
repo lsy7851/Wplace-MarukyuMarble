@@ -122,3 +122,29 @@ test('viewport updates also enforce a smaller share without changing the local t
   cache.put(4, coords(0), image(1));
   assert.equal(cache.get(4), undefined);
 });
+
+test('reserve subtile histories atomically, including rechecks after an eviction', () => {
+  const cache = createSampleCache(1);
+  const plans = ['a', 'b'].map((name) => ({
+    name,
+    sample: { image: { width: 8, height: 8, data: new Uint8Array(64) } },
+    counterBytes: 10,
+  }));
+  // Two images, two 16-byte histories and two 10-byte counters.
+  const bytes = 2 * (64 + 16 + 10);
+  cache.resize(viewport(1), { bytes: bytes - 1 });
+  for (const { name, sample } of plans) cache.put(name, coords(0), sample);
+  assert.equal(cache.track(plans), false);
+  assert.ok(plans.every(({ sample }) => !sample.states && !sample.bands));
+  cache.resize(viewport(1), { bytes });
+  assert.equal(cache.track(plans), true);
+  assert.equal(cache.track(plans), true);
+  assert.ok(
+    plans.every(({ sample }) => sample.states.length === 16 && sample.bands.byteLength === 10)
+  );
+  assert.ok(!cache.put('full', coords(0), image(1)));
+  cache.resize(viewport(1), { bytes: bytes - 1 });
+  assert.equal(cache.track(plans), false);
+  assert.equal(cache.get('a'), undefined);
+  assert.ok(cache.put('released', coords(0), image(bytes / 2 - 1)));
+});

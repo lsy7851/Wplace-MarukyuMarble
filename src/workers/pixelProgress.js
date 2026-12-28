@@ -2,10 +2,15 @@
 
 import { Template } from '@/models/Template.js';
 import { packRegions, readRegions } from '@/workers/boardRegions.js';
-import { sampleTemplate, usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
+import {
+  sampleBoard,
+  sampleTemplate,
+  usePixelProgress,
+} from '@/composables/rendering/usePixelProgress.js';
 import { crosshairPadding } from '@/composables/rendering/useEnhancedRendering.js';
 import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
 import { bandBytes, countBands } from '@/workers/progressBands.js';
+import { measureSubtiles, trackSubtiles } from '@/workers/subtileProgress.js';
 import { createSampleCache } from '@/workers/sampleCache.js';
 import { changedDots, compactDots, expandDots, indexColors } from '@/workers/templateDots.js';
 
@@ -21,7 +26,8 @@ async function loadSample(chunk, { effects, chunks }) {
   const shader = effects?.shader;
   // Offscreen progress samples have not been checked for noncentral pixels.
   const kind = shader ? 'mask' : effects ? 'dots' : 'plain';
-  const name = `${kind}:${chunk.id}:${chunk.key}`;
+  const single = chunks.length === 1;
+  const name = `${kind}:${single}:${chunk.id}:${chunk.key}`;
   let sample = samples.get(name);
   let original;
   if (!sample) {
@@ -29,8 +35,7 @@ async function loadSample(chunk, { effects, chunks }) {
     if (!samples.canCache(chunk.coords)) return { original };
     const dots = effects && !shader ? compactDots(original) : original;
     if (!dots) return { original };
-    const image = dots.indices ? dots : indexColors(dots);
-    const single = chunks.length === 1;
+    const image = dots.indices ? dots : indexColors(dots, single ? undefined : 0);
     sample = {
       image,
       trackChanges: single && !!effects,
@@ -40,7 +45,7 @@ async function loadSample(chunk, { effects, chunks }) {
   }
   // A single cold canvas can transfer the decoded original. Do not hold
   // multiple full-resolution decodes while validating a sparse layout.
-  return { sample, original: chunks.length === 1 ? original : undefined };
+  return { name, sample, original: single ? original : undefined };
 }
 
 function cachedTemplate(chunk, server, { id, previous, effects }, { sample, original }) {
@@ -48,7 +53,7 @@ function cachedTemplate(chunk, server, { id, previous, effects }, { sample, orig
   const shader = effects?.shader;
   const pad = shader ? 0 : crosshairPadding(effects, chunk);
   const { image, states, bands } = sample;
-  if (!states) {
+  if (!states || sample.grid) {
     if (!effects || shader) return { image };
     return { image, patches: [{ x: 0, y: 0, image: original ?? expandDots(image) }] };
   }
@@ -94,11 +99,15 @@ async function measure(job) {
       if (!loaded.sample?.cached) return;
     }
     const layout = packRegions(chunks, prepared, Template.TILE_SIZE);
-    if (layout) return readRegions(bitmap, layout, Template.TILE_SIZE);
+    if (!layout) return;
+    if (chunks.length > 1 && !trackSubtiles(chunks, prepared, samples)) return;
+    return readRegions(bitmap, layout, Template.TILE_SIZE);
   }
+  const pixels = await sampleBoard(board, prepare);
+  if (pixels instanceof Map && chunks.length > 1) return measureSubtiles(job, prepared, pixels);
   const sample = async (chunk, server) =>
     cachedTemplate(chunk, server, job, prepared.get(chunk) ?? (await loadSample(chunk, job)));
-  return measureTile(board, chunks, { prepare, sample, effects });
+  return measureTile(board, chunks, { board: pixels, sample, effects });
 }
 
 // Keep the board in the worker. Only transfer transparent overlay pixels

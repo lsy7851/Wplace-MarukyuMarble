@@ -82,6 +82,37 @@ export function expandDots(dots, { x = 0, y = 0, width, height } = dots) {
 // Two bits per site pixel distinguish empty, matching and other paint.
 // Include transparent template cells: a nearby crosshair can extend into
 // them only when the board there is empty. Never retain the board itself.
+function updateDot(data, indices, states, index, board, j) {
+  const i = (indices ? indices[index] : index) * 4;
+  const state =
+    board[j + 3] < 64
+      ? 0
+      : board[j] === data[i] && board[j + 1] === data[i + 1] && board[j + 2] === data[i + 2]
+        ? 1
+        : 2;
+  const shift = (index & 3) * 2;
+  const pos = index >> 2;
+  const diff = ((states[pos] >> shift) & 3) ^ state;
+  if (!diff) return false;
+  states[pos] ^= diff << shift;
+  return true;
+}
+
+export function changedBlock({ image, states }, server, coords, block) {
+  const { width, data, indices } = image;
+  const { stride, offset } = server;
+  let changed = false;
+  for (let y = block.y; y < block.y + block.height; y++) {
+    let index = y * width + block.x;
+    let j = (offset + (coords.pixelY + y) * stride + coords.pixelX + block.x) * 4;
+    const end = index + block.width;
+    for (; index < end; index++, j += 4) {
+      if (updateDot(data, indices, states, index, server.data, j)) changed = true;
+    }
+  }
+  return changed;
+}
+
 export function changedDots(sample, server, coords, pad, previous, id) {
   const { image, states } = sample;
   const { width, height, data, indices } = image;
@@ -100,20 +131,7 @@ export function changedDots(sample, server, coords, pad, previous, id) {
       right = -1;
     let j = (offset + (coords.pixelY + y) * stride + coords.pixelX) * 4;
     for (let x = 0; x < width; x++, index++, j += 4) {
-      const i = (indices ? indices[index] : index) * 4;
-      const state =
-        server.data[j + 3] < 64
-          ? 0
-          : server.data[j] === data[i] &&
-              server.data[j + 1] === data[i + 1] &&
-              server.data[j + 2] === data[i + 2]
-            ? 1
-            : 2;
-      const shift = (index & 3) * 2;
-      const pos = index >> 2;
-      const diff = ((states[pos] >> shift) & 3) ^ state;
-      if (!diff) continue;
-      states[pos] ^= diff << shift;
+      if (!updateDot(data, indices, states, index, server.data, j)) continue;
       if (!compare) continue;
       if (x < left) left = x;
       if (x > right) right = x;

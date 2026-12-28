@@ -212,3 +212,157 @@ test('overlap, repeated IDs, unusual boards, inadmissible samples and noncentral
     assert.deepEqual(result, reference);
   }
 });
+
+test('only changed subtiles move, in tile coordinates, and a missed reply restores all layers', async () => {
+  const tile = board();
+  const chunks = [chunk('one', 23, 15, 76, 76), chunk('two', 802, 941, 54, 59)];
+  const runner = worker();
+  await runner.viewport(['0,0']);
+  let id = 0;
+  async function observe(previous = id) {
+    const data = { id: ++id, previous, board: tile, chunks, effects: errors };
+    const result = await runner.measure(data);
+    assert.deepEqual(
+      result.progress,
+      (await worker().measure({ ...data, cacheEnabled: false })).progress
+    );
+    return result.patches
+      .filter((p) => p.partial)
+      .map(({ x, y, image }) => [x / 3, y / 3, image.width / 3, image.height / 3]);
+  }
+  const all = [
+    [23, 15, 76, 76],
+    [802, 941, 54, 59],
+  ];
+  assert.deepEqual(await observe(), all);
+  paint(tile, 10, 20, red);
+  assert.deepEqual(await observe(), []);
+  paint(tile, 63, 32, black);
+  assert.deepEqual(await observe(), [[32, 32, 32, 32]]);
+  paint(tile, 23, 15, red);
+  paint(tile, 855, 999, black);
+  assert.deepEqual(await observe(), [
+    [23, 15, 9, 17],
+    [832, 992, 24, 8],
+  ]);
+  paint(tile, 62, 32, red);
+  paint(tile, 64, 32, red);
+  assert.deepEqual(await observe(), [[32, 32, 64, 32]]);
+  assert.deepEqual(await observe(id - 1), all);
+  assert.deepEqual(await observe(), []);
+  await runner.viewport([]);
+  await runner.viewport(['0,0']);
+  assert.deepEqual(await observe(), all);
+});
+
+test('shared WebGL masks start complete and partial updates reconstruct the full result', async () => {
+  const runner = worker();
+  await runner.viewport(['0,0']);
+  const tile = board();
+  const chunks = [chunk('a', 51, 42, 45, 28), chunk('b', 920, 920, 80, 80)];
+  const effects = { ...errors, shader: true, showUnpaintedAsWrong: true };
+  const mask = new Uint8Array(1e6);
+  const changes = [
+    [63, 63, black],
+    [64, 63, red],
+    [975, 996, black],
+    [80, 66, red],
+    [0, 0, red],
+  ];
+  for (const [i, change] of changes.entries()) {
+    paint(tile, ...change);
+    const data = { id: i + 1, previous: i === 3 ? 1 : i, chunks, board: tile, effects };
+    const result = await runner.measure(data);
+    const reference = await worker().measure({ ...data, cacheEnabled: false });
+    assert.deepEqual(result.progress, reference.progress);
+    const expected = [
+      [0, 0, 1000, 1000],
+      [64, 42, 32, 22],
+      [960, 992, 32, 8],
+      [0, 0, 1000, 1000],
+      null,
+    ][i];
+    assert.deepEqual(
+      result.patches.map(({ x, y, image }) => [x, y, image.width, image.height]),
+      expected ? [expected] : []
+    );
+    for (const { x, y, image } of result.patches) {
+      for (let row = 0; row < image.height; row++) {
+        mask.set(
+          image.data.subarray(row * image.width, (row + 1) * image.width),
+          (y + row) * 1000 + x
+        );
+      }
+    }
+    assert.deepEqual(mask, reference.patches[0].image.data);
+  }
+});
+
+test('neighboring long arms and transparent dots survive clipped subtile repairs', async () => {
+  const runner = worker();
+  await runner.viewport(['0,0']);
+  const tile = board();
+  const a = chunk('arms', 17, 28, 105, 12);
+  a.blob.data.fill(0);
+  // Changes on either side of the 64 and 96 grid lines also affect
+  // transparent cells and arms whose origins lie beyond the output rect.
+  for (const x of [40, 51, 57, 63, 65, 74, 82, 94, 97, 106, 117])
+    paint(a.blob, (x - 17) * 3 + 1, 13, x === 74 ? red : black);
+  a.enhancedColors = ['0,0,0'];
+  a.disabledColors = ['255,0,0'];
+  const chunks = [a, chunk('b', 123, 28, 3, 12)];
+  const effects = {
+    enhanceWrongColors: true,
+    crosshairEnhancedSize: true,
+    crosshairRadius: 32,
+    crosshairBorder: true,
+    crosshairColor: { rgb: [47, 18, 250], alpha: 187 },
+  };
+  const restored = new Uint8ClampedArray(a.blob.data.length);
+  for (const [i, change] of [
+    [65, 32, red],
+    [63, 32, black],
+    [64, 32, red],
+    [97, 32, black],
+    [65, 32, black],
+    [64, 32, [0, 0, 0, 0]],
+  ].entries()) {
+    paint(tile, ...change);
+    const data = { id: i + 1, previous: i, chunks, board: tile, effects };
+    const result = await runner.measure(data);
+    const reference = await worker().measure({ ...data, cacheEnabled: false });
+    assert.deepEqual(result.progress, reference.progress);
+    for (const { image, x, y } of result.patches) {
+      if (x >= 123 * 3) continue;
+      for (let row = 0; row < image.height; row++) {
+        restored.set(
+          image.data.subarray(row * image.width * 4, (row + 1) * image.width * 4),
+          ((row + y - 28 * 3) * a.blob.width + x - 17 * 3) * 4
+        );
+      }
+    }
+    assert.deepEqual(restored, reference.patches[0].image.data);
+  }
+});
+
+test('a palette over 256 colors or insufficient space for history retains full calculations', async () => {
+  const photo = chunk('photo', 5, 5, 17, 17);
+  for (let i = 0; i < 257; i++)
+    paint(photo.blob, 3 * (i % 17) + 1, 3 * Math.floor(i / 17) + 1, [i % 256, i >> 8, 128, 255]);
+  for (const [first, bytes] of [
+    [photo, 4194304],
+    [chunk('a', 5, 5, 17, 17), 620],
+  ]) {
+    const runner = worker();
+    await runner.viewport(['0,0'], { bytes, entries: 2 });
+    const data = {
+      id: 1,
+      chunks: [first, chunk('b', 150, 140, 17, 17)],
+      board: board(),
+      effects: errors,
+    };
+    const result = await runner.measure(data);
+    assert.deepEqual(runner.reads, [[1000, 1000]]);
+    assert.deepEqual(result, await worker().measure({ ...data, cacheEnabled: false }));
+  }
+});
