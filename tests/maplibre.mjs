@@ -392,3 +392,80 @@ test('restoring a lost WebGL context repopulates the template and diagnostic tex
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
+
+async function trackTextureUploads(page) {
+  await page.evaluate(() => {
+    const gl = window.mmmap.getCanvas().getContext('webgl2');
+    const full = gl.texImage2D.bind(gl);
+    const partial = gl.texSubImage2D.bind(gl);
+    const trace = (window.uploads = { starts: 0, active: 0, art: [], flags: [], edits: [] });
+    window.Worker = class extends window.Worker {
+      constructor(url, options) {
+        super(url, options);
+        if (options?.name !== 'marukyu-textures') return;
+        trace.starts++;
+        trace.active++;
+        this.terminate = () => {
+          trace.active--;
+          super.terminate();
+        };
+      }
+    };
+    gl.texImage2D = (...args) => {
+      const [, , format, width, height, , , , pixels] = args;
+      if (width === 33 && height === 33 && ArrayBuffer.isView(pixels)) {
+        if (format === gl.R8UI) trace.flags.push(pixels.byteLength);
+        else trace.art.push([format === gl.R8 ? 'R8' : 'RGBA', pixels.byteLength]);
+      }
+      return full(...args);
+    };
+    gl.texSubImage2D = (...args) => {
+      if (args[6] === gl.RED_INTEGER) trace.edits.push([...args.slice(2, 6), args[8].byteLength]);
+      return partial(...args);
+    };
+  });
+}
+
+test('a one-pixel board correction updates a single mask byte and keeps the 1x texture', async (t) => {
+  const page = await extension(t);
+  let board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => board);
+  await installMap(page);
+  await trackTextureUploads(page);
+  await page.locator('#bm-button-error-map').click();
+  await upload(page, await png(page, 33, 33, 'black'), [1024, 1024, 0, 0]);
+  await waitForLayers(page, 1);
+  await waitForCorner(page, 'wrong');
+  board = await png(page, 1000, 1000, 'white', [[0, 0, 'black']]);
+  await page.evaluate(() =>
+    window.mmmap.refreshTiles('pixel-art-layer', [{ x: 1024, y: 1024, z: 11 }])
+  );
+  await waitForCorner(page, 'correct');
+  const state = await page.evaluate(() => window.uploads);
+  assert.equal(state.active, 0);
+  assert.ok(state.starts > 0);
+  assert.deepEqual(state.art, [['R8', 33 * 33 * 1]]);
+  assert.deepEqual(state.flags, [33 * 33]);
+  assert.deepEqual(state.edits, [[0, 0, 1, 1, 1]]);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('an image with 257 distinct colors uses RGBA without changing the dot layer', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await installMap(page);
+  await trackTextureUploads(page);
+  const dots = Array.from({ length: 257 }, (_, i) => [
+    i % 33,
+    Math.floor(i / 33),
+    'rgb(' + (i & 255) + ',' + (i >> 8) + ',71)',
+  ]);
+  const image = await png(page, 33, 33, 'rgb(0,0,71)', dots);
+  await upload(page, image, [1024, 1024, 0, 0]);
+  await waitForLayers(page, 1);
+  assert.deepEqual(await page.evaluate(() => window.uploads.art), [['RGBA', 33 * 33 * 4]]);
+  assert.deepEqual((await sampleSeam(page))[3], [0, 0, 71, 255]);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
