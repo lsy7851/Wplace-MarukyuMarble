@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MPL-2.0
+import { Template } from '@/models/Template.js';
+import { filterDots } from '@/composables/rendering/templateFilter.js';
+import { compactDots } from '@/workers/templateDots.js';
+
+async function decode(blob) {
+  const bitmap = await createImageBitmap(blob);
+  const { width, height } = bitmap;
+  const canvas = new OffscreenCanvas(width, height);
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    return compactDots(ctx.getImageData(0, 0, width, height));
+  } finally {
+    bitmap.close();
+    canvas.width = 0;
+  }
+}
+
+// The archive is unchanged. Prove that no subpixel would be lost on every
+// decode. Compose overlapping dots before minification, in library order.
+async function prepare(chunks) {
+  const size = Template.TILE_SIZE;
+  const stack = chunks.length > 1 && new OffscreenCanvas(size, size);
+  const merged = stack && stack.getContext('2d', { willReadFrequently: true });
+  for (const { blob, coords, disabledColors } of chunks) {
+    const dots = await decode(blob);
+    if (!dots) return;
+    filterDots(dots, disabledColors, 1);
+    if (!stack) return dots;
+    const layer = new OffscreenCanvas(dots.width, dots.height);
+    layer.getContext('2d').putImageData(dots, 0, 0);
+    merged.drawImage(layer, coords.pixelX, coords.pixelY);
+    layer.width = 0;
+  }
+  return merged.getImageData(0, 0, size, size);
+}
+
+self.onmessage = async ({ data: chunks }) => {
+  try {
+    const dots = await prepare(chunks);
+    if (dots) {
+      const { width, height, data } = dots;
+      self.postMessage({ width, height, data }, [data.buffer]);
+      return;
+    }
+  } catch {
+    // Some hosts restrict worker decoding. Use the independent canvas path.
+  }
+  self.postMessage(null);
+};

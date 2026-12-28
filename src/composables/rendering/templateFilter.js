@@ -11,14 +11,19 @@ export function filteredChunk(bitmap, colors) {
   const ctx = layer.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bitmap, 0, 0);
   const image = ctx.getImageData(0, 0, width, height);
-  const data = image.data;
+  filterDots(image, colors, Template.SHREAD_SIZE);
+  ctx.putImageData(image, 0, 0);
+  return layer;
+}
+
+export function filterDots({ data, width, height }, colors, step) {
+  if (!colors.length) return;
   const disabled = new Set(
     colors.map((key) => {
       const [r, g, b] = key.split(',').map(Number);
       return (r << 16) | (g << 8) | b;
     })
   );
-  const step = Template.SHREAD_SIZE;
   const center = Math.floor(step / 2);
   for (let y = center; y < height; y += step) {
     for (let x = center; x < width; x += step) {
@@ -28,6 +33,4 @@ export function filteredChunk(bitmap, colors) {
       if (rgb !== 0xdeface && disabled.has(rgb)) data[i + 3] = 0;
     }
   }
-  ctx.putImageData(image, 0, 0);
-  return layer;
 }
