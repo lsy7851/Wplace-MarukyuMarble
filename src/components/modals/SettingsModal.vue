@@ -199,18 +199,41 @@
           class="w-full min-w-0 cursor-pointer rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-2 text-[13px] text-mm-text-primary focus:border-mm-blue"
           @change="updateRenderMode($event.target.value)">
           <option value="auto">Automatic</option>
-          <option value="independent">Independent canvases only</option>
+          <option value="independent">Independent tiles only</option>
           <option value="composite">Composite only</option>
         </select>
         <p id="bm-template-render-help" class="mt-2 text-xs leading-snug text-mm-text-secondary">
           <template v-if="tempSettings.templateRenderMode === 'independent'">
-            Use a separate canvas for every visible template tile. Large views can use a lot of memory.
+            Keep every visible template tile separate from the board. Large views can use a lot of memory.
           </template>
           <template v-else-if="tempSettings.templateRenderMode === 'composite'">
-            Draw templates into the board tiles locally. No separate canvases are kept on the map.
+            Draw templates into local copies of the board tiles. Your renderer and tile limit are saved for later.
           </template>
           <template v-else>
-            Keep existing canvases and draw extra tiles into the board locally. Lower the limit to keep fewer canvases in memory.
+            Keep tiles separate up to the limit below. Draw extra tiles into local copies of the board.
+          </template>
+        </p>
+        <label for="bm-template-renderer" class="mt-3 mb-2 block text-[13px] text-mm-text-muted">
+          Independent renderer
+        </label>
+        <select
+          id="bm-template-renderer"
+          v-model="tempSettings.templateRenderer"
+          :disabled="tempSettings.templateRenderMode === 'composite'"
+          aria-describedby="bm-template-renderer-help"
+          class="w-full min-w-0 cursor-pointer rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-2 text-[13px] text-mm-text-primary focus:border-mm-blue disabled:cursor-default disabled:opacity-50">
+          <option value="canvas">Canvas 2D (A)</option>
+          <option value="webgl">WebGL 2 (C)</option>
+        </select>
+        <p id="bm-template-renderer-help" class="mt-2 text-xs leading-snug text-mm-text-secondary">
+          <template v-if="tempSettings.templateRenderMode === 'composite'">
+            Choose Automatic or Independent tiles only to use this renderer.
+          </template>
+          <template v-else-if="tempSettings.templateRenderer === 'webgl'">
+            Share one GPU layer to save memory. Unsupported tiles and devices use Canvas 2D.
+          </template>
+          <template v-else>
+            Use a canvas per tile for a faster first view of simple templates.
           </template>
         </p>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2">

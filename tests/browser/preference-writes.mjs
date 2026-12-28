@@ -55,6 +55,7 @@ test('failed settings stay editable and discard restores both the preview and th
   const apply = dialog.getByText('Apply Settings');
   const cancel = dialog.getByText('Cancel', { exact: true });
   const toggle = dialog.locator('#bm-top-bar-enabled');
+  const renderer = dialog.getByLabel('Independent renderer');
   const user = dialog.getByRole('checkbox', { name: 'Username' });
   const name = page.locator('#bm-user-name');
   const bar = page.locator('#bm-top-progress-bar');
@@ -65,10 +66,11 @@ test('failed settings stay editable and discard restores both the preview and th
   });
   await open.click();
   await toggle.check();
+  await renderer.selectOption('webgl');
   await dialog.locator('#bm-crosshair-border').check();
   await user.uncheck();
   assert.equal(await name.count(), 0);
-  await holdWrite(page, 'mmTopBarEnabled');
+  await holdWrite(page, 'mmTemplateRenderer');
   await apply.click();
   assert.ok(await apply.isDisabled());
   assert.ok(await cancel.isDisabled());
@@ -79,6 +81,7 @@ test('failed settings stay editable and discard restores both the preview and th
   await dialog.locator('button:enabled').filter({ hasText: 'Apply Settings' }).waitFor();
   assert.match(prompts[0], /Failed to apply settings/);
   assert.ok(await toggle.isChecked());
+  assert.equal(await renderer.inputValue(), 'webgl');
   assert.deepEqual(await page.evaluate(() => window.refreshes), []);
   await cancel.click();
   await dialog.waitFor({ state: 'hidden' });
@@ -86,9 +89,13 @@ test('failed settings stay editable and discard restores both the preview and th
   assert.equal(await bar.count(), 0);
   await open.click();
   assert.ok(!(await toggle.isChecked()));
+  assert.equal(await renderer.inputValue(), 'canvas');
   assert.ok(!(await dialog.locator('#bm-crosshair-border').isChecked()));
   assert.ok(await user.isChecked());
-  assert.deepEqual(await page.evaluate(() => chrome.storage.sync.get('mmTopBarEnabled')), {});
+  assert.deepEqual(
+    await page.evaluate(() => chrome.storage.sync.get(['mmTopBarEnabled', 'mmTemplateRenderer'])),
+    {}
+  );
   await page.reload();
   await open.click();
   assert.ok(!(await toggle.isChecked()));

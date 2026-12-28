@@ -9,8 +9,9 @@ import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { refreshBoard, useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useBoardObservations } from '@/composables/rendering/useBoardObservations.js';
 import { createTileRoutes } from '@/composables/rendering/tileRoutes.js';
-import { createTemplateLayers } from '@/composables/rendering/shaderLayers.js';
+import { createShaderLayers } from '@/composables/rendering/shaderLayers.js';
 import {
+  createCanvasLayers,
   indexTemplateTiles,
   pixelLayer,
   visibleTiles,
@@ -39,7 +40,7 @@ export function useMapLibreRenderer() {
   const db = useIndexedDB();
   const boards = useBoardObservations((tile, patches, id) => layers?.paint(tile, patches, id));
   const { onRefresh } = useTileRefresh();
-  let map, layers, routes, anchor, frame;
+  let map, layers, renderer, routes, anchor, frame;
   let ready = false;
   let active = false;
   let renderedIntoBoard = false;
@@ -78,10 +79,21 @@ export function useMapLibreRenderer() {
     refreshBoard(map);
     if (settings.templateRenderMode === 'independent') {
       status.handleDisplayError(
-        'Independent canvases are unavailable. Try Automatic or Composite only.'
+        'Independent canvases are unavailable. Try another renderer, Automatic or Composite only.'
       );
     }
     if (settings.debugLoggingEnabled) console.warn('[Marukyu Marble] Canvas unavailable', error);
+  }
+
+  function selectRenderer() {
+    if (layers && renderer === settings.templateRenderer) return;
+    // Keep the original boards and tile assignments. Release the old surfaces
+    // and their worker samples before replaying any diagnostics in a new format.
+    layers?.clear();
+    boards.setViewport([]);
+    renderer = settings.templateRenderer;
+    const create = renderer === 'webgl' ? createShaderLayers : createCanvasLayers;
+    layers = create(map, db, fallback, boards.replay);
   }
 
   // A change in map capabilities requires refreshing the host raster.
@@ -89,6 +101,7 @@ export function useMapLibreRenderer() {
   function sync(explicit = false) {
     if (!layers || failed || cache.paused.value) return false;
     try {
+      selectRenderer();
       anchor ??= pixelLayer(map);
       const visible = anchor ? visibleTiles(map, anchor, tiles) : null;
       const next = visible !== null;
@@ -116,9 +129,9 @@ export function useMapLibreRenderer() {
         if (!map.isSourceLoaded(anchor.source)) return active && !refresh;
         replacingBoard = false;
       }
-      const canvases = active ? routes.update(visible, anchor.source, settings) : [];
-      boards.setViewport(canvases);
-      layers.update(canvases, anchor?.before);
+      const independent = active ? routes.update(visible, anchor.source, settings) : [];
+      boards.setViewport(independent);
+      layers.update(independent, anchor?.before);
       boards.trim();
       return active && !refresh;
     } catch (error) {
@@ -153,7 +166,10 @@ export function useMapLibreRenderer() {
   }
 
   function reload(explicit) {
-    if (!layers || failed || cache.paused.value) return false;
+    if (!layers || cache.paused.value) return false;
+    // An explicit renderer change can recover a map that rejected the last one.
+    if (failed && renderer === settings.templateRenderer) return false;
+    failed = false;
     const version = ++revision;
     frozen = false;
     tiles = new Map();
@@ -211,7 +227,7 @@ export function useMapLibreRenderer() {
     disconnect();
     map = window.mmmap;
     if (!MAP_METHODS.every((method) => typeof map?.[method] === 'function')) return;
-    layers = createTemplateLayers(map, db, fallback, boards.replay);
+    selectRenderer();
     routes = createTileRoutes(map, boards.discard);
     for (const [name, handler] of Object.entries(events)) map.on(name, handler);
     return reload(explicit);
@@ -235,6 +251,17 @@ export function useMapLibreRenderer() {
     // Coalesce a mode edit with crosshair edits applied in the same dialog.
     schedule();
   });
+
+  watch(
+    () => settings.templateRenderer,
+    () => {
+      // Resume runs reload() with the saved preference. A renderer-only edit
+      // on a map without independent layers needs no board refresh.
+      if (!layers || cache.paused.value) return;
+      if (failed) reload(false);
+      else schedule();
+    }
+  );
 
   watch(
     cache.paused,

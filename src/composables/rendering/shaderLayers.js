@@ -17,7 +17,7 @@ function canMerge(tile) {
   );
 }
 
-export function createTemplateLayers(map, db, onFailure, replay) {
+export function createShaderLayers(map, db, onFailure, replay) {
   const canvases = createCanvasLayers(map, db, onFailure, replay);
   if (!map.triggerRepaint || !map.getCanvas || typeof Worker !== 'function') return canvases;
 
