@@ -1,6 +1,6 @@
 # Stage 3 rendering decision
 
-Use **one MapLibre canvas per visible template tile**. This keeps the template,
+Each independent tile uses **one MapLibre canvas**. This keeps the template,
 crosshairs and error indicators together above `pixel-art-layer`. The board PNG
 passes through to Wplace unchanged on this path. The extension places its layers
 below the next host layer, so the host's hover and hotspot indicators stay visible.
@@ -11,6 +11,58 @@ and updates the texture once per changed tile. It skips full-resolution patches
 for offscreen tiles and replays a recent board on re-entry. Template edits and
 display options can use the last observed board without requesting it again.
 Explicit refresh and resume still request fresh tiles.
+
+## Template rendering settings
+
+**Settings → Template Rendering** controls how the extension displays templates. All modes
+use the same 1,000 × 1,000 board pixels and 3,000 × 3,000 template resolution. Overlapping
+templates at the same board coordinate count as one tile.
+
+| Mode | Behavior |
+| --- | --- |
+| Automatic (default) | Keep up to 12 independent canvases. Choose any whole number from 1 to 20. Extra visible tiles use local raster composition. |
+| Independent canvases only | Keep a canvas for every visible tile regardless of the saved limit. This requires MapLibre canvas support and can use substantial memory. |
+| Composite only | Draw each matching template onto a local copy of its board tile. No independent layers are installed. |
+
+Automatic mode keeps independent tiles that remain in view. When space opens up, it first
+uses board tiles that already contain just the original pixels. If slots remain, it requests
+the originals of visible composited tiles. Each new canvas waits for its own board to load
+so two copies of the template do not appear together. MapLibre may reuse a composited tile
+when panning back into the area.
+
+For example, when a thirteenth tile appears at the default limit, the first twelve canvases
+stay attached. Only the new coordinate needs composition. If one of the twelve leaves and
+the thirteenth stays, the renderer restores that tile to an independent canvas. Each switch
+invalidates cached output and pending results at that coordinate. Removing a template baked
+into the map may require a source refresh to clear MapLibre's offscreen textures.
+
+One full-size RGBA surface takes about 34 MiB before texture uploads and temporary buffers.
+Lowering the limit reduces the number of resident canvases. Compositing also needs memory
+while decoding, drawing and encoding tiles, so the limit does not bound total browser memory.
+The progress worker's 32 MiB sample cache stays the same at every limit.
+
+If the map rejects canvas layers, Automatic uses local composition. Independent canvases only
+keeps the board unmodified and reports an installation error. Select Composite only to keep
+using templates on that map.
+
+### Panning across a limit
+
+The following local check compared the previous eight-tile cap (`51ab15e`) with Automatic
+at its default of twelve (`0bb6757`). Each row shows the median from six moves in two fresh Chromium
+profiles, after one warm-up round trip per profile. A move finished once all expected
+sources had loaded and the WebGL markers matched on two consecutive frames.
+
+| Visible tiles | Previous time | Automatic time | Previous board requests | Automatic board requests |
+| --- | ---: | ---: | ---: | ---: |
+| 8 → 9 | 2,323 ms | 112 ms | 15 | 0 |
+| 9 → 8 | 732 ms | 35 ms | 9 | 0 |
+
+The 1,200 × 720 viewport contained up to twelve board tiles. In a separate 1,920 × 1,080
+viewport, the first 12 → 13 move took 363 ms with one request for the extra tile. Repeated
+12 → 13 and 13 → 12 moves each took about 31 ms with no requests. All twelve independent
+canvases remained attached. These are local timings on an Apple M1 with Chromium 151,
+MapLibre GL JS 5.21.1, 500 × 500 template pixels per coordinate, Smart Cache and all effects
+enabled. A new area or an evicted texture can require more requests on the live map.
 
 ## Alternatives
 
@@ -104,9 +156,8 @@ The extension leaves the host's WebGL filters alone.
   all effects on. Median time until idle, matching markers and correct progress
   was 379.1 ms on stage 2 and 98.3 ms on A. A issued one worker
   job for a changed tile and zero for repeated identical PNGs.
-- Above eight visible template tiles, or if canvas installation fails, the
-  existing local raster compositor handles the view. The measurements above
-  cover views within the canvas limit.
+- These historical measurements cover views within the eight-tile limit used by
+  the measured builds. They predate the per-tile switching described above.
 
 See the [build guide](./BUILDING.md#maplibre-canvas-checks) for the local
 WebGL and worker regression tests.

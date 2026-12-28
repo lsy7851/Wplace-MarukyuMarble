@@ -51,11 +51,19 @@ MAPLIBRE_DIST="$maplibre_dir/package/dist" pnpm test:maplibre
 
 The tests read rendered pixels across a four-tile seam at two pixel ratios, move the camera,
 replace the style, cover templates with a hover layer and update diagnostics while a board
-response is delayed. They use local tiles. The extension uses the map already running on Wplace.
+response is delayed. They also check mixed rendering, per-coordinate requests and the
+transition to independent canvases when one board response is delayed. They use local tiles.
+The extension uses the map already running on Wplace.
 
-After building Chrome, run `node --test tests/canvas.test.mjs tests/canvas-effects.test.mjs`
-to check color filters, crosshairs, error markers, overlapping templates, cache reuse,
-pause and resume, and cleanup. See the [rendering decision](./RENDERING.md) for the comparison
+After building Chrome, run the focused tests for preferences, tile assignment, crossing
+the 12-tile boundary, color filters, crosshairs, error markers, overlapping templates,
+cache reuse, pause, resume and cleanup.
+
+```bash
+node --test --test-concurrency=1 tests/rendering-options.test.mjs tests/tile-routes.test.mjs tests/canvas.test.mjs tests/canvas-effects.test.mjs
+```
+
+See the [rendering decision](./RENDERING.md) for the comparison
 of one, two and separate per-feature canvases.
 
 ### Progress worker checks
@@ -73,8 +81,9 @@ use separate buffers. Reloading the templates, pausing or disconnecting the map 
 the samples. If the worker cannot start, fails or takes more than 10 seconds to reply,
 the page runs the same pixel checks in short batches.
 
-If the map cannot install canvas sources or more than eight template tiles are visible,
-the extension uses local raster composition and counts pixels during composition.
+In Automatic mode, tiles above the configured limit use local raster composition and
+count pixels during composition. The extension keeps compressed board responses for
+visible tiles even when the view exceeds the ordinary 32-response history.
 
 ### Wplace UI checks
 

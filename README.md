@@ -44,6 +44,7 @@ The source data stays unchanged. For templates stored only in Tampermonkey, use 
 | Find mistakes | **Error Map** marks correct pixels green and wrong pixels red. Open **Wrong Pixels** or **Missing Pixels** to jump to a reported pixel. |
 | Follow a template | When one enabled template is in view, smart detection focuses statistics and screenshots on it. Visit its tiles to collect observations. Use the mini tracker or top progress bar. |
 | Hold the current view | **Pause** reuses recently processed tiles. **Resume** refreshes the paint layer. **Screenshot** downloads a fresh PNG of the board under the template without the overlay. |
+| Control canvas use | Open **Settings → Template Rendering**. **Automatic** keeps up to 12 visible tiles on independent canvases and draws extra tiles into the board locally. Enter a limit from 1 to 20 or choose a fixed mode, then select **Apply Settings**. |
 | Save a place | Open **⭐ Favorites**. Choose **Save current view** for the map center or **Selected pixel** for the last pixel you clicked. Both save the zoom level. Give the location a name and choose **Save to Favorites**. |
 | Add a shared location | Choose **Link or coordinates**. Paste a Wplace link, or enter latitude, longitude and an optional zoom level. |
 | Return to a place | Filter **Saved** by name or address and click a favorite to open it. Use the pencil to rename it. Choose **FlyTo** or **OpenURL** in **Settings → Navigation Method**. |
@@ -52,6 +53,11 @@ The source data stays unchanged. For templates stored only in Tampermonkey, use 
 Existing favorites stay in the same list. Entries without a saved zoom still open at 16 with
 **FlyTo** or 13.62 with **OpenURL**. The filter runs locally over your saved places.
 Saving a view uses the Wplace map and requires no device location permission or place lookup service.
+
+**Independent canvases only** ignores the limit and can use substantial memory when zoomed out.
+**Composite only** keeps no independent template canvases on the map. Both modes keep your
+previous limit for the next time you choose **Automatic**. Changes made during **Pause** take
+effect on **Resume**. See [how tiles switch modes](./docs/RENDERING.md#template-rendering-settings).
 
 ### Project lineage
 
