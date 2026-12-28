@@ -5,6 +5,7 @@ import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
 import { paintPatches } from '@/composables/rendering/overlayPatches.js';
 import { filteredChunk } from '@/composables/rendering/templateFilter.js';
+import { readChunk, releaseChunks } from '@/composables/rendering/templateSource.js';
 import { isBoardSource } from '@/utils/boardTiles.js';
 
 export const MAX_DECODES = 2;
@@ -80,8 +81,9 @@ export function visibleTiles(map, layer, tiles) {
 
 async function paintTile(db, entry, current) {
   const scale = Template.SHREAD_SIZE;
-  for (const { id, key, coords, disabledColors } of entry.tile.chunks) {
-    const blob = await db.loadTile(id, key);
+  for (const chunk of entry.tile.chunks) {
+    const { coords, disabledColors } = chunk;
+    const blob = await readChunk(db, entry.tile, chunk);
     if (!current()) return;
     if (!blob) throw new Error('Missing template chunk');
     const bitmap = await createImageBitmap(blob);
@@ -175,6 +177,7 @@ export function createCanvasLayers(map, db, onFailure, replay) {
 
   function remove(entry) {
     entries.delete(entry.tile.name);
+    releaseChunks(entry.tile);
     entry.tile.visible = false;
     entry.tile.paintedId = undefined;
     if (!entry.canvas) return;

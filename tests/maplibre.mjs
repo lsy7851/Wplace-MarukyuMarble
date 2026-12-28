@@ -603,10 +603,16 @@ async function trackTextureUploads(page) {
     const gl = window.mmmap.getCanvas().getContext('webgl2');
     const full = gl.texImage2D.bind(gl);
     const partial = gl.texSubImage2D.bind(gl);
-    const trace = (window.uploads = { starts: 0, active: 0, art: [], flags: [], edits: [] });
+    const trace = (window.uploads = { starts: 0, active: 0, art: [], flags: [], edits: [], shared: [] });
     window.Worker = class extends window.Worker {
       constructor(url, options) {
         super(url, options);
+        if (options?.name === 'marukyu-progress') {
+          this.postMessage = (job, ...args) => {
+            if (job.chunks) trace.shared.push(job.chunks[0].sample?.indices?.byteLength ?? 0);
+            return super.postMessage(job, ...args);
+          };
+        }
         if (options?.name !== 'marukyu-textures') return;
         trace.starts++;
         trace.active++;
@@ -651,6 +657,7 @@ test('a one-pixel board correction updates a single mask byte and keeps the 1x t
   assert.ok(state.starts > 0);
   assert.deepEqual(state.art, [['R8', 33 * 33 * 1]]);
   assert.deepEqual(state.flags, [33 * 33]);
+  assert.deepEqual(state.shared, [33 * 33, 0]);
   assert.deepEqual(state.edits, [[0, 0, 1, 1, 1]]);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());

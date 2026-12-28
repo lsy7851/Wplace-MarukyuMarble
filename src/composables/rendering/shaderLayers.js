@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import TextureWorker from '@/workers/templateTexture.js?worker&inline';
+import { readChunk, releaseChunks } from '@/composables/rendering/templateSource.js';
 import {
   createCanvasLayers,
   MAX_DECODES,
@@ -92,6 +93,9 @@ export function createShaderLayers(map, db, onFailure, replay) {
 
   function release(entry) {
     entries.delete(entry.tile.name);
+    entry.finishSample?.();
+    entry.tile.progressSample = undefined;
+    releaseChunks(entry.tile);
     program?.release(entry);
     entry.tile.visible = false;
     entry.tile.effects = entry.original;
@@ -127,10 +131,10 @@ export function createShaderLayers(map, db, onFailure, replay) {
     entry.timer = setTimeout(() => fallback(new Error('Template decode timeout')), DECODE_TIMEOUT);
     try {
       const chunks = await Promise.all(
-        tile.chunks.map(async ({ id, key, coords, disabledColors }) => ({
-          blob: await db.loadTile(id, key),
-          coords,
-          disabledColors,
+        tile.chunks.map(async (chunk) => ({
+          blob: await readChunk(db, tile, chunk),
+          coords: chunk.coords,
+          disabledColors: chunk.disabledColors,
         }))
       );
       if (!current()) return;
@@ -151,6 +155,15 @@ export function createShaderLayers(map, db, onFailure, replay) {
               incompatible.add(tile);
               update(visible, before);
             } else {
+              if (entry.finishSample) {
+                const { width, height, indices, original } = data;
+                // Display filters must never erase colors from progress.
+                entry.finishSample(
+                  indices && { width, height, indices, data: original ?? data.data }
+                );
+                delete data.original;
+                entry.finishSample = undefined;
+              }
               entry.art = data;
               if (entry.waiting) {
                 paint(tile, entry.waiting.patches, entry.waiting.id);
@@ -198,7 +211,13 @@ export function createShaderLayers(map, db, onFailure, replay) {
     }
     for (const tile of gpu) {
       if (entries.has(tile.name)) continue;
-      entries.set(tile.name, { tile, original: tile.effects, dirty: [] });
+      const entry = { tile, original: tile.effects, dirty: [] };
+      entries.set(tile.name, entry);
+      if (tile.chunks.length === 1) {
+        tile.progressSample = new Promise((resolve) => {
+          entry.finishSample = resolve;
+        });
+      }
       if (tile.effects) tile.effects = { ...tile.effects, shader: true };
       tile.visible = true;
       replay(tile);

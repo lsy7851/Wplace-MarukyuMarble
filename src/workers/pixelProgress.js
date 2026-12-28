@@ -24,11 +24,11 @@ async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) 
   let sample = samples.get(name);
   let original;
   if (!sample) {
-    original = await sampleTemplate(chunk, !!effects && !shader);
+    original = chunk.sample ?? (await sampleTemplate(chunk, !!effects && !shader));
     if (!samples.canCache(chunk.coords)) return { image: original };
     const dots = effects && !shader ? compactDots(original) : original;
     if (!dots) return { image: original };
-    const image = indexColors(dots);
+    const image = dots.indices ? dots : indexColors(dots);
     const single = chunks.length === 1;
     sample = {
       image,

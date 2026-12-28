@@ -26,8 +26,8 @@ async function prepare(chunks) {
   for (const { blob, coords, disabledColors } of chunks) {
     const dots = await decode(blob);
     if (!dots) return;
-    filterDots(dots, disabledColors, 1);
     if (!stack) return dots;
+    filterDots(dots, disabledColors, 1);
     const layer = new OffscreenCanvas(dots.width, dots.height);
     layer.getContext('2d').putImageData(dots, 0, 0);
     merged.drawImage(layer, coords.pixelX, coords.pixelY);
@@ -45,7 +45,15 @@ self.onmessage = async ({ data: chunks }) => {
       const { width, height, data, indices } = indexColors(dots, 0);
       const transfers = [data.buffer];
       if (indices) transfers.push(indices.buffer);
-      self.postMessage({ width, height, data, indices }, transfers);
+      let original;
+      if (chunks.length === 1 && chunks[0].disabledColors.length) {
+        if (indices) {
+          original = data.slice();
+          transfers.push(original.buffer);
+          filterDots({ width: data.length / 4, height: 1, data }, chunks[0].disabledColors, 1);
+        } else filterDots(dots, chunks[0].disabledColors, 1);
+      }
+      self.postMessage({ width, height, data, indices, original }, transfers);
       return;
     }
   } catch {

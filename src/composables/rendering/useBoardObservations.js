@@ -5,6 +5,7 @@ import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { createProgressRunner } from '@/composables/rendering/progressRunner.js';
+import { readChunk } from '@/composables/rendering/templateSource.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
 
@@ -59,10 +60,21 @@ export function useBoardObservations(paint) {
     const chunks = await Promise.all(
       tile.chunks.map(async (chunk) => ({
         ...chunk,
-        blob: await db.loadTile(chunk.id, chunk.key),
+        blob: await readChunk(db, tile, chunk),
       }))
     );
     if (!current() || chunks.some((chunk) => !chunk.blob)) return;
+    const prepared = tile.progressSample;
+    if (prepared && cache.stats.value.enabled) {
+      const image = await prepared;
+      if (!current()) return;
+      if (tile.progressSample === prepared) {
+        // Send this once. The worker owns subsequent cache hits and the
+        // original PNG remains available for eviction and worker failure.
+        tile.progressSample = undefined;
+        if (image) chunks[0].sample = image;
+      }
+    }
     return runner.measure(
       blob,
       chunks,
