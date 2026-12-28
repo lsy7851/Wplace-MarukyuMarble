@@ -101,25 +101,33 @@ See the [renderer settings](./RENDERING.md#template-rendering-settings) and the
 After building Chrome, run the worker and canvas checks together.
 
 ```sh
-node --test tests/unit/sample-cache.test.mjs tests/unit/template-dots.test.mjs tests/unit/pixel-progress.test.mjs
+node --test tests/unit/sample-cache.test.mjs tests/unit/template-dots.test.mjs tests/unit/pixel-progress.test.mjs tests/unit/progress-queue.test.mjs tests/unit/sparse-progress.test.mjs
 node --test --experimental-test-isolation=none tests/browser/progress-worker.mjs tests/browser/canvas-effects.mjs
 ```
 
-The browser tests inspect actual replies from the `marukyu-progress` worker, including
-per-color counts and first error coordinates. They compare cached updates with fresh
-decodes, check overlapping templates and delayed replies, change the library, block
-workers with a page policy and wait for a stalled worker to time out. The Firefox check verifies a
-worker reply after reload.
+The unit suite runs the bundled worker with in-memory boards and checks the
+readback dimensions, patch offsets, per-color counts and first error coordinates.
+It covers equal and uneven four-way splits, lost replies, cache admission and
+crosshairs spanning subtiles. Queue tests use a simulated clock.
 
-The first matching tile starts one worker bundled into `vue-app.js`. It receives compressed
-PNGs and returns counts. For visible tiles with crosshairs or an error map, it also transfers
-transparent patches to Canvas 2D or mask updates to WebGL 2. Smart Cache allows up to
-4 MiB per active independent tile, capped at 80 MiB and 128 template chunks across the worker. This
-budget includes the color tables, pixel data and optional change history. See
-[worker sample reuse](RENDERING.md#worker-sample-reuse) for the policy and measurements.
-Full-resolution patches use separate temporary buffers. Reloading templates, pausing or
-disconnecting the map discards the samples. If the worker cannot start, fails or takes
-more than 10 seconds to reply, the page runs the same pixel checks in short batches.
+The browser fixtures hold the first of four replies while three other tiles
+finish, wait for the helper to stop and verify the next update. They also
+compare cached Canvas 2D pixels against fresh decodes, check overlapping
+templates, change the library, block workers and simulate a timeout. The
+optional MapLibre checks inspect WebGL texture updates, including partial
+uploads into a shared mask. The Firefox check verifies a reply after reload.
+
+The first matching tile starts one worker bundled into `vue-app.js`. A second
+worker can process a different coordinate and stops after 2.5 idle seconds.
+Workers receive compressed PNGs and return counts. For visible tiles with
+diagnostics they also transfer transparent Canvas 2D patches or WebGL 2 mask
+updates. Both share 4 MiB per active independent tile, capped at 80 MiB and
+128 chunks in total. This includes color tables, pixel data, histories and
+counters. See [worker sample reuse](RENDERING.md#worker-sample-reuse) for
+the policy and measurements. Full-resolution patches use separate temporary
+buffers. Reloading templates, pausing or disconnecting the map discards the
+samples. If a worker cannot start, fails or takes more than 10 seconds to
+reply, the page runs the same pixel checks in short batches.
 
 In Automatic mode, tiles above the configured limit use local raster composition and
 count pixels during composition. The extension keeps compressed board responses for

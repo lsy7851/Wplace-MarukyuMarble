@@ -51,7 +51,7 @@ into the map may require a source refresh to clear MapLibre's offscreen textures
 One full-size Canvas 2D surface takes about 34 MiB before texture uploads and temporary buffers.
 Lowering the limit reduces the number of resident overlays. Compositing also needs memory
 while decoding, drawing and encoding tiles, so the limit does not bound total browser memory.
-The progress worker has a separate [sample budget](#worker-sample-reuse).
+Progress workers share a separate [sample budget](#worker-sample-reuse).
 
 If the selected renderer and any fallback cannot install independent layers, Automatic
 uses local composition. Independent tiles only keeps the board unmodified and reports
@@ -78,12 +78,19 @@ enabled. A new area or an evicted texture can require more requests on the live 
 
 ## Worker sample reuse
 
-With Smart Cache on, identical board PNGs already bypass progress work. When a board
-changes, the worker can reuse the original template pixels. The byte limit is
-`4 MiB × min(active independent tiles, 20)`, with at most 128 template chunks.
-For example, 12 independent tiles allow 48 MiB. The worker allocates samples on demand.
-Canvas surfaces, temporary patches, the GPU and compressed board responses have
-separate lifetimes and are outside this budget.
+The first board starts a progress worker. When another coordinate is waiting and
+the first worker is busy, a second worker can process it. Refreshes at the same
+coordinate stay serialized and coalesce to the newest board. The queue prefers
+the worker that holds a tile's samples. The helper stops after 2.5 seconds of
+inactivity and releases its samples. A moved tile rebuilds its history locally.
+
+With Smart Cache on, identical board PNGs already bypass progress work. For
+changed PNGs the two workers share a limit of
+`4 MiB × min(active independent tiles, 20)` and 128 template chunks. Each worker
+receives a share proportional to its tile count for bytes and its chunk count
+for entries. Twelve independent tiles allow 48 MiB in total. Canvas surfaces,
+temporary patches, the GPU and compressed board responses have separate
+lifetimes and are outside this budget.
 
 With WebGL and Smart Cache enabled, a single visible chunk can share its decoded
 indices and original palette with the progress worker. IndexedDB keeps a separate
@@ -99,26 +106,72 @@ bypasses these reads and writes. Exports only include the original art.
   Disabling Smart Cache or switching entirely to composition releases all samples.
   The worker keeps admitted visible chunks when a scan exceeds the limit, avoiding
   repeated eviction of every chunk on the next pass.
-- The worker stores a 1× sample for progress. For chunks of at least 1,024 pixels
-  with at most 256 distinct RGBA values, one byte per pixel indexes a lossless
-  color table. Other samples keep the original RGBA bytes.
-- For a single indexed chunk the worker can keep counts per 32-row band within
-  the same sample budget. It compares every cell, recounts affected bands and
-  merges their counts and first destinations. Other chunks use a full count.
-- For diagnostics, the first decode checks that only the centers of the 3×3 cells
-  contain data. This allows lossless restoration from the 1× sample. A checkerboard
-  or an imported image with other subpixels keeps the full decode path.
-- In Canvas 2D, a single restorable chunk can also retain two bits per pixel for empty, matching
-  or other board paint. The history includes transparent cells where a nearby
-  crosshair might land. The worker compares against the last result actually
-  painted on this canvas. It restores changed areas from the original dots before
-  adding the current crosshairs and error marks. This clears obsolete effects and
-  avoids stacking translucent marks. The renderer skips the texture upload if the
-  classifications are unchanged.
-- Canvas 2D repaints overlaps in library order with a shared error map. The same full
-  repair is safe after a dropped reply, on a new canvas, or when the optional
-  history does not fit. WebGL updates changed regions of its effect mask and reuses
-  the original template texture.
+- The worker stores a 1× sample for progress. For up to 256 distinct RGBA values
+  it can use a lossless table with one byte per pixel. A single unindexed chunk
+  smaller than 1,024 pixels skips the indexing pass. Samples that cannot use
+  the table keep their original RGBA bytes.
+- For Canvas 2D diagnostics, the first decode checks that only the centers of
+  3×3 cells contain data. Checkerboards and imported noncentral pixels keep the
+  full decode path. The original PNGs and the 3,000 × 3,000 output stay intact.
+
+### Small templates and boundaries
+
+A changed board still requires PNG decoding. On a native 1,000 × 1,000 board
+the worker can copy the rectangles occupied by templates into one temporary
+canvas and read it once. The read includes any gaps between packed rectangles.
+A 100 × 200 template split over four otherwise empty tiles needs 20,000 cells
+of readback across the four tiles. The worker keeps the original board
+coordinates for error markers and navigation.
+
+- For a single indexed chunk, counts cover bands of 32 rows. The renderer can
+  still repair a single dot. A one-pixel change with ordinary error marks can
+  transfer just 40 bytes to Canvas 2D or one byte to WebGL.
+- For disjoint indexed chunks, counts cover 32 × 32 cells aligned to tile
+  coordinates and clipped to each template. Every observation compares covered
+  cells. Only changed blocks need new counts and first-error positions.
+  Neighboring dirty blocks can share a patch. A long crosshair expands the
+  repair and also replays arms reaching into it from outside.
+- Two bits per cell distinguish empty, matching and other board paint, including
+  transparent cells that can receive a crosshair. Histories and per-color
+  counters use the same sample budget. Unchanged classifications skip uploads.
+  A new surface, lost reply or change of worker requires a fresh base.
+- Canvas 2D restores original dots before applying the current diagnostics.
+  WebGL starts with a complete effect mask and updates the affected rectangles.
+  Overlapping layers retain their library order and shared error map. Multiple
+  chunks use the regular scan if they cannot be packed safely, indexed or
+  admitted together. Turning Smart Cache off also uses the regular scan.
+
+### Sparse update measurements
+
+An offline Chrome for Testing 151 session on an Apple M1 compared the worker
+from `a97b9b5` with `016f54a`. Each run changed one pixel on each of four
+boards with the error map and standard crosshairs enabled. The table shows
+median milliseconds from queue submission to the last reply, excluding map
+drawing. We rotated the three configurations across three layouts (seeds
+111, 153 and 201). Each layout used a warm-up and three edit/restore cycles.
+
+| Four-tile workload | Earlier worker | New worker alone | New worker with helper |
+| --- | ---: | ---: | ---: |
+| 28 scattered templates | 46.30 | 8.20 | 4.90 |
+| One 100 × 200 template, equal split | 14.90 | 6.05 | 3.55 |
+| One 100 × 200 template, uneven split | 15.00 | 5.85 | 3.65 |
+| Equal split and 20 neighbors | 36.60 | 7.35 | 4.60 |
+| Uneven split and 20 neighbors | 37.10 | 7.75 | 4.60 |
+
+For the scattered workload, the median Canvas 2D reply fell from 21,060,700
+to 126,720 bytes. The single template kept its 160-byte total across four
+repairs. With 28 templates, the median increase in peak browser process
+footprint during the worker benchmark was 167, 49 and 69 MiB respectively.
+The helper cost about 20 MiB over the optimized single worker in this test.
+This includes transient allocations and varies with browser memory reuse.
+
+An 800 × 600 MapLibre GL JS 5.21.1 fixture also measured the time through
+repaint. With 28 templates it took 32.5 ms, compared with 82.1 ms in the
+earlier baseline recording. The equal split alone took 30.5 ms versus 33.5 ms.
+With 20 neighbors it took 32.5 ms versus 65.6 ms. These map results compare
+separate sessions with the same inputs. All 264 matched framebuffer samples
+agreed. A separate same-session comparison matched 143 Canvas 2D and WebGL
+mask outputs, including 11 full 3,000 × 3,000 canvas checks.
 
 ### Cost of a changed board
 
@@ -133,7 +186,7 @@ each with four timed passes.
 | Worker | 30 colors | Retained | 530 colors | Retained |
 | --- | ---: | ---: | ---: | ---: |
 | Original 32 MiB LRU (`b3125c2`) | 984.9 ms | 30.53 MiB | 1,695.3 ms | 30.53 MiB |
-| Current code with a fixed 32 MiB ceiling | 324.3 ms | 11.46 MiB | 1,501.1 ms | 30.53 MiB |
+| Fixed 32 MiB ceiling on the same revision as the adaptive test | 324.3 ms | 11.46 MiB | 1,501.1 ms | 30.53 MiB |
 | Adaptive ceiling (`982825d`) | 324.5 ms | 11.46 MiB | 1,387.9 ms | 45.79 MiB |
 
 The 30-color samples fit under either ceiling once indexed. At 530 colors the
