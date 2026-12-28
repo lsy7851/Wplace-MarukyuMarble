@@ -7,7 +7,7 @@ import { paintPatches } from '@/composables/rendering/overlayPatches.js';
 import { filteredChunk } from '@/composables/rendering/templateFilter.js';
 import { isBoardSource } from '@/utils/boardTiles.js';
 
-const MAX_DECODES = 2;
+export const MAX_DECODES = 2;
 const PREFIX = 'mm-template-';
 
 // Index only keys. This also works for older records without image dimensions.

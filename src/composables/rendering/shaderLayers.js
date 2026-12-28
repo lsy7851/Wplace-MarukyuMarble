@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import TextureWorker from '@/workers/templateTexture.js?worker&inline';
-import { createCanvasLayers } from '@/composables/rendering/templateCanvas.js';
+import { createCanvasLayers, MAX_DECODES } from '@/composables/rendering/templateCanvas.js';
 import { applyMask, createProgram } from '@/composables/rendering/shaderProgram.js';
 
 const ID = 'mm-template-dots';
@@ -23,10 +23,9 @@ export function createTemplateLayers(map, db, onFailure, replay) {
 
   const entries = new Map();
   const incompatible = new WeakSet();
+  const pending = new Map();
   let visible = [],
     before,
-    worker,
-    pending,
     program;
   let disabled = false;
   const layer = {
@@ -96,20 +95,30 @@ export function createTemplateLayers(map, db, onFailure, replay) {
   }
 
   function stop() {
-    worker?.terminate();
-    worker = undefined;
-    clearTimeout(pending?.timer);
-    pending = undefined;
+    for (const [entry, worker] of pending) {
+      worker?.terminate();
+      clearTimeout(entry.timer);
+    }
+    pending.clear();
   }
 
-  // Serialize full-resolution PNG reads. The worker transfers only a 1x
-  // sample and releases each 3x scratch surface before decoding another.
-  async function pump() {
-    if (pending || disabled) return;
-    const entry = [...entries.values()].find((e) => !e.art);
-    if (!entry) return;
-    pending = entry;
-    const current = () => pending === entry;
+  // Match the independent canvas decode limit. Reuse each worker within
+  // the batch and release its 3x scratch buffers when the queue drains.
+  function pump(idle) {
+    if (!disabled) {
+      for (const entry of entries.values()) {
+        if (pending.size === MAX_DECODES) break;
+        if (entry.art || pending.has(entry)) continue;
+        pending.set(entry, idle);
+        decode(entry, idle);
+        idle = undefined;
+      }
+    }
+    idle?.terminate();
+  }
+
+  async function decode(entry, worker) {
+    const current = () => pending.has(entry);
     const { tile } = entry;
     entry.timer = setTimeout(() => fallback(new Error('Template decode timeout')), DECODE_TIMEOUT);
     try {
@@ -122,6 +131,7 @@ export function createTemplateLayers(map, db, onFailure, replay) {
       );
       if (!current()) return;
       worker ??= new TextureWorker({ name: 'marukyu-textures' });
+      pending.set(entry, worker);
       worker.onmessageerror = worker.onerror = (e) => {
         e.preventDefault?.();
         if (current()) fallback(new Error('Texture worker unavailable'));
@@ -130,7 +140,7 @@ export function createTemplateLayers(map, db, onFailure, replay) {
         if (!current()) return;
         clearTimeout(entry.timer);
         worker.onmessage = worker.onmessageerror = worker.onerror = null;
-        pending = undefined;
+        pending.delete(entry);
         try {
           if (entries.get(tile.name) === entry) {
             if (!data) {
@@ -145,8 +155,9 @@ export function createTemplateLayers(map, db, onFailure, replay) {
               map.triggerRepaint();
             }
           }
-          pump();
+          pump(worker);
         } catch (error) {
+          worker.terminate();
           fallback(error);
         }
       };
