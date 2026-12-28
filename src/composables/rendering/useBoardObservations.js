@@ -4,6 +4,7 @@ import { watch } from 'vue';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
+import { createProgressQueue } from '@/composables/rendering/progressQueue.js';
 import { createProgressRunner } from '@/composables/rendering/progressRunner.js';
 import { readChunk } from '@/composables/rendering/templateSource.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
@@ -17,16 +18,14 @@ export function useBoardObservations(paint) {
   const db = useIndexedDB();
   const cache = useTileCache();
   const store = useTemplateStore();
-  const runner = createProgressRunner();
+  const queue = createProgressQueue(createProgressRunner, processBoard);
   const recent = new Map();
-  const queue = new Set();
   let index = new Map();
-  let running = false;
   let canvases = [];
 
   function setViewport(tiles) {
     canvases = tiles;
-    runner.setViewport(cache.stats.value.enabled ? tiles : []);
+    queue.setViewport(cache.stats.value.enabled ? tiles : []);
   }
 
   watch(
@@ -55,7 +54,7 @@ export function useBoardObservations(paint) {
 
   // Keep IndexedDB and reactive state on the page. A job contains only the
   // compressed board and the original, uncomposited chunks at this coordinate.
-  async function measure(blob, tile, current, effects) {
+  async function measure(blob, tile, current, effects, runner) {
     if (!current()) return;
     const chunks = await Promise.all(
       tile.chunks.map(async (chunk) => ({
@@ -85,43 +84,31 @@ export function useBoardObservations(paint) {
     );
   }
 
-  // Process one board at a time, coalescing repeated refreshes by coordinate.
-  // Never let a late decode publish observations for an old board or library.
-  async function drain() {
-    if (running) return;
-    running = true;
-    while (queue.size) {
-      const name = queue.values().next().value;
-      queue.delete(name);
-      const tile = index.get(name);
-      const board = recent.get(name);
-      if (!tile || !board?.blob) continue;
-      // Keep counting loaded tiles, but do not decode full-resolution
-      // templates or transfer invisible pixels. A new surface queues replay.
-      const effects = tile.visible ? tile.effects : undefined;
-      const current = () =>
-        !cache.paused.value &&
-        index.get(name) === tile &&
-        recent.get(name) === board &&
-        (!tile.visible || effects === tile.effects);
-      if (!current()) continue;
-      try {
-        const { progress, patches, id } = await cache.processTile(
-          board.blob,
-          [tile.x, tile.y],
-          async (blob) => ({
-            blob,
-            ...(await measure(blob, tile, current, effects)),
-          })
-        );
-        if (!current()) continue;
-        if (patches) paint(tile, patches, id);
-        store.setTileProgress(name, progress);
-      } catch {
-        // A failed observation must not block the board or the next update.
-      }
-    }
-    running = false;
+  async function processBoard(name, runner, active) {
+    const tile = index.get(name);
+    const board = recent.get(name);
+    if (!tile || !board?.blob) return;
+    // Keep counting loaded tiles, but do not decode full-resolution
+    // templates or transfer invisible pixels. A new surface queues replay.
+    const effects = tile.visible ? tile.effects : undefined;
+    const current = () =>
+      active() &&
+      !cache.paused.value &&
+      index.get(name) === tile &&
+      recent.get(name) === board &&
+      (!tile.visible || effects === tile.effects);
+    if (!current()) return;
+    const { progress, patches, id } = await cache.processTile(
+      board.blob,
+      [tile.x, tile.y],
+      async (blob) => ({
+        blob,
+        ...(await measure(blob, tile, current, effects, runner)),
+      })
+    );
+    if (!current()) return;
+    if (patches) paint(tile, patches, id);
+    store.setTileProgress(name, progress);
   }
 
   function schedule(name) {
@@ -129,7 +116,6 @@ export function useBoardObservations(paint) {
     // A pause may occur while a previous board is still being counted.
     cache.rememberForPause(name, recent.get(name).blob);
     queue.add(name);
-    if (!running && queue.size === 1) setTimeout(drain, 0);
   }
 
   function observe(input, coords, restoring = false) {
@@ -155,8 +141,7 @@ export function useBoardObservations(paint) {
   }
 
   function pause() {
-    queue.clear();
-    runner.stop();
+    queue.pause();
   }
 
   function setTiles(tiles) {
@@ -176,7 +161,7 @@ export function useBoardObservations(paint) {
 
   function discard(name) {
     // Composition owns both the image and the progress for this coordinate.
-    queue.delete(name);
+    queue.discard(name);
     recent.delete(name);
     cache.forget(name);
   }

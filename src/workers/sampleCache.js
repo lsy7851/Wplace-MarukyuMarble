@@ -3,12 +3,26 @@
 const MAX_ENTRIES = 128;
 const BYTES_PER_CANVAS = 4 * 1024 * 1024;
 
+// Both workers draw from one viewport allowance. Divide bytes by tile count
+// and entry slots by chunk count so many tiny templates still fit together.
+export function sampleBudget(tiles, peers, maxCanvases) {
+  const total = tiles.length + peers.length;
+  const chunks = (list) => list.reduce((n, tile) => n + tile.chunks.length, 0);
+  const own = chunks(tiles);
+  const bytes = BYTES_PER_CANVAS * Math.min(total, maxCanvases);
+  return {
+    bytes: total ? Math.floor((bytes * tiles.length) / total) : 0,
+    entries: own ? Math.floor((MAX_ENTRIES * own) / (own + chunks(peers))) : 0,
+  };
+}
+
 // Only independent canvases need repeat observations. Drop departed tiles
 // immediately and keep the admitted working set stable during large scans.
 export function createSampleCache(maxCanvases) {
   const samples = new Map();
   let visible = new Set();
-  let limit = 0;
+  let limit = 0,
+    entries = MAX_ENTRIES;
   let bytes = 0;
 
   function remove(name) {
@@ -18,13 +32,17 @@ export function createSampleCache(maxCanvases) {
     samples.delete(name);
   }
 
-  function resize(names) {
+  function resize(names, budget) {
     visible = new Set(names);
-    limit = Math.min(visible.size, maxCanvases) * BYTES_PER_CANVAS;
+    limit = Math.min(
+      Math.min(visible.size, maxCanvases) * BYTES_PER_CANVAS,
+      budget?.bytes ?? Infinity
+    );
+    entries = Math.min(MAX_ENTRIES, budget?.entries ?? MAX_ENTRIES);
     for (const [name, entry] of samples) {
       if (!visible.has(entry.tile)) remove(name);
     }
-    while (bytes > limit) remove(samples.keys().next().value);
+    while (bytes > limit || samples.size > entries) remove(samples.keys().next().value);
   }
 
   function get(name) {
@@ -46,7 +64,7 @@ export function createSampleCache(maxCanvases) {
     remove(name);
     const { data, indices, width, height } = sample.image;
     let size = data.byteLength + (indices?.byteLength ?? 0);
-    if (samples.size >= MAX_ENTRIES || bytes + size > limit) return;
+    if (samples.size >= entries || bytes + size > limit) return;
     // Optional change history competes for the same budget. If it does not
     // fit we can still reuse the sample to restore the complete overlay.
     const history = Math.ceil((width * height) / 4);

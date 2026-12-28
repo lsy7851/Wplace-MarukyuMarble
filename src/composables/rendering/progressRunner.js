@@ -2,16 +2,19 @@
 
 import PixelProgressWorker from '@/workers/pixelProgress.js?worker&inline';
 import { usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
+import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
+import { sampleBudget } from '@/workers/sampleCache.js';
 
 const TIMEOUT_MS = 10_000;
 
-// useBoardObservations serializes requests. Start one worker on the first
-// matching tile and reuse it as the map moves.
+// A painted revision can outlive a worker or move to the other one.
+let sequence = 0;
+
 export function createProgressRunner() {
   const { measureTile } = usePixelProgress();
   let worker;
   let pending;
-  let sequence = 0;
+  let budget;
   let names = [];
   let unavailable = typeof Worker !== 'function';
 
@@ -37,11 +40,19 @@ export function createProgressRunner() {
     stop();
   }
 
-  function setViewport(tiles) {
-    if (tiles.length === names.length && tiles.every((tile, i) => tile.name === names[i])) return;
+  function setViewport(tiles, peers) {
+    const next = sampleBudget(tiles, peers, CANVAS_TILE_LIMIT.max);
+    if (
+      next.bytes === budget?.bytes &&
+      next.entries === budget.entries &&
+      tiles.length === names.length &&
+      tiles.every((tile, i) => tile.name === names[i])
+    )
+      return;
+    budget = next;
     names = tiles.map((tile) => tile.name);
     try {
-      worker?.postMessage({ type: 'viewport', names });
+      worker?.postMessage({ type: 'viewport', names, budget });
     } catch {
       fail();
     }
@@ -50,7 +61,7 @@ export function createProgressRunner() {
   function start() {
     worker = new PixelProgressWorker({ name: 'marukyu-progress' });
     worker.onerror = worker.onmessageerror = fail;
-    worker.postMessage({ type: 'viewport', names });
+    worker.postMessage({ type: 'viewport', names, budget });
     worker.onmessage = ({ data }) => {
       if (!pending || data?.id !== pending.id) return;
       // A bad PNG should only affect this observation.
@@ -80,5 +91,12 @@ export function createProgressRunner() {
     if (current()) return measureTile(board, chunks, { current, yieldToMain: true, effects });
   }
 
-  return { measure, stop, setViewport };
+  return {
+    measure,
+    stop,
+    setViewport,
+    get unavailable() {
+      return unavailable;
+    },
+  };
 }

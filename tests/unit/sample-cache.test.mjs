@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSampleCache } from '../../src/workers/sampleCache.js';
+import { createSampleCache, sampleBudget } from '../../src/workers/sampleCache.js';
 import { CANVAS_TILE_LIMIT } from '../../src/utils/renderingOptions.js';
 
 const coords = (tileX) => ({ tileX, tileY: 0 });
@@ -89,4 +89,36 @@ test('the palette, indices and optional two-bit history all count against the sa
   assert.equal(cache.get('too big'), undefined);
   cache.put('fit', coords(0), image(remaining));
   assert.ok(cache.get('fit'));
+});
+
+test('two workers share the viewport byte and entry limits, including independent-only views', () => {
+  const slots = (n, count) => Array.from({ length: n }, () => ({ chunks: Array(count) }));
+  for (const n of [1, 2, 5, 12, 20, 21, 55]) {
+    for (let j = 0; j <= n; j++) {
+      const left = slots(j, 3),
+        right = slots(n - j, 1);
+      const a = sampleBudget(left, right, 20);
+      const b = sampleBudget(right, left, 20);
+      assert.ok(a.bytes + b.bytes <= Math.min(n, 20) * 4 * 1024 ** 2);
+      assert.ok(a.entries + b.entries <= 128);
+      if (n <= 20) assert.equal(a.bytes, j * 4 * 1024 ** 2);
+      if (left.length * 3 + right.length <= 128) {
+        assert.ok(a.entries >= j * 3 && b.entries >= n - j);
+      }
+    }
+  }
+});
+
+test('viewport updates also enforce a smaller share without changing the local tile names', () => {
+  const cache = createSampleCache(20);
+  cache.resize(viewport(1));
+  for (let i = 0; i < 4; i++) cache.put(i, coords(0), image(10));
+  cache.resize(viewport(1), { entries: 2, bytes: 1000 });
+  assert.equal(cache.get(1), undefined);
+  assert.ok(cache.get(2));
+  cache.resize(viewport(1), { entries: 10, bytes: 10 });
+  assert.equal(cache.get(3), undefined);
+  assert.ok(cache.get(2));
+  cache.put(4, coords(0), image(1));
+  assert.equal(cache.get(4), undefined);
 });

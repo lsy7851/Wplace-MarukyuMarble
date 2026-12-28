@@ -72,7 +72,7 @@ async function cachedTemplate(chunk, server, { id, previous, effects, chunks }) 
 // when a diagnostic view needs them, alongside the original statistics.
 self.onmessage = async ({ data }) => {
   if (data.type === 'viewport') {
-    samples.resize(data.names);
+    samples.resize(data.names, data.budget);
     return;
   }
   const { id, board, chunks, cacheEnabled, effects } = data;
