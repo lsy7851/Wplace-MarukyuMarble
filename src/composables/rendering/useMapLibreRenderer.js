@@ -2,11 +2,13 @@
 
 import { onScopeDispose, watch } from 'vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
+import { useStatusStore } from '@/stores/statusStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { refreshBoard, useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useBoardObservations } from '@/composables/rendering/useBoardObservations.js';
+import { createTileRoutes } from '@/composables/rendering/tileRoutes.js';
 import {
   createCanvasLayers,
   indexTemplateTiles,
@@ -31,12 +33,13 @@ const MAP_METHODS = [
 
 export function useMapLibreRenderer() {
   const settings = useSettingsStore();
+  const status = useStatusStore();
   const store = useTemplateStore();
   const cache = useTileCache();
   const db = useIndexedDB();
   const boards = useBoardObservations((tile, patches) => layers?.paint(tile, patches));
   const { onRefresh } = useTileRefresh();
-  let map, layers, anchor, frame;
+  let map, layers, routes, anchor, frame;
   let ready = false;
   let active = false;
   let renderedIntoBoard = false;
@@ -69,15 +72,20 @@ export function useMapLibreRenderer() {
     active = false;
     revision++;
     layers.clear();
+    routes.clear();
     boards.clear();
     cache.invalidateForSettingsChange();
     refreshBoard(map);
+    if (settings.templateRenderMode === 'independent') {
+      status.handleDisplayError(
+        'Independent canvases are unavailable. Try Automatic or Composite only.'
+      );
+    }
     if (settings.debugLoggingEnabled) console.warn('[Marukyu Marble] Canvas unavailable', error);
   }
 
-  // Automatic transitions (style changes, zooming out of a large template)
-  // need to flush the host raster too. Explicit edits already do this via
-  // useTileRefresh unless both versions can use an unmodified board.
+  // A change in map capabilities requires refreshing the host raster.
+  // Pans and rendering preferences use per-coordinate assignments instead.
   function sync(explicit = false) {
     if (!layers || failed || cache.paused.value) return false;
     try {
@@ -87,6 +95,7 @@ export function useMapLibreRenderer() {
       const refresh = active !== next && (active || renderedIntoBoard);
       if (active !== next) {
         active = next;
+        routes.clear();
         replacingBoard = active && refresh && typeof map.isSourceLoaded === 'function';
         cache.invalidateForSettingsChange();
         if (active) {
@@ -107,7 +116,9 @@ export function useMapLibreRenderer() {
         if (!map.isSourceLoaded(anchor.source)) return active && !refresh;
         replacingBoard = false;
       }
-      layers.update(visible ?? [], anchor?.before);
+      const canvases = active ? routes.update(visible, anchor.source, settings) : [];
+      layers.update(canvases, anchor?.before);
+      boards.trim();
       return active && !refresh;
     } catch (error) {
       fallback(error);
@@ -128,8 +139,16 @@ export function useMapLibreRenderer() {
     schedule();
   }
 
-  function checkReplacement() {
-    if (replacingBoard) schedule();
+  function checkReplacement(event = {}) {
+    if (event.sourceId && event.sourceId !== anchor?.source) return;
+    if (replacingBoard || routes.loaded(event)) schedule();
+  }
+
+  function installIndex(index) {
+    tiles = index;
+    routes.setIndex(tiles);
+    if (active) boards.setTiles(tiles);
+    sync();
   }
 
   function reload(explicit) {
@@ -144,14 +163,12 @@ export function useMapLibreRenderer() {
       indexTemplateTiles(db, store.enabledTemplates, effectSettings())
         .then((index) => {
           if (version !== revision || cache.paused.value) return;
-          tiles = index;
-          if (active) boards.setTiles(tiles);
-          sync();
+          installIndex(index);
         })
         .catch((error) => {
           if (version === revision) fallback(error);
         });
-    }
+    } else if (!failed) installIndex(tiles);
     return handled;
   }
 
@@ -175,6 +192,7 @@ export function useMapLibreRenderer() {
       for (const [name, handler] of Object.entries(events)) map.off(name, handler);
       layers.clear();
       layers = undefined;
+      routes = undefined;
       boards.clear();
       cache.invalidateForSettingsChange();
     }
@@ -190,6 +208,7 @@ export function useMapLibreRenderer() {
     map = window.mmmap;
     if (!MAP_METHODS.every((method) => typeof map?.[method] === 'function')) return;
     layers = createCanvasLayers(map, db, fallback, boards.replay);
+    routes = createTileRoutes(map, boards.discard);
     for (const [name, handler] of Object.entries(events)) map.on(name, handler);
     return reload(explicit);
   }
@@ -200,6 +219,17 @@ export function useMapLibreRenderer() {
     // "Update Stats" needs fresh server pixels, not another canvas upload.
     if (active && !frozen && !overlayOnly) return true;
     return reload(true);
+  });
+
+  watch([() => settings.templateRenderMode, () => settings.canvasTileLimit], () => {
+    if (!ready || cache.paused.value) return;
+    if (!layers || failed) {
+      cache.invalidateForSettingsChange();
+      refreshBoard(map);
+      return;
+    }
+    // Coalesce a mode edit with crosshair edits applied in the same dialog.
+    schedule();
   });
 
   watch(
@@ -229,11 +259,23 @@ export function useMapLibreRenderer() {
   function observe(input, coords) {
     connectMap();
     if (cache.paused.value) return false;
+    const name = coords.join(',');
+    // A response may arrive before the animation frame scheduled by a move.
+    if (frame && tiles.has(name)) {
+      cancelAnimationFrame(frame);
+      frame = undefined;
+      sync();
+    }
     if (!active) {
+      if (ready && settings.templateRenderMode === 'independent') {
+        boards.observe(input, coords);
+        return true;
+      }
       if (input instanceof Blob && store.enabledTemplates.length) renderedIntoBoard = true;
       return false;
     }
-    boards.observe(input, coords);
+    if (routes.shouldComposite(name, tiles.get(name), settings.templateRenderMode)) return false;
+    boards.observe(input, coords, routes.isReplacing(name));
     return true;
   }
 

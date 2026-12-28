@@ -4,6 +4,8 @@ import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { createProgressRunner } from '@/composables/rendering/progressRunner.js';
+import { tileToLatLng } from '@/utils/coordinates.js';
+import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
 
 // Keep compressed responses, including tiles received before a template was
 // added. Editing the library can then update progress without another fetch.
@@ -18,6 +20,24 @@ export function useBoardObservations(paint) {
   const queue = new Set();
   let index = new Map();
   let running = false;
+
+  // The recent-board budget must not evict a live surface or a visible board
+  // awaiting its template index. Eviction would invalidate its worker reply.
+  function trim() {
+    if (recent.size <= MAX_RECENT) return;
+    const bounds = mapBounds(window.mmmap);
+    for (const [name, board] of recent) {
+      if (index.get(name)?.visible) continue;
+      if (bounds) {
+        const [x, y] = board.coords;
+        board.nw ??= tileToLatLng(x, y, 0, 0);
+        board.se ??= tileToLatLng(x + 1, y + 1, 0, 0);
+        if (intersectsBounds(bounds, board.nw, board.se)) continue;
+      }
+      recent.delete(name);
+      if (recent.size <= MAX_RECENT) break;
+    }
+  }
 
   // Keep IndexedDB and reactive state on the page. A job contains only the
   // compressed board and the original, uncomposited chunks at this coordinate.
@@ -80,17 +100,21 @@ export function useBoardObservations(paint) {
     if (!running && queue.size === 1) setTimeout(drain, 0);
   }
 
-  function observe(input, coords) {
+  function observe(input, coords, restoring = false) {
     const name = coords.join(',');
-    const board = {};
+    const board = { coords };
     recent.delete(name);
     recent.set(name, board);
-    if (recent.size > MAX_RECENT) recent.delete(recent.keys().next().value);
+    trim();
     const reading = input instanceof Blob ? Promise.resolve(input) : input.blob();
     reading
       .then((blob) => {
         if (recent.get(name) !== board || cache.paused.value) return;
         board.blob = blob;
+        // Attaching the replacement canvas will replay this board with its
+        // patches. Avoid a duplicate count while MapLibre decodes the PNG.
+        const tile = index.get(name);
+        if (restoring && tile?.effects && !tile.visible) return;
         schedule(name);
       })
       .catch(() => {
@@ -117,6 +141,13 @@ export function useBoardObservations(paint) {
     setTiles(new Map());
   }
 
+  function discard(name) {
+    // Composition owns both the image and the progress for this coordinate.
+    queue.delete(name);
+    recent.delete(name);
+    cache.forget(name);
+  }
+
   // Re-entering the viewport creates a new canvas, even if the board PNG
   // still matches a previous cache hit. Rebuild from the local copy.
   function replay(tile) {
@@ -125,5 +156,5 @@ export function useBoardObservations(paint) {
     if (recent.get(tile.name)?.blob) schedule(tile.name);
   }
 
-  return { observe, setTiles, pause, clear, replay };
+  return { observe, setTiles, pause, clear, discard, replay, trim };
 }

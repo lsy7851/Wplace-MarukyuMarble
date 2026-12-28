@@ -7,9 +7,6 @@ import { paintPatches } from '@/composables/rendering/overlayPatches.js';
 import { filteredChunk } from '@/composables/rendering/templateFilter.js';
 import { isBoardSource } from '@/utils/boardTiles.js';
 
-// One 3000² RGBA surface costs ~34 MiB before MapLibre uploads its texture.
-// For a wider view use the existing raster renderer instead of dropping tiles.
-const MAX_VISIBLE = 8;
 const MAX_DECODES = 2;
 const PREFIX = 'mm-template-';
 
@@ -69,7 +66,6 @@ export function visibleTiles(map, layer, tiles) {
   const visible = [];
   for (const tile of tiles.values()) {
     if (!intersectsBounds(bounds, tile.nw, tile.se)) continue;
-    if (visible.length === MAX_VISIBLE) return null;
     visible.push(tile);
   }
   return visible;
@@ -213,8 +209,9 @@ export function createCanvasLayers(map, db, onFailure, replay) {
 
   function update(tiles, beforeId) {
     before = beforeId;
+    const visible = new Set(tiles);
     for (const entry of entries.values()) {
-      if (!tiles.includes(entry.tile)) remove(entry);
+      if (!visible.has(entry.tile)) remove(entry);
     }
     for (const tile of tiles) {
       const existing = entries.get(tile.name);

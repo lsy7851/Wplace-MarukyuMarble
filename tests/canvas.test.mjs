@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, importFile, mockTiles, png, tile, upload } from './extension.mjs';
-import { installCanvasMap } from './canvas-map.mjs';
+import { applyRendering, installCanvasMap } from './canvas-map.mjs';
 
 const coords = [1024, 1024, 0, 0];
 const black = [0, 0, 0, 255];
@@ -176,6 +176,50 @@ test('a failed layer install cleans up its source and switches to the raster ren
   assert.deepEqual(await refreshes(page), ['pixel-art-layer']);
 });
 
+test('independent-only leaves the board raw if a canvas cannot be installed', async (t) => {
+  const { page } = await setup(t);
+  await applyRendering(page, 'independent');
+  await page.evaluate(() => {
+    window.mmmap.addLayer = () => {
+      throw new Error('Unsupported layer');
+    };
+  });
+  await upload(page, await png(page, 1, 1, 'black'), coords);
+  await page.waitForFunction(() => window.mmmap.refreshes.length > 0);
+  await waitForCount(page, 0);
+  assert.match(await page.locator('#bm-output-status').inputValue(), /canvases are unavailable/);
+  assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 1000, samples: [white] });
+  await applyRendering(page, 'composite');
+  assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 3000, samples: [black] });
+});
+
+test('a delayed composite cannot overwrite a promoted tile or its new progress', async (t) => {
+  const { page, changeBoard } = await setup(t);
+  await upload(page, await png(page, 1, 1, 'black'), coords);
+  await waitForCount(page, 1);
+  await applyRendering(page, 'composite');
+  await page.evaluate(() => {
+    const encode = OffscreenCanvas.prototype.convertToBlob;
+    OffscreenCanvas.prototype.convertToBlob = async function (...args) {
+      OffscreenCanvas.prototype.convertToBlob = encode;
+      await new Promise((resolve) => {
+        window.releaseComposite = resolve;
+      });
+      return encode.apply(this, args);
+    };
+  });
+  const delayed = tile(page, 1024, 1024);
+  await page.waitForFunction(() => !!window.releaseComposite);
+  await applyRendering(page, 'independent');
+  await waitForCount(page, 1);
+  changeBoard(await png(page, 1000, 1000, 'black'));
+  assert.equal((await tile(page, 1024, 1024)).width, 1000);
+  await progress(page, '1 / 1 pixels');
+  await page.evaluate(() => window.releaseComposite());
+  assert.equal((await delayed).width, 1000);
+  assert.match(await page.locator('#bm-mini-tracker').innerText(), /1 \/ 1 pixels/);
+});
+
 test('an older response cannot replace newer progress and diagnostics at the same coordinate', async (t) => {
   const { page, changeBoard } = await setup(t);
   await upload(page, await png(page, 2, 1, 'black'), [1024, 1024, 3, 0]);
@@ -254,12 +298,14 @@ test('wrapped viewports, visibility, and map replacement release only the extens
   await waitForCount(page, 0);
 });
 
-test('a wide view falls back as a whole and returns to canvases when zoomed in', async (t) => {
+test('crossing 12 tiles keeps the existing canvases and switches only the overflow coordinate', async (t) => {
   const { page } = await setup(t);
   const dot = (await png(page, 3, 3, null, [[1, 1, 'black']])).toString('base64');
   const templates = {};
-  for (let i = 0; i < 9; i++) {
-    const x = 1024 + i;
+  // The new tile sorts before the existing twelve. Slicing the visible list
+  // would evict a canvas needlessly on each pass across the boundary.
+  for (let i = 0; i < 13; i++) {
+    const x = 1036 - i;
     templates[`${i + 1} !`] = {
       name: `dot ${i}`,
       coords: [x, 1024, 0, 0],
@@ -272,17 +318,72 @@ test('a wide view falls back as a whole and returns to canvases when zoomed in',
     window.mmmap.fire('moveend');
   });
   await importFile(page, { whoami: 'SkirkMarble', templates });
-  await page.waitForFunction(() => window.mmmap.refreshes.length > 0);
-  await waitForCount(page, 0);
-  for (const x of [1024, 1032]) {
-    assert.deepEqual(await tile(page, x, 1024, [[1, 1]]), { width: 3000, samples: [black] });
-  }
+  await waitForCount(page, 12);
+  assert.deepEqual(await refreshes(page), []);
   await page.evaluate(() => {
-    window.mmmap.east = 0.01;
-    window.mmmap.zoom = 14;
-    window.mmmap.fire('moveend');
+    window.kept = window.mmmap.canvases();
+    window.pan = async (west, east) => {
+      Object.assign(window.mmmap, { west, east });
+      window.mmmap.fire('moveend');
+      await new Promise(requestAnimationFrame);
+    };
+    return window.pan(0.01, 2.2);
   });
-  await waitForCount(page, 1);
+  const last = [{ x: 1036, y: 1024, z: 11 }];
+  const targets = () => page.evaluate(() => window.mmmap.refreshTargets);
+  assert.deepEqual(await targets(), [last]);
+  assert.deepEqual(await tile(page, 1036, 1024, [[1, 1]]), { width: 3000, samples: [black] });
   assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 1000, samples: [white] });
-  assert.deepEqual(await refreshes(page), ['pixel-art-layer', 'pixel-art-layer']);
+  await page.evaluate(async () => {
+    await window.pan(0.01, 2);
+    await window.pan(0.01, 2.2);
+  });
+  assert.deepEqual(await targets(), [last]);
+  assert.ok(
+    await page.evaluate(() => window.kept.every((s) => window.mmmap.canvases().includes(s)))
+  );
+  await page.evaluate(() => window.pan(0.2, 2.2));
+  await waitForCount(page, 12);
+  assert.deepEqual(await targets(), [last, last]);
+  assert.deepEqual(await tile(page, 1036, 1024, [[1, 1]]), { width: 1000, samples: [white] });
+  // The previous raw cache entry for 1024 must not bypass the compositor now.
+  await page.evaluate(() => window.pan(0.01, 2.2));
+  assert.deepEqual(await targets(), [last, last, [{ x: 1024, y: 1024, z: 11 }]]);
+  assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 3000, samples: [black] });
+});
+
+test('applying the limit and fixed modes switches only affected tiles and respects pause', async (t) => {
+  const { page } = await setup(t);
+  await upload(page, await png(page, 2, 1, 'black'), [1023, 1024, 999, 0]);
+  await waitForCount(page, 2);
+  const read = async () => [
+    (await tile(page, 1023, 1024)).width,
+    (await tile(page, 1024, 1024)).width,
+  ];
+  const targets = () => page.evaluate(() => window.mmmap.refreshTargets);
+  const left = [{ x: 1023, y: 1024, z: 11 }];
+  const right = [{ x: 1024, y: 1024, z: 11 }];
+  await applyRendering(page, 'auto', 1);
+  await waitForCount(page, 1);
+  assert.deepEqual(await read(), [1000, 3000]);
+  assert.deepEqual(await targets(), [right]);
+  const pause = page.locator('#bm-button-pause-tiles');
+  await pause.click();
+  await applyRendering(page, 'composite');
+  assert.deepEqual(await targets(), [right]);
+  assert.deepEqual(await read(), [1000, 3000]);
+  await pause.click();
+  await waitForCount(page, 0);
+  assert.deepEqual(await read(), [3000, 3000]);
+  await applyRendering(page, 'independent');
+  await waitForCount(page, 2);
+  assert.deepEqual(await read(), [1000, 1000]);
+  assert.deepEqual((await targets()).at(-1), [...left, ...right]);
+  await applyRendering(page, 'auto');
+  await waitForCount(page, 1);
+  assert.deepEqual(await read(), [1000, 3000]);
+  await applyRendering(page, 'composite');
+  await waitForCount(page, 0);
+  assert.deepEqual((await targets()).at(-1), left);
+  assert.deepEqual(await read(), [3000, 3000]);
 });

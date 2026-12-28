@@ -9,6 +9,7 @@ export function installCanvasMap() {
   ];
   window.mmmap = {
     refreshes: [],
+    refreshTargets: [],
     west: -0.01,
     east: 0.01,
     zoom: 14,
@@ -29,8 +30,9 @@ export function installCanvasMap() {
         getSouth: () => -0.01,
       };
     },
-    refreshTiles(id) {
+    refreshTiles(id, tiles) {
       this.refreshes.push(id);
+      this.refreshTargets.push(tiles ?? null);
     },
     addSource(id, source) {
       if (sources[id]) throw new Error('Duplicate source');
@@ -63,4 +65,13 @@ export function installCanvasMap() {
     },
   };
   window.postMessage({ source: 'marukyu-marble-main', type: 'MAP_READY' }, '*');
+}
+
+export async function applyRendering(page, mode, limit) {
+  await page.locator('#bm-button-settings-direct').click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByLabel('Template Rendering').selectOption(mode);
+  if (limit !== undefined) await dialog.getByLabel('Independent tile limit').fill(String(limit));
+  await dialog.getByText('Apply Settings').click();
+  await dialog.waitFor({ state: 'hidden' });
 }

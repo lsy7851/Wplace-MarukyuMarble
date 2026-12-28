@@ -229,9 +229,9 @@
             :disabled="tempSettings.templateRenderMode !== 'auto'"
             :aria-invalid="invalidLimit"
             :aria-describedby="invalidLimit ? 'bm-tile-limit-error' : undefined"
-            class="w-20 rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-1.5 text-sm text-mm-text-primary focus:border-mm-blue disabled:opacity-50 aria-invalid:border-mm-error" />
+            class="w-20 rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-1.5 text-sm text-mm-text-primary focus:border-mm-blue disabled:opacity-50 aria-invalid:border-red-300" />
         </div>
-        <p v-if="invalidLimit" id="bm-tile-limit-error" role="alert" class="mt-2 text-xs text-mm-error">
+        <p v-if="invalidLimit" id="bm-tile-limit-error" role="alert" class="mt-2 text-xs text-red-300">
           Enter a whole number from {{ CANVAS_TILE_LIMIT.min }} to {{ CANVAS_TILE_LIMIT.max }}.
         </p>
       </section>
