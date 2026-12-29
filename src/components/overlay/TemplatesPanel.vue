@@ -1,0 +1,322 @@
+<script setup>
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Original work Copyright (c) SwingTheVine
+ * Derived from works by Hao-1337 and pixelkat5
+ * Modified work Copyright (c) Seris0
+ * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
+ */
+import { computed, ref } from 'vue';
+import { useTemplateStore } from '@/stores/templateStore.js';
+import { useUserStore } from '@/stores/userStore.js';
+import { useCoordinateStore } from '@/stores/coordinateStore.js';
+import { useStatusStore } from '@/stores/statusStore.js';
+import { useImageProcessing } from '@/composables/features/useImageProcessing.js';
+import { useColorFilterStore } from '@/stores/colorFilterStore.js';
+import { libraryProgress } from '@/utils/templateProgress.js';
+import { useSettingsStore } from '@/stores/settingsStore.js';
+import { useNavigation } from '@/composables/ui/useNavigation.js';
+import { Template } from '@/models/Template.js';
+import { numberToEncoded } from '@/utils/encoding.js';
+import ManageTemplatesModal from '@/components/modals/ManageTemplatesModal.vue';
+import ImportTemplatesModal from '@/components/modals/ImportTemplatesModal.vue';
+import CoordinatesInput from '@/components/overlay/CoordinatesInput.vue';
+import BaseButton from '@/components/common/BaseButton.vue';
+import Checkbox from '@/components/common/Checkbox.vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
+
+const props = defineProps({ active: Boolean });
+const emit = defineEmits(['work']);
+const showImport = ref(false);
+const busy = ref(false);
+const { viewTemplates, flyToTemplate } = useNavigation();
+const templateStore = useTemplateStore();
+const userStore = useUserStore();
+const coordinateStore = useCoordinateStore();
+const statusStore = useStatusStore();
+const { createTemplateTiles } = useImageProcessing();
+const settings = useSettingsStore();
+
+const fileInputRef = ref(null);
+const selectedFile = ref(null);
+const creating = ref(false);
+const progress = ref(0);
+const showManageModal = ref(false);
+
+const handleUploadClick = () => {
+  fileInputRef.value?.click();
+};
+
+const handleFileChange = (event) => {
+  const file = event.target.files?.[0];
+  if (file) {
+    selectedFile.value = file;
+  }
+};
+
+const handleCreate = async () => {
+  // Validate file selection
+  if (creating.value) return;
+  const file = selectedFile.value;
+  if (!file) {
+    statusStore.handleDisplayError('No file selected!');
+    return;
+  }
+  const { tileX, tileY, pixelX, pixelY } = coordinateStore.inputCoordsObject;
+  const coords = [tileX, tileY, pixelX, pixelY];
+  if (!Template.validateCoordinates(...coords)) {
+    statusStore.handleDisplayError(
+      'Enter whole tile coordinates (0–2047) and pixel coordinates (0–999).'
+    );
+    return;
+  }
+
+  creating.value = true;
+  progress.value = 0;
+  try {
+    const { tiles, textures, ...metadata } = await createTemplateTiles(file, coords, {
+      prepareTextures:
+        settings.templateRenderer === 'webgl' &&
+        settings.templateRenderMode !== 'composite' &&
+        settings.smartCacheEnabled,
+      onProgress: (value) => {
+        progress.value = value;
+      },
+    });
+    const displayName = file.name.replace(/\.[^/.]+$/, '') || file.name;
+    await templateStore.loadTemplates();
+    const duplicate = templateStore.templates.find(
+      (t) => t.displayName === displayName && t.pixelCount === metadata.pixelCount
+    );
+    if (
+      duplicate &&
+      !confirm(
+        `Replace "${displayName}" at ${duplicate.coords.join(', ')} with the new image? The name and pixel count match.`
+      )
+    ) {
+      statusStore.handleDisplayStatus('Kept the existing template.');
+      return;
+    }
+    const template = new Template({
+      ...metadata,
+      id: crypto.randomUUID(),
+      displayName,
+      authorID: numberToEncoded(userStore.userId || 0),
+      coords,
+    });
+    await templateStore.addTemplate(template, tiles, duplicate?.id, textures);
+    const action = duplicate ? 'replaced' : 'created';
+    statusStore.handleDisplayStatus(
+      `Template "${displayName}" ${action} at (${tileX},${tileY}) - ${metadata.validPixelCount} pixels`
+    );
+
+    cancelFile();
+    emit('work');
+  } catch (error) {
+    statusStore.handleDisplayError(`Failed to create template: ${error.message}`);
+  } finally {
+    creating.value = false;
+  }
+};
+
+const preferences = useColorFilterStore();
+const summaries = computed(() =>
+  props.active
+    ? libraryProgress(templateStore.enabledTemplates, templateStore.tileProgress, preferences)
+    : null
+);
+
+function describe(template) {
+  const summary = summaries.value?.get(template.id);
+  if (!summary) return `${template.imageWidth} × ${template.imageHeight} px`;
+  if (!summary.totalRequired) return summary.excludedCount ? 'Excluded' : 'No pixels';
+  if (!summary.totalObserved) return 'Waiting for map';
+  return `${summary.percentage}% · ${summary.remaining.toLocaleString()} left`;
+}
+
+const enabled = computed(() => templateStore.enabledTemplates.length);
+const total = computed(() => templateStore.templates.length);
+
+function cancelFile() {
+  selectedFile.value = null;
+  if (fileInputRef.value) fileInputRef.value.value = '';
+}
+
+async function run(action) {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await action();
+  } catch (error) {
+    statusStore.handleDisplayError(error.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+function setAll(value) {
+  const ids = templateStore.templates.filter((t) => t.enabled !== value).map((t) => t.id);
+  if (ids.length) run(() => templateStore.setTemplatesEnabled(ids, value));
+}
+
+function visit(template) {
+  run(async () => {
+    if (template) await flyToTemplate(template);
+    else await viewTemplates(templateStore.enabledTemplates);
+    emit('work');
+  });
+}
+
+const handleColorConverter = () => {
+  window.open(
+    'https://pepoafonso.github.io/color_converter_wplace/',
+    '_blank',
+    'noopener noreferrer'
+  );
+};
+</script>
+
+<template>
+  <div id="bm-contain-buttons-template" class="flex flex-col gap-3">
+    <input
+      id="bm-input-file-template"
+      ref="fileInputRef"
+      type="file"
+      class="hidden"
+      accept="image/png, image/jpeg, image/webp, image/bmp, image/gif"
+      @change="handleFileChange"
+    />
+    <div
+      v-show="selectedFile"
+      class="flex flex-col gap-3 rounded-mm-medium border border-mm-line p-3"
+    >
+      <button
+        type="button"
+        class="mm-quiet flex min-h-(--mm-control) items-center gap-2 px-1 py-2 text-mm-label"
+        :disabled="creating"
+        title="Change image"
+        @click="handleUploadClick"
+      >
+        <MarbleIcon name="library" />
+        <span class="truncate">{{ selectedFile?.name }}</span>
+      </button>
+      <CoordinatesInput />
+      <div class="grid grid-cols-2 gap-2">
+        <BaseButton variant="secondary" :disabled="creating" @click="cancelFile">Cancel</BaseButton>
+        <BaseButton
+          id="bm-button-create"
+          :disabled="creating"
+          :aria-busy="creating"
+          @click="handleCreate"
+        >
+          {{ creating ? progress + '%' : 'Create' }}
+        </BaseButton>
+      </div>
+    </div>
+    <template v-if="!selectedFile">
+      <div class="grid grid-cols-2 gap-2">
+        <BaseButton id="bm-button-upload" title="Upload Template" @click="handleUploadClick">
+          <MarbleIcon name="plus" /> Add image
+        </BaseButton>
+        <BaseButton id="bm-button-import" variant="secondary" @click="showImport = true">
+          <MarbleIcon name="library" /> Import JSON
+        </BaseButton>
+      </div>
+      <div class="flex items-center gap-1">
+        <h2 v-if="settings.showTemplateHeader" class="mr-auto text-mm-label">Templates</h2>
+        <template v-if="total">
+          <BaseButton
+            compact
+            variant="quiet"
+            :disabled="busy || enabled === total"
+            @click="setAll(true)"
+            >All on</BaseButton
+          >
+          <BaseButton compact variant="quiet" :disabled="busy || !enabled" @click="setAll(false)"
+            >All off</BaseButton
+          >
+        </template>
+      </div>
+      <div v-if="total" role="group" aria-label="Active templates" class="flex flex-col gap-1.5">
+        <div
+          v-for="template in templateStore.templates"
+          :key="template.id"
+          class="flex min-w-0 items-center justify-between gap-1.5 rounded-mm-medium border p-2"
+          :class="template.enabled ? 'border-mm-selected bg-mm-selected' : 'border-mm-line'"
+        >
+          <Checkbox
+            class="flex-1 [&>span:last-child]:flex-1"
+            :input-label="template.displayName"
+            :model-value="template.enabled"
+            :disabled="busy"
+            @update:model-value="run(() => templateStore.updateTemplateState(template.id, $event))"
+          >
+            <span class="flex min-w-0 items-center gap-2">
+              <span
+                class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-surface"
+              >
+                <img
+                  v-if="template.thumbnail"
+                  :src="template.thumbnail"
+                  alt=""
+                  loading="lazy"
+                  class="size-full object-contain [image-rendering:pixelated]"
+                />
+                <MarbleIcon v-else name="layers" />
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate text-mm-label" :title="template.displayName">{{
+                  template.displayName
+                }}</span>
+                <span class="mm-caption block truncate">{{ describe(template) }}</span>
+              </span>
+            </span>
+          </Checkbox>
+          <BaseButton
+            variant="quiet"
+            compact
+            :disabled="busy"
+            :aria-label="'Go to ' + template.displayName"
+            @click="visit(template)"
+          >
+            <MarbleIcon name="location" /> Go
+          </BaseButton>
+        </div>
+      </div>
+      <p v-else class="rounded-mm-medium bg-mm-subtle p-4 text-center text-mm-secondary">
+        {{ templateStore.isLoading ? 'Loading templates…' : 'No templates yet' }}
+      </p>
+      <div v-if="total" class="flex items-center justify-between gap-2">
+        <span class="text-mm-label tabular-nums">{{ enabled }} of {{ total }} active</span>
+        <BaseButton variant="secondary" :disabled="busy || !enabled" @click="visit()">
+          <MarbleIcon name="map" /> {{ enabled > 1 ? 'View all' : 'View on map' }}
+        </BaseButton>
+      </div>
+      <div class="flex flex-wrap justify-between gap-1 border-t border-mm-line pt-2">
+        <BaseButton
+          id="bm-button-manage"
+          variant="quiet"
+          compact
+          :disabled="busy"
+          @click="showManageModal = true"
+        >
+          <MarbleIcon name="more" /> Manage
+        </BaseButton>
+        <BaseButton
+          id="bm-button-convert"
+          variant="quiet"
+          compact
+          title="Open external color converter"
+          @click="handleColorConverter"
+          >Color converter <MarbleIcon name="arrow"
+        /></BaseButton>
+      </div>
+    </template>
+
+    <ManageTemplatesModal v-model="showManageModal" @visit="emit('work')" />
+    <ImportTemplatesModal v-model="showImport" @imported="emit('work')" />
+  </div>
+</template>

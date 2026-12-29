@@ -16,6 +16,7 @@ import { useSettingsStore } from '@/stores/settingsStore.js';
 import { hasSkirkBackup, readSkirkBackup } from '@/utils/skirkBackup.js';
 import BaseModal from '@/components/modals/BaseModal.vue';
 
+const emit = defineEmits(['imported']);
 const open = defineModel({ type: Boolean, default: false });
 const input = useTemplateRef('input');
 const { importFromFile, importArchive } = useImportExport();
@@ -61,7 +62,10 @@ async function importTemplates(action) {
   busy.value = true;
   error.value = '';
   try {
-    if ((await action()) !== false) open.value = false;
+    if ((await action()) !== false) {
+      open.value = false;
+      emit('imported');
+    }
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -79,7 +83,7 @@ async function importTemplates(action) {
     :close-on-esc="!busy"
     :mobile-mode="settings.mobileMode"
   >
-    <p class="mb-3 text-sm text-mm-text-secondary">
+    <p class="mb-3 text-sm text-mm-secondary">
       Add templates from Blue Marble, Skirk Marble or Marukyu Marble. Existing templates will be
       kept.
     </p>
@@ -87,8 +91,8 @@ async function importTemplates(action) {
       id="bm-import-drop"
       type="button"
       :disabled="busy"
-      :class="dragging ? 'border-mm-blue bg-mm-blue/10' : 'border-mm-bg-muted bg-mm-bg-darkest'"
-      class="flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-3 py-8 text-sm text-mm-text-primary hover:border-mm-blue disabled:cursor-progress mm-landscape:py-3"
+      :class="dragging ? 'border-mm-action bg-mm-action/10' : 'border-mm-line bg-mm-subtle'"
+      class="flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-3 py-8 text-sm text-mm-text hover:border-mm-action disabled:cursor-progress mm-landscape:py-3"
       @click="input.click()"
       @dragover.prevent="dragging = true"
       @dragleave="dragging = false"
@@ -97,7 +101,7 @@ async function importTemplates(action) {
       <span class="pointer-events-none font-bold">{{
         busy ? 'Reading templates…' : 'Drop a JSON file here'
       }}</span>
-      <span v-if="!busy" class="pointer-events-none mt-1 text-mm-text-secondary"
+      <span v-if="!busy" class="pointer-events-none mt-1 text-mm-secondary"
         >or click to browse</span
       >
     </button>
@@ -109,12 +113,12 @@ async function importTemplates(action) {
       accept=".json,application/json"
       @change="importFile($event.target.files[0])"
     />
-    <p v-if="error" role="alert" class="mt-3 text-sm break-words text-red-300">{{ error }}</p>
+    <p v-if="error" role="alert" class="mt-3 text-sm break-words text-mm-error">{{ error }}</p>
     <button
       v-if="backupAvailable"
       type="button"
       :disabled="busy"
-      class="mt-3 w-full cursor-pointer rounded-md border border-mm-bg-muted px-3 py-2 text-sm text-mm-blue-light hover:bg-mm-bg-muted disabled:cursor-progress"
+      class="mm-quiet mt-3 min-h-(--mm-control) w-full px-3 text-mm-label"
       @click="importBackup"
     >
       Import local Skirk backup

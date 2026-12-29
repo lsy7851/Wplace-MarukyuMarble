@@ -178,8 +178,8 @@ export function useMapLibreRenderer() {
     boards.setTiles(tiles);
     anchor = undefined;
     const handled = sync(explicit);
-    if (!failed && store.enabledTemplates.length) {
-      indexTemplateTiles(db, store.enabledTemplates, effectSettings())
+    if (!failed && store.renderTemplates.length) {
+      indexTemplateTiles(db, store.renderTemplates, effectSettings())
         .then((index) => {
           if (version !== revision || cache.paused.value) return;
           installIndex(index);
@@ -313,7 +313,7 @@ export function useMapLibreRenderer() {
         boards.observe(input, coords);
         return true;
       }
-      if (input instanceof Blob && store.enabledTemplates.length) renderedIntoBoard = true;
+      if (input instanceof Blob && store.renderTemplates.length) renderedIntoBoard = true;
       return false;
     }
     if (routes.shouldComposite(name, tiles.get(name), settings.templateRenderMode)) return false;

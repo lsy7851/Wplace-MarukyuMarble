@@ -15,18 +15,17 @@ import { useTemplateStore } from '@/stores/templateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
-import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useImportExport } from '@/composables/features/useImportExport.js';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
-import * as icons from '@@/old-src/icons.js';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
 
 const open = defineModel({ type: Boolean, default: false });
 const templateStore = useTemplateStore();
 const settings = useSettingsStore();
 const status = useStatusStore();
-const coordinateStore = useCoordinateStore();
-const { flyToCoordinates } = useNavigation();
+const { flyToTemplate } = useNavigation();
+const emit = defineEmits(['visit']);
 const { exportTemplate, exportToFile } = useImportExport();
 const editingTemplateId = ref(null);
 const editingTemplateName = ref('');
@@ -69,12 +68,11 @@ async function finishRename(template) {
   }
 }
 
-function flyToTemplate(template) {
+function visit(template) {
   return run(async () => {
-    const [tileX, tileY, pixelX, pixelY] = template.coords;
-    coordinateStore.setInputCoords({ tileX, tileY, pixelX, pixelY });
-    await flyToCoordinates(template.coords);
+    await flyToTemplate(template);
     open.value = false;
+    emit('visit');
   });
 }
 
@@ -111,15 +109,15 @@ function formatPixelCount(template) {
 <template>
   <BaseModal v-model="open" title="Manage Templates" :mobile-mode="settings.mobileMode">
     <div class="@container flex flex-col gap-3" :aria-busy="busy">
-      <p v-if="error || templateStore.error" role="alert" class="text-sm break-words text-red-300">
+      <p v-if="error || templateStore.error" role="alert" class="text-sm break-words text-mm-error">
         {{ error || templateStore.error }}
       </p>
-      <p v-if="templateStore.isLoading" class="text-center text-sm text-mm-text-secondary">
+      <p v-if="templateStore.isLoading" class="text-center text-sm text-mm-secondary">
         Loading templates…
       </p>
       <div
         v-else-if="!templateStore.templates.length"
-        class="px-3 py-8 text-center text-mm-text-secondary"
+        class="px-3 py-8 text-center text-mm-secondary"
       >
         <p>No templates yet</p>
         <p class="mt-2 text-sm">Upload an image or import a JSON file to get started.</p>
@@ -128,11 +126,11 @@ function formatPixelCount(template) {
       <article
         v-for="template in templateStore.templates"
         :key="template.id"
-        class="flex min-w-0 flex-col gap-3 rounded-xl border border-mm-bg-muted bg-mm-bg-border p-3 mm-landscape:gap-1 mm-landscape:p-1.5"
+        class="flex min-w-0 flex-col gap-3 rounded-xl border border-mm-line bg-mm-subtle p-3 mm-landscape:gap-1 mm-landscape:p-1.5"
       >
         <div class="flex min-w-0 items-center gap-3">
           <div
-            class="flex size-14 shrink-0 items-center justify-center rounded-lg bg-mm-bg-darkest p-1 @min-[360px]:size-16"
+            class="flex size-14 shrink-0 items-center justify-center rounded-lg bg-mm-subtle p-1 @min-[360px]:size-16"
           >
             <img
               v-if="template.thumbnail"
@@ -141,22 +139,22 @@ function formatPixelCount(template) {
               class="size-full object-contain [image-rendering:pixelated]"
               loading="lazy"
             />
-            <span v-else class="text-center text-[10px] text-mm-text-secondary">No preview</span>
+            <span v-else class="text-center text-mm-caption text-mm-secondary">No preview</span>
           </div>
           <div class="min-w-0 flex-1">
             <div class="mb-1 flex items-center gap-1 mm-landscape:mb-0">
               <button
                 type="button"
                 :title="'Rename ' + template.displayName"
-                class="mm-icon size-7 shrink-0 cursor-pointer rounded-md border border-mm-bg-muted bg-mm-bg-darkest p-1 text-mm-text-dim hover:bg-mm-bg-muted"
+                class="mm-quiet flex size-(--mm-compact) shrink-0 items-center justify-center"
                 @click="startRename(template)"
               >
-                <span v-html="icons.pencilIcon"></span>
+                <MarbleIcon name="edit" />
               </button>
               <button
                 v-if="editingTemplateId !== template.id"
                 type="button"
-                class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-1 text-left font-semibold hover:bg-white/5"
+                class="min-h-(--mm-compact) min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-1 text-left font-semibold hover:bg-mm-hover"
                 :title="template.displayName"
                 @click="startRename(template)"
               >
@@ -168,51 +166,52 @@ function formatPixelCount(template) {
                 v-model="editingTemplateName"
                 aria-label="Template name"
                 type="text"
-                class="min-w-0 flex-1 rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-1 font-semibold focus:border-mm-blue focus:outline-none"
+                class="mm-field min-w-0 flex-1 px-2 font-semibold"
                 @blur="finishRename(template)"
                 @keydown.enter.stop.prevent="!$event.isComposing && finishRename(template)"
                 @keydown.esc.stop.prevent="editingTemplateId = null"
               />
             </div>
-            <p class="text-xs text-mm-text-secondary">
+            <p class="text-xs text-mm-secondary">
               <span v-if="template.imageWidth && template.imageHeight"
                 >{{ template.imageWidth }} × {{ template.imageHeight }} · </span
               >{{ formatPixelCount(template) }}
             </p>
-            <p class="mt-1 text-xs font-medium text-mm-blue-light mm-landscape:mt-0">
+            <p class="mt-1 text-xs font-medium text-mm-info mm-landscape:mt-0">
               {{ formatCoords(template.coords) }}
             </p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-end gap-2 mm-landscape:*:h-8! mm-landscape:*:py-1!">
+        <div class="flex flex-wrap items-center justify-end gap-2 [&>button:not(:last-child)]:size-(--mm-control) [&>button:not(:last-child)]:px-0!">
           <BaseButton
-            variant="action-success"
+            variant="secondary"
             title="Export this template as JSON"
             :disabled="busy"
             @click="run(() => exportTemplate(template))"
           >
-            <span v-html="icons.exportIcon"></span>
+            <MarbleIcon name="download" />
           </BaseButton>
           <BaseButton
-            variant="action-blue"
+            variant="secondary"
             title="Fly to template coordinates"
             :disabled="busy"
-            @click="flyToTemplate(template)"
+            @click="visit(template)"
           >
-            <span v-html="icons.pinIcon"></span>
+            <MarbleIcon name="location" />
           </BaseButton>
           <BaseButton
-            variant="action-danger"
+            variant="secondary"
+            class="text-mm-error! hover:bg-mm-error-bg!"
             title="Delete this template"
             :disabled="busy"
             @click="remove(template)"
           >
-            <span v-html="icons.deleteIcon"></span>
+            <MarbleIcon name="trash" />
           </BaseButton>
           <BaseButton
-            :variant="template.enabled ? 'bulk-enable' : 'bulk-disable'"
+            variant="secondary"
+            :active="template.enabled"
             class="min-w-20 text-sm"
-            :aria-pressed="template.enabled"
             :disabled="busy"
             @click="run(() => templateStore.updateTemplateState(template.id, !template.enabled))"
           >
@@ -227,25 +226,26 @@ function formatPixelCount(template) {
           class="grid grid-cols-2 gap-2 text-sm @min-[400px]:grid-cols-4 mm-landscape:gap-1 *:px-2! mm-landscape:*:py-1!"
         >
           <BaseButton
-            variant="bulk-enable"
+            variant="secondary"
             :disabled="busy || !templateStore.templates.length"
             @click="setAllEnabled(true)"
             >Enable All</BaseButton
           >
           <BaseButton
-            variant="bulk-disable"
+            variant="secondary"
             :disabled="busy || !templateStore.templates.length"
             @click="setAllEnabled(false)"
             >Disable All</BaseButton
           >
           <BaseButton
-            variant="success"
+            variant="primary"
             :disabled="busy || !templateStore.templates.length"
             @click="run(() => exportToFile())"
             >Export All</BaseButton
           >
           <BaseButton
-            variant="bulk-danger"
+            variant="secondary"
+            class="text-mm-error! hover:bg-mm-error-bg!"
             :disabled="busy || !templateStore.templates.length"
             @click="remove()"
             >Delete All</BaseButton

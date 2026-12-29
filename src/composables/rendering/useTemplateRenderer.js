@@ -120,7 +120,7 @@ export function useTemplateRenderer() {
    * @returns {Promise<Blob>} Modified tile with templates overlaid
    */
   async function drawTemplateOnTile(tileBlob, tileCoords) {
-    if (!templateStore.enabledTemplates.length && !tileCache.paused.value) {
+    if (!templateStore.renderTemplates.length && !tileCache.paused.value) {
       return tileBlob;
     }
     const { blob, progress } = await tileCache.processTile(tileBlob, tileCoords, renderTileCore);
@@ -135,7 +135,7 @@ export function useTemplateRenderer() {
     const matching = [];
 
     const prefix = Template.getTilePrefix(tileX, tileY);
-    for (const template of templateStore.enabledTemplates) {
+    for (const template of templateStore.renderTemplates) {
       const keys = await db.getTemplateTileKeys(template.id, prefix);
       for (const tileKey of keys) {
         matching.push({ template, tileKey, coords: Template.parseTileKey(tileKey) });
