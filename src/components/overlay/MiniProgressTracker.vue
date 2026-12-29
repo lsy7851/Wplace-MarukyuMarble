@@ -1,31 +1,3 @@
-<template>
-  <div
-    v-if="shouldShow && minimized"
-    id="bm-mini-tracker"
-    :title="progressPixels"
-    class="mt-2 flex w-full flex-col gap-1 rounded-md bg-mm-bg-medium px-1 py-2 text-center text-[10px] leading-tight font-semibold tabular-nums wrap-anywhere">
-    <span>{{ progressPercentage }}%</span>
-    <ProgressBar :percentage="progressPercentage" variant="mini" class="w-full" />
-    <span class="text-mm-warning">{{ formatNumber(aggregatedProgress.remaining) }} left</span>
-  </div>
-  <div
-    v-else-if="shouldShow"
-    id="bm-mini-tracker"
-    class="bg-[linear-gradient(135deg,#1e293b,#334155)] border border-mm-bg-muted rounded-xl px-4 py-3 mt-2 mm-short:py-2 mm-short:gap-1 mm-short:mt-1 text-mm-text-primary font-sans shadow-[0_4px_12px_rgba(0,0,0,0.3)] w-full text-[0.85rem] grid grid-cols-1 grid-rows-[auto_auto_auto_auto] gap-[6px] tracking-[-0.01em] box-border select-none cursor-default transition-all duration-200 ease-[cubic-bezier(0.4,0,0.2,1)] relative overflow-hidden before:absolute before:inset-0 before:pointer-events-none before:bg-[linear-gradient(135deg,rgba(59,130,246,0.1),rgba(16,185,129,0.1))] before:opacity-0 before:transition-opacity before:duration-200 before:ease-[ease] hover:before:opacity-100 hover:-translate-y-0.5 hover:shadow-[0_8px_25px_rgba(0,0,0,0.4)]">
-    <div v-if="focused && templates.enabledTemplates.length > 1" :title="focused.displayName" class="truncate text-xs font-semibold text-mm-blue-light">{{ focused.displayName }}</div>
-    <div class="text-base font-bold w-full text-left text-mm-text-primary tracking-[-0.02em] leading-[1.2] relative z-1">
-      {{ progressTitle }}
-    </div>
-    <div class="text-[0.8rem] text-mm-text-muted w-full text-left font-medium leading-[1.2] relative z-1">
-      {{ progressPixels }}
-    </div>
-    <ProgressBar :percentage="progressPercentage" variant="mini" class="w-full" />
-    <div class="text-[0.8rem] text-mm-warning w-full text-left font-semibold leading-[1.2] relative z-1">
-      {{ progressLeft }}
-    </div>
-  </div>
-</template>
-
 <script setup>
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
@@ -37,77 +9,194 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { computed } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, ref } from 'vue';
+import OverlayVisibility from '@/components/overlay/OverlayVisibility.vue';
+import BaseButton from '@/components/common/BaseButton.vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
 import ProgressBar from '@/components/common/ProgressBar.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
+import { useStatusStore } from '@/stores/statusStore.js';
+import { useColorFilterStore } from '@/stores/colorFilterStore.js';
 import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
+import { useNavigation } from '@/composables/ui/useNavigation.js';
 
-// Props
-const props = defineProps({
-  minimized: {
-    type: Boolean,
-    default: false,
-  },
-});
-
-// Stores
-const settingsStore = useSettingsStore();
+defineProps({ minimized: Boolean });
+defineEmits(['templates', 'colors']);
+const settings = useSettingsStore();
 const templates = useTemplateStore();
-const { focused } = useDisplayedTemplates();
+const status = useStatusStore();
+const preferences = useColorFilterStore();
+const { focused, tracked } = useDisplayedTemplates();
+const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
+const { viewTemplates } = useNavigation();
+const count = computed(() => templates.enabledTemplates.length);
+const title = computed(() =>
+  tracked.value.length === 1 ? tracked.value[0].displayName : `${count.value} active templates`
+);
+const preview = computed(() => tracked.value.length === 1 && tracked.value[0].thumbnail);
+const complete = computed(() => progress.value.totalRequired > 0 && !progress.value.remaining);
+const moving = ref(false);
 
-// Progress tracking composable
-const { aggregatedProgress, formatNumber } = useProgressTracking();
-
-// Settings
-const { miniTrackerEnabled, collapseMinEnabled } = storeToRefs(settingsStore);
-
-/**
- * Should the tracker be shown?
- * - Hidden if disabled
- * - Hidden if collapse is enabled AND overlay is minimized
- */
-const shouldShow = computed(() => {
-  if (!miniTrackerEnabled.value) {
-    return false;
+async function showAll() {
+  moving.value = true;
+  try {
+    await viewTemplates(templates.enabledTemplates);
+  } catch (error) {
+    status.handleDisplayError(error.message);
+  } finally {
+    moving.value = false;
   }
-
-  if (collapseMinEnabled.value && props.minimized) {
-    return false;
-  }
-
-  return true;
-});
-
-/**
- * Progress percentage (0-100)
- */
-const progressPercentage = computed(() => {
-  return aggregatedProgress.value.percentage || 0;
-});
-
-/**
- * Progress title text
- */
-const progressTitle = computed(() => {
-  return `📊 Template Progress: ${progressPercentage.value}%`;
-});
-
-/**
- * Progress pixels text
- */
-const progressPixels = computed(() => {
-  const { totalPainted, totalRequired } = aggregatedProgress.value;
-  return `${formatNumber(totalPainted)} / ${formatNumber(totalRequired)} pixels painted`;
-});
-
-/**
- * Pixels left text
- */
-const progressLeft = computed(() => {
-  const { remaining } = aggregatedProgress.value;
-  return `${formatNumber(remaining)} Pixels Left`;
-});
+}
 </script>
+
+<template>
+  <div
+    v-if="!count && !minimized"
+    class="flex flex-col items-center gap-3 rounded-mm-medium bg-mm-subtle p-4 text-center"
+  >
+    <span
+      class="grid size-10 place-items-center rounded-mm-medium bg-mm-selected text-mm-on-selected"
+    >
+      <MarbleIcon name="layers" class="size-5!" />
+    </span>
+    <div>
+      <h2 class="text-mm-heading">
+        {{
+          templates.isLoading
+            ? 'Loading templates…'
+            : templates.templates.length
+              ? 'No active templates'
+              : 'Add your first template'
+        }}
+      </h2>
+      <p v-if="!templates.isLoading" class="mt-1 text-mm-body text-mm-secondary">
+        {{
+          templates.templates.length
+            ? 'Turn on one or more saved templates to track them here.'
+            : 'Add an image or import a backup to start tracking pixels on the map.'
+        }}
+      </p>
+    </div>
+    <BaseButton v-if="!templates.isLoading" @click="$emit('templates')">
+      <MarbleIcon :name="templates.templates.length ? 'layers' : 'plus'" />
+      {{ templates.templates.length ? 'Choose templates' : 'Add template' }}
+    </BaseButton>
+  </div>
+
+  <div
+    v-else-if="minimized && count && settings.miniTrackerEnabled && !settings.collapseMinEnabled"
+    id="bm-mini-tracker"
+    :title="title"
+    class="flex w-full flex-col items-center gap-1 text-mm-caption tabular-nums"
+  >
+    <template v-if="progress.totalRequired">
+      <b>{{ progress.percentage }}%</b>
+      <span
+        class="w-full truncate text-center text-mm-secondary"
+        :title="formatNumber(progress.remaining) + ' left'"
+      >
+        {{ formatNumber(progress.remaining) }} left
+      </span>
+    </template>
+    <span v-else class="text-center">{{ progress.excludedCount ? 'Excluded' : 'Empty' }}</span>
+  </div>
+
+  <div v-else-if="!minimized" class="flex flex-col gap-2.5">
+    <div
+      :id="settings.miniTrackerEnabled ? 'bm-mini-tracker' : undefined"
+      class="flex flex-col gap-3"
+    >
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          title="Choose templates"
+          aria-label="Choose templates"
+          @click="$emit('templates')"
+          class="mm-quiet grid size-[max(40px,var(--mm-compact))] shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-subtle text-mm-secondary"
+        >
+          <img
+            v-if="preview"
+            :src="preview"
+            alt=""
+            class="size-full object-contain [image-rendering:pixelated]"
+          />
+          <MarbleIcon v-else name="layers" class="size-5!" />
+        </button>
+        <div class="min-w-0 flex-1">
+          <h2 class="truncate text-mm-heading" :title="title">{{ title }}</h2>
+          <p class="mm-caption mt-0.5">
+            <span v-if="templates.overlayHidden" class="text-mm-warning">Hidden on map</span>
+            <template v-else-if="focused && count > 1">1 of {{ count }} active in view</template>
+            <template v-else-if="count > 1">Combined progress</template>
+            <template v-else
+              >{{ tracked[0].imageWidth }} × {{ tracked[0].imageHeight }} px</template
+            >
+          </p>
+        </div>
+        <BaseButton
+          v-if="focused && count > 1"
+          compact
+          variant="secondary"
+          :disabled="moving"
+          @click="showAll"
+          >View all</BaseButton
+        >
+        <OverlayVisibility />
+      </div>
+      <template v-if="settings.miniTrackerEnabled">
+        <template v-if="progress.totalRequired">
+          <div class="flex flex-col gap-2 rounded-mm-medium bg-mm-subtle p-3 tabular-nums">
+            <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
+              <strong class="text-mm-metric">{{ progress.percentage }}%</strong>
+              <p class="mm-caption col-span-2 row-start-2">
+                {{ formatNumber(progress.totalPainted) }} /
+                {{ formatNumber(progress.totalRequired) }} pixels painted
+              </p>
+              <span
+                class="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1 text-right text-mm-label"
+              >
+                <template v-if="complete">
+                  <MarbleIcon name="check" class="text-mm-success" /> Complete
+                </template>
+                <template v-else>{{ formatNumber(progress.remaining) }} left</template>
+              </span>
+            </div>
+            <ProgressBar :percentage="progress.percentage" :label="title + ' progress'" />
+            <p
+              v-if="progress.totalObserved < progress.totalRequired"
+              class="mm-caption flex items-center gap-1.5"
+            >
+              <MarbleIcon name="clock" />
+              {{
+                progress.totalObserved
+                  ? formatNumber(progress.totalRequired - progress.totalObserved) +
+                    (progress.totalRequired - progress.totalObserved === 1 ? ' pixel' : ' pixels') +
+                    ' not checked yet'
+                  : 'Waiting for map tiles'
+              }}
+            </p>
+          </div>
+        </template>
+        <p v-else class="rounded-mm-medium bg-mm-subtle p-3 text-mm-secondary">
+          {{ progress.excludedCount ? 'All colors excluded from progress' : 'No paintable pixels' }}
+        </p>
+        <button
+          v-if="progress.excludedCount || preferences.includeWrongPixels"
+          :disabled="preferences.savingExclusions"
+          type="button"
+          class="mm-quiet flex min-h-(--mm-compact) flex-wrap items-center gap-x-2 px-2 text-left text-mm-caption"
+          @click="$emit('colors')"
+        >
+          <span v-if="progress.excludedCount"
+            >{{ progress.excludedCount }}
+            {{ progress.excludedCount === 1 ? 'color' : 'colors' }} excluded</span
+          >
+          <span v-if="preferences.includeWrongPixels">Wrong pixels counted as painted</span>
+          <MarbleIcon name="right" class="ml-auto" />
+        </button>
+      </template>
+    </div>
+  </div>
+</template>

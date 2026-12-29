@@ -9,53 +9,31 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { ref } from 'vue';
-import { useCoordinateStore } from '@/stores/coordinateStore.js';
+import { computed, ref } from 'vue';
+import BaseButton from '@/components/common/BaseButton.vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
+import OverlayVisibility from '@/components/overlay/OverlayVisibility.vue';
+import ColorMenu from '@/components/overlay/ColorMenu.vue';
+import UserInfo from '@/components/overlay/UserInfo.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
-import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { useStatusStore } from '@/stores/statusStore.js';
-import { useNavigation } from '@/composables/ui/useNavigation.js';
-import ImportTemplatesModal from '@/components/modals/ImportTemplatesModal.vue';
-import { storeToRefs } from 'pinia';
+import { useColorFilterStore } from '@/stores/colorFilterStore.js';
+import { useTemplateStore } from '@/stores/templateStore.js';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
-import { useTemplateStore } from '@/stores/templateStore';
+import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
-import { useScreenshot } from '@/composables/features/useScreenshot';
-import { useIndexedDB } from '@/composables/storage/useIndexedDB';
-import IconButton from '@/components/common/IconButton.vue';
+import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
+import { useScreenshot } from '@/composables/features/useScreenshot.js';
 
-const props = defineProps({
-  minimized: Boolean,
-  icons: {
-    type: Object,
-    required: true,
-  },
-  version: {
-    type: String,
-    required: true,
-  },
-});
-
-const coordinateStore = useCoordinateStore();
-const settingsStoreInstance = useSettingsStore();
+defineProps({ minimized: Boolean, pinned: Boolean });
+defineEmits(['open-pixels', 'colors', 'pin']);
+const settings = useSettingsStore();
+const colorFilters = useColorFilterStore();
 const statusStore = useStatusStore();
-const { errorMapEnabled } = storeToRefs(settingsStoreInstance);
-const { flyToCoordinates } = useNavigation();
-const showImport = ref(false);
-
-const handleColorConverter = () => {
-  window.open('https://pepoafonso.github.io/color_converter_wplace/', '_blank', 'noopener noreferrer');
-};
-
-async function handleFlyTo() {
-  const { tileX, tileY, pixelX, pixelY } = coordinateStore.inputCoordsObject;
-  try {
-    await flyToCoordinates([tileX, tileY, pixelX, pixelY]);
-  } catch (error) {
-    statusStore.handleDisplayError('Failed to navigate. ' + error.message);
-  }
-}
-
+const { refreshTiles } = useTileRefresh();
+const { paused: isPaused, stats: cacheStats } = useTileCache();
+const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
+const more = ref(false);
 const { focused } = useDisplayedTemplates();
 const { saveTemplateScreenshot } = useScreenshot();
 const templates = useTemplateStore();
@@ -65,8 +43,7 @@ async function handleScreenshot() {
   if (capturing.value) return;
   capturing.value = true;
   try {
-    const template = focused.value ?? templates.enabledTemplates[0] ?? templates.templates[0];
-    await saveTemplateScreenshot(template);
+    await saveTemplateScreenshot(screenshotTarget.value);
   } catch (error) {
     statusStore.handleDisplayError('Screenshot failed. ' + error.message);
   } finally {
@@ -74,130 +51,177 @@ async function handleScreenshot() {
   }
 }
 
-const handleClearStorage = async () => {
-  if (!confirm('Clear all Marukyu Marble data? This deletes your templates, synced settings, color filters and favorites. This cannot be undone.')) return;
+const screenshotTarget = computed(
+  () => focused.value ?? templates.enabledTemplates[0] ?? templates.templates[0]
+);
+
+async function handlePause() {
+  const paused = !isPaused.value;
   try {
-    // Wplace and other userscripts share the origin's localStorage and sessionStorage.
-    // Only the dedicated template database and our extension storage belong to us.
-    await useIndexedDB().clearLibrary();
-    await Promise.all([chromeStorageCompat.sync.clear(), chromeStorageCompat.local.clear()]);
-    window.location.reload();
-  } catch (error) {
-    statusStore.handleDisplayError('Failed to clear storage: ' + error.message);
+    const saving = settings.updateTileRefreshPaused(paused);
+    if (!paused) refreshTiles();
+    await saving;
+    statusStore.handleDisplayStatus(
+      paused
+        ? `Tile refresh paused. Showing ${cacheStats.value.frozen} saved tiles.`
+        : 'Tile refresh resumed.'
+    );
+  } catch {
+    statusStore.handleDisplayError('Could not save the tile refresh setting.');
   }
-};
+}
 
-const emit = defineEmits(['open-settings', 'open-pixels', 'open-favorites']);
-const { refreshTiles } = useTileRefresh();
-
-const handleSettings = () => {
-  emit('open-settings');
-};
-
-const handleErrorMapToggle = async () => {
-  const saving = settingsStoreInstance.toggleErrorMapMode();
-  refreshTiles({ overlayOnly: true, change: 'errors' });
-  const newState = await saving;
-
-  // Status message for error map toggle
-  if (newState) {
-    statusStore.handleDisplayStatus('🗺️ Error Map enabled! Green=correct, Red=wrong pixels');
-  } else {
-    statusStore.handleDisplayStatus('🗺️ Error Map disabled');
+async function handleErrorMapToggle() {
+  try {
+    const saving = settings.toggleErrorMapMode();
+    refreshTiles({ overlayOnly: true, change: 'errors' });
+    const enabled = await saving;
+    statusStore.handleDisplayStatus(
+      enabled ? 'Error Map enabled! Green=correct, Red=wrong pixels' : 'Error Map disabled'
+    );
+  } catch {
+    statusStore.handleDisplayError('Could not save the error map setting.');
   }
-};
+}
 </script>
 
 <template>
-  <ImportTemplatesModal v-model="showImport" />
-  <div id="bm-contain-buttons-action" class="shrink-0 mt-2">
+  <div
+    id="bm-contain-buttons-action"
+    class="flex w-full flex-col"
+    :class="minimized ? 'items-center gap-1' : 'gap-3'"
+  >
+    <div :class="minimized ? 'flex flex-col gap-1' : 'grid grid-cols-3 gap-1.5'">
+      <BaseButton
+        v-for="item in [
+          { kind: 'wrong', name: 'Wrong', icon: 'error', count: progress.foundWrong },
+          { kind: 'missing', name: 'Missing', icon: 'blank', count: progress.foundMissing },
+        ]"
+        :id="'bm-button-' + item.kind + '-pixels'"
+        :key="item.kind"
+        compact
+        :variant="minimized ? 'quiet' : 'secondary'"
+        :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-1! px-0! py-2'"
+        :title="'View ' + item.name + ' Pixel Coordinates'"
+        :aria-label="item.name + ' pixels, ' + formatNumber(item.count) + ' found'"
+        @click="$emit('open-pixels', item.kind)"
+      >
+        <span
+          class="inline-flex items-center gap-1 tabular-nums"
+          :class="{ 'text-mm-error': item.kind === 'wrong' && item.count }"
+        >
+          <MarbleIcon :name="item.icon" />
+          <span v-if="!minimized">{{
+            item.count || progress.totalObserved ? formatNumber(item.count) : '–'
+          }}</span>
+        </span>
+        <span v-if="!minimized" class="text-mm-caption text-mm-secondary">{{ item.name }}</span>
+      </BaseButton>
+      <BaseButton
+        id="bm-button-error-map"
+        compact
+        :variant="minimized ? 'quiet' : 'secondary'"
+        :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-1! px-0! py-2'"
+        :active="settings.errorMapEnabled"
+        title="Toggle Error Map"
+        aria-label="Error map"
+        @click="handleErrorMapToggle"
+      >
+        <MarbleIcon name="map" />
+        <span v-if="!minimized" class="text-mm-caption">Error map</span>
+      </BaseButton>
+    </div>
+    <OverlayVisibility v-if="minimized" />
     <div
-      class="flex flex-wrap items-center gap-1"
-      :class="minimized ? 'flex-col' : 'justify-between pointer-coarse:grid pointer-coarse:grid-cols-5 pointer-coarse:justify-items-center'">
-      <IconButton
+      v-if="isPaused"
+      class="flex items-center rounded-mm-small bg-mm-warning-bg text-mm-warning"
+      :class="minimized ? '' : 'justify-between px-2 py-1'"
+    >
+      <span v-if="!minimized" class="text-mm-label">Tile updates paused</span>
+      <BaseButton
+        id="bm-button-pause-tiles"
+        variant="quiet"
+        compact
+        :active="true"
+        title="Resume tile updates"
+        aria-label="Resume tile updates"
+        @click="handlePause"
+      >
+        <MarbleIcon name="play" /><span v-if="!minimized">Resume</span>
+      </BaseButton>
+    </div>
+    <div class="flex items-center gap-2">
+      <BaseButton
+        id="bm-button-color-filter"
+        :disabled="colorFilters.savingExclusions"
+        :compact="minimized"
+        :variant="minimized ? 'quiet' : templates.enabledTemplates.length ? 'primary' : 'secondary'"
+        :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-1'"
+        title="Manage colors"
+        aria-label="Manage colors"
+        @click="$emit('colors')"
+      >
+        <MarbleIcon name="palette" />
+        <span v-if="!minimized">Manage colors</span>
+      </BaseButton>
+      <BaseButton
         v-if="!minimized"
-        id="bm-button-convert"
-        title="Template Color Converter"
-        @click="handleColorConverter"
-      >🎨</IconButton>
-
-      <IconButton
-        v-if="!minimized"
-        id="bm-button-favorites"
-        title="Favorites"
-        aria-label="Favorites"
-        @click="emit('open-favorites')"
-      >⭐</IconButton>
-
-      <IconButton
-        v-if="!minimized"
-        id="bm-button-flyto"
-        title="Fly to current coordinates"
-        @click="handleFlyTo"
-      >🗺️</IconButton>
-
-      <IconButton
-        v-if="!minimized"
+        id="bm-button-more"
+        variant="secondary"
+        :aria-expanded="more"
+        aria-controls="bm-tools"
+        @click="more = !more"
+      >
+        <MarbleIcon name="more" />More
+      </BaseButton>
+    </div>
+    <div
+      v-show="!minimized && more"
+      id="bm-tools"
+      class="flex flex-col gap-2 rounded-mm-medium border border-mm-line p-2"
+    >
+      <BaseButton
+        v-if="!isPaused"
+        id="bm-button-pause-tiles"
+        variant="quiet"
+        compact
+        :active="false"
+        title="Pause tile updates"
+        class="justify-start!"
+        @click="handlePause"
+      >
+        <MarbleIcon name="pause" /> Pause tile updates
+      </BaseButton>
+      <BaseButton
         id="bm-button-screenshot"
         :disabled="capturing"
         :aria-busy="capturing"
+        variant="quiet"
+        compact
+        class="justify-start!"
         title="Screenshot current template area (auto-detects coordinates)"
         @click="handleScreenshot"
-      >📸</IconButton>
-
-      <IconButton
-        id="bm-button-wrong-pixels"
-        title="View Wrong Pixels Coordinates"
-        @click="emit('open-pixels', 'wrong')"
-      >❌</IconButton>
-
-      <IconButton
-        id="bm-button-missing-pixels"
-        title="View Missing Pixel Coordinates"
-        @click="emit('open-pixels', 'missing')"
-      >🔎</IconButton>
-
-      <IconButton
-        id="bm-button-error-map"
-        title="Error Map View (Green=correct, Red=wrong)"
-        :active="errorMapEnabled"
-        :aria-pressed="errorMapEnabled"
-        active-class="bg-linear-to-br from-mm-success to-mm-success-dark! border-mm-success-dark! text-white! hover:from-mm-success-dark hover:to-mm-success-darker"
-        @click="handleErrorMapToggle"
-      >🗺️</IconButton>
-
-      <IconButton
-        v-if="!minimized"
-        id="bm-button-clear-storage"
-        title="Clear All Storage"
-        @click="handleClearStorage"
-        v-html="icons.clearStorageIcon"
-      />
-
-      <IconButton
-        v-if="!minimized"
-        id="bm-button-import"
-        title="Import Templates"
-        @click="showImport = true"
-        v-html="icons.uploadIcon"
-      />
-
-      <IconButton
-        v-if="!minimized"
-        id="bm-button-settings-direct"
-        title="Settings (Quick Access)"
-        @click="handleSettings"
-        v-html="icons.settingsIcon"
-      />
+      >
+        <MarbleIcon name="fit" />
+        <span class="truncate"
+          >{{ capturing ? 'Saving…' : 'Screenshot'
+          }}{{ screenshotTarget ? ' · ' + screenshotTarget.displayName : '' }}</span
+        >
+      </BaseButton>
+      <BaseButton
+        variant="quiet"
+        compact
+        class="justify-start!"
+        :active="pinned"
+        @click="$emit('pin')"
+      >
+        <MarbleIcon name="anchor" /> {{ pinned ? 'Unpin color list' : 'Pin color list' }}
+      </BaseButton>
+      <UserInfo />
     </div>
-
-    <!-- Footer -->
-    <div
-      v-if="!minimized"
-      class="mt-1.5 text-center select-text leading-3">
-      <small class="text-mm-text-secondary text-[0.74em] opacity-85">
-        Made by SwingTheVine, Seris0 | Fork lsy7851 | v{{ version }}
-      </small>
-    </div>
+    <ColorMenu
+      v-show="!minimized"
+      v-if="settings.showColorMenu && templates.enabledTemplates.length"
+    />
   </div>
 </template>

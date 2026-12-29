@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { tab, openImport } from './workspace.mjs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { after } from 'node:test';
@@ -148,6 +149,7 @@ export async function png(page, width, height, background, pixels = []) {
 }
 
 export async function upload(page, buffer, coords, name = 'fixture.png') {
+  await tab(page, 'Templates');
   await page
     .locator('#bm-input-file-template')
     .setInputFiles({ name, buffer, mimeType: 'image/png' });
@@ -200,7 +202,7 @@ export async function downloadFile(page, button) {
 }
 
 export async function importFile(page, data, name = 'templates.json') {
-  await page.locator('#bm-button-import').click();
+  await openImport(page);
   const dialog = page.getByRole('dialog', { name: 'Import Templates' });
   const [picker] = await Promise.all([
     page.waitForEvent('filechooser'),

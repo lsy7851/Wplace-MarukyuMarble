@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openTools, openUsedColors } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
@@ -48,6 +49,7 @@ test('cache preferences, live counts and pause survive the relevant UI transitio
   await settings.getByText('Apply Settings').click();
   await settings.waitFor({ state: 'hidden' });
   assert.deepEqual(await read(), first);
+  await openTools(page);
   const toggle = page.locator('#bm-button-pause-tiles');
   await toggle.click();
   assert.match(await toggle.innerText(), /Resume/);
@@ -64,11 +66,10 @@ test('cache preferences, live counts and pause survive the relevant UI transitio
   ]);
   assert.match(await page.locator('#bm-mini-tracker').innerText(), /0 \/ 1 pixels/);
   await toggle.click();
-  await page.waitForFunction(() => {
-    const root = document.querySelector('marukyu-marble-ui').shadowRoot;
-    return root.querySelector('#bm-output-status').value.includes('Tile refresh paused.');
-  });
+  await page.getByText('Tile updates paused', { exact: true }).waitFor();
+  await page.waitForFunction(async () => (await chrome.storage.sync.get('mmTileRefreshPaused')).mmTileRefreshPaused);
   await page.reload();
+  await openUsedColors(page);
   await page.locator('#bm-color-list').getByText('Black', { exact: true }).waitFor();
   assert.match(await toggle.innerText(), /Resume/);
   assert.equal((await read()).width, 1000);

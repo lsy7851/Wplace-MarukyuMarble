@@ -10,10 +10,10 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
-import { onMounted, onUnmounted } from 'vue';
+import IconButton from '@/components/common/IconButton.vue';
 import ModalPanel from '@/components/modals/ModalPanel.vue';
 
-const props = defineProps({
+defineProps({
   /**
    * Control modal visibility
    */
@@ -36,13 +36,6 @@ const props = defineProps({
     default: true,
   },
   /**
-   * Close on backdrop click
-   */
-  closeOnBackdrop: {
-    type: Boolean,
-    default: false,
-  },
-  /**
    * Close on ESC key
    */
   closeOnEsc: {
@@ -58,7 +51,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits([ 'update:modelValue', 'close' ]);
+const emit = defineEmits(['update:modelValue', 'close']);
 
 /**
  * Close modal
@@ -67,73 +60,39 @@ function close() {
   emit('update:modelValue', false);
   emit('close');
 }
-
-/**
- * Handle ESC key
- */
-function handleEscKey(event) {
-  if (props.closeOnEsc && event.key === 'Escape' && props.modelValue) {
-    close();
-  }
-}
-
-// Lifecycle
-onMounted(() => {
-  document.addEventListener('keydown', handleEscKey);
-});
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleEscKey);
-});
 </script>
 
 <template>
   <ModalPanel
     :open="modelValue"
     :aria-label="title"
-    :class="mobileMode ? 'w-[350px] text-xs' : 'w-[480px]'"
-    class="bg-mm-bg-dark/92 rounded-[14px] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] border border-mm-bg-border backdrop-blur-[14px] select-none">
-    <!-- Drag Handle -->
+    :class="mobileMode ? 'w-mm-detail' : 'w-mm-dialog'"
+    class="mm-panel"
+    @escape="closeOnEsc && close()"
+  >
     <div
       data-drag-handle
-      :class="mobileMode ? 'h-6 before:w-10 before:h-1' : 'h-7 before:w-14 before:h-1.5'"
-      class="drag-handle shrink-0 cursor-grab touch-none mb-[0.4em] mm-landscape:mb-0 mm-landscape:h-5 bg-linear-to-br from-mm-bg-muted/60 to-mm-bg-light/55 w-full rounded-t-[14px] opacity-95 flex items-center justify-center before:rounded-[6px] before:bg-[linear-gradient(90deg,#94a3b8,#cbd5e1)] before:opacity-70"></div>
-
-    <!-- Header -->
-    <div
-      :class="mobileMode ? 'px-3 pt-2' : 'px-4 pt-3'"
-      class="flex shrink-0 items-center justify-between gap-2 mm-landscape:pt-1">
-      <h3
-        :class="{ 'text-[15px]!': mobileMode }"
-        class="m-0 text-lg font-extrabold tracking-[0.04em] text-mm-text-bright max-[390px]:text-base">
+      class="drag-handle flex shrink-0 cursor-grab touch-none select-none items-center justify-between gap-2 border-b border-mm-line py-2 pr-2 pl-4 mm-landscape:py-1"
+    >
+      <h2 class="min-w-0 text-mm-title max-[390px]:text-mm-heading">
         <slot name="title">{{ title }}</slot>
-      </h3>
-      <div class="flex shrink-0 gap-2 items-center">
-        <slot name="actions"></slot>
-        <button
-          v-if="showClose"
-          aria-label="Close"
-          :class="mobileMode ? 'py-[6px] px-[8px] text-[11px]' : 'px-2.5 py-2 text-[13px]'"
-          class="border border-mm-bg-muted rounded-lg bg-mm-bg-border text-mm-text-primary font-mono cursor-pointer transition-all duration-[0.18s] ease-in-out hover:bg-mm-bg-muted hover:-translate-y-px active:bg-mm-bg-border active:translate-y-0"
-          @click="close">
-          ✕
-        </button>
+      </h2>
+      <div class="flex shrink-0 items-center gap-1">
+        <slot name="actions" />
+        <IconButton v-if="showClose" icon="cross" title="Close" @click="close" />
       </div>
     </div>
-
-    <!-- Body -->
     <div
-      :class="mobileMode ? 'px-3 pt-2 pb-3 max-h-[60dvh]' : 'px-4 pt-3 pb-4 max-h-[70dvh]'"
-      class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain">
-      <slot></slot>
+      class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain p-4 max-[390px]:p-3"
+      :class="mobileMode ? 'max-h-[60dvh]' : 'max-h-[70dvh]'"
+    >
+      <slot />
     </div>
-
-    <!-- Footer -->
     <div
       v-if="$slots.footer"
-      :class="mobileMode ? 'px-3 py-2' : 'px-4 py-3'"
-      class="border-t border-white/10 mm-landscape:py-1.5 flex flex-wrap shrink-0 justify-end gap-2">
-      <slot name="footer"></slot>
+      class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-mm-line px-4 py-3 max-[390px]:px-3 mm-landscape:py-1.5"
+    >
+      <slot name="footer" />
     </div>
   </ModalPanel>
 </template>

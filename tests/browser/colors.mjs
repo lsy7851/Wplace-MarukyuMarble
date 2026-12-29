@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openUsedColors } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
@@ -13,7 +14,7 @@ test('progress counts each visible template pixel once and keeps filtering indep
     ])
   );
   const colors = page.locator('#bm-color-list');
-  assert.match(await colors.innerText(), /No template colors/);
+  await page.getByText('Add your first template').waitFor();
   await upload(
     page,
     await png(page, 3, 1, null, [
@@ -24,6 +25,7 @@ test('progress counts each visible template pixel once and keeps filtering indep
   );
   await upload(page, await png(page, 1, 1, 'black'), [20, 30, 3, 0], 'second.png');
   await tile(page, 20, 30);
+  await openUsedColors(page);
   const tracker = page.locator('#bm-mini-tracker');
   assert.match(await tracker.innerText(), /33.33%\s+1 \/ 3 pixels painted/);
   assert.match(await colors.innerText(), /Black\s+1 \/ 2/);
@@ -57,13 +59,14 @@ test('progress counts each visible template pixel once and keeps filtering indep
   await panel.waitFor({ state: 'hidden' });
   await page.locator('#bm-button-color-filter').click();
   await show.locator('..').getByTitle('Click to exclude from progress').click();
-  await panel.getByText('Update Stats', { exact: false }).click();
+  await panel.getByRole('button', { name: 'Update Stats', exact: true }).click();
   await panel.locator('button:enabled').filter({ hasText: 'Update Stats' }).waitFor();
   assert.match(await tracker.innerText(), /100%\s+1 \/ 1 pixels/);
   await panel.getByTitle('Switch to List view').click();
   await panel.locator('select').selectOption('name-desc');
   await panel.locator('select:enabled').waitFor();
   await page.reload();
+  await openUsedColors(page);
   await colors.getByText('Black', { exact: true }).waitFor();
   await tile(page, 20, 30);
   await page.locator('#bm-button-color-filter').click();
@@ -75,7 +78,7 @@ test('progress counts each visible template pixel once and keeps filtering indep
   assert.ok(await panel.locator('#bm-include-wrong-progress').isChecked());
   assert.match(await tracker.innerText(), /1 \/ 1 pixels/);
   await show.locator('..').getByTitle('Click to include in progress').click();
-  await panel.getByText('Apply Colors', { exact: false }).click();
+  await panel.getByRole('button', { name: 'Apply Colors', exact: true }).click();
   await panel.waitFor({ state: 'hidden' });
   assert.match(await tracker.innerText(), /2 \/ 3 pixels/);
 });
@@ -93,6 +96,7 @@ test('batch visibility honors the menu search and refreshes only the paint layer
       refreshTiles: (id) => window.refreshes.push(id),
     };
   });
+  await openUsedColors(page);
   const query = page.locator('#bm-color-search');
   const toggle = page.locator('#bm-color-toggle-all');
   for (const name of ['White', 'Black', 'White']) {
@@ -116,7 +120,7 @@ test('batch visibility honors the menu search and refreshes only the paint layer
   await page.locator('#bm-button-color-filter').click();
   const show = page.getByRole('button', { name: 'Show Black', exact: true });
   await show.click();
-  await show.locator('..').getByText('Enhanced', { exact: true }).click();
+  await show.locator('..').getByRole('checkbox', { name: 'Enhance Black' }).click();
   assert.ok(await show.locator('..').getByRole('checkbox').isChecked());
   assert.equal(await show.getAttribute('aria-pressed'), 'true');
 });

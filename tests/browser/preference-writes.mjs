@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openTools } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, mockTiles, png, tile, upload } from '../extension.mjs';
@@ -57,6 +58,7 @@ test('failed settings stay editable and discard restores both the preview and th
   const toggle = dialog.locator('#bm-top-bar-enabled');
   const renderer = dialog.getByLabel('Independent renderer');
   const user = dialog.getByRole('checkbox', { name: 'Username' });
+  await openTools(page);
   const name = page.locator('#bm-user-name');
   const bar = page.locator('#bm-top-progress-bar');
   const prompts = [];
@@ -135,11 +137,11 @@ test('closing a failed exclusion edit restores the previously saved selection', 
   const tracker = page.locator('#bm-mini-tracker');
   await open.click();
   await black.getByTitle('Click to exclude from progress').click();
-  await panel.getByText('Update Stats').click();
+  await panel.getByRole('button', { name: 'Update Stats', exact: true }).click();
   await tracker.filter({ hasText: /0 \/ 1 pixels/ }).waitFor();
   await black.getByTitle('Click to include in progress').click();
   await holdWrite(page, 'mmExcludedColors');
-  await panel.getByText('Apply Colors').click();
+  await panel.getByRole('button', { name: 'Apply Colors', exact: true }).click();
   await rejectWrite(page);
   await panel.getByRole('alert').waitFor();
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
@@ -180,7 +182,7 @@ test('rejected instant filter edits restore their controls and keep progress and
   await rejectWrite(page);
   await panel.getByTitle('Switch to List view').waitFor();
   assert.deepEqual(await page.evaluate(() => window.refreshes), []);
-  assert.match(await page.locator('#bm-output-status').inputValue(), /Could not save/);
+  assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /Could not save/);
   await panel.locator('#bm-include-wrong-progress').check();
   await tracker.filter({ hasText: /1 \/ 2 pixels/ }).waitFor();
 });
@@ -191,12 +193,12 @@ for (const action of ['Apply Colors', 'Update Stats']) {
     await page.locator('#bm-button-color-filter').click();
     const panel = page.locator('#bm-color-filter-overlay');
     const black = panel.getByRole('button', { name: 'Show Black', exact: true }).locator('..');
-    const apply = panel.getByText('Apply Colors');
-    const stats = panel.getByText('Update Stats');
+    const apply = panel.getByRole('button', { name: 'Apply Colors', exact: true });
+    const stats = panel.getByRole('button', { name: 'Update Stats', exact: true });
     const tracker = page.locator('#bm-mini-tracker');
     await black.getByTitle('Click to exclude from progress').click();
     await holdWrite(page, 'mmExcludedColors');
-    await panel.getByText(action).click();
+    await panel.getByRole('button', {name: action, exact:true}).click();
     assert.ok(await apply.isDisabled());
     assert.ok(await stats.isDisabled());
     assert.ok(await page.locator('#bm-button-color-filter').isDisabled());
@@ -208,7 +210,7 @@ for (const action of ['Apply Colors', 'Update Stats']) {
     assert.deepEqual(await page.evaluate(() => window.refreshes), []);
     assert.deepEqual(await page.evaluate(() => chrome.storage.sync.get('mmExcludedColors')), {});
     await black.getByTitle('Click to include in progress').waitFor();
-    await panel.getByText(action).click();
+    await panel.getByRole('button', {name: action, exact:true}).click();
     await tracker.filter({ hasText: /0 \/ 1 pixels/ }).waitFor();
     if (action === 'Apply Colors') await panel.waitFor({ state: 'hidden' });
     else assert.ok(await panel.isVisible());

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
+import { openTools } from '../workspace.mjs';
 import assert from 'node:assert/strict';
 import { extension } from '../extension.mjs';
 
 async function open(page) {
+  await openTools(page);
   await page.locator('#bm-button-settings-direct').click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.waitFor();

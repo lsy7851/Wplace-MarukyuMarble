@@ -105,7 +105,7 @@ export const DEFAULTS = {
   showNextLevel: true,
   showFullCharge: true,
   showColorMenu: true,
-  showLeftOnColor: false,
+  showLeftOnColor: true,
   debugLoggingEnabled: false,
   colorMenuHeight: null, // Follow the viewport until the user resizes the list.
 

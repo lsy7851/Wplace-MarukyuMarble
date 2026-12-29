@@ -24,8 +24,8 @@ export function panelMetrics() {
   const metrics = {};
   for (const el of [
     panel,
-    root.querySelector('#bm-button-manage'),
-    root.querySelector('#bm-input-py'),
+    root.querySelector('#bm-button-flyto'),
+    root.querySelector('#bm-dest-input-py'),
   ]) {
     const style = getComputedStyle(el);
     metrics[el.id] = [

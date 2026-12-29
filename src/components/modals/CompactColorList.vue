@@ -14,6 +14,9 @@ import PalettePicker from '@/components/color-filter/PalettePicker.vue';
 import { computed, ref, useTemplateRef } from 'vue';
 import { useWindowSize } from '@vueuse/core';
 import ModalPanel from '@/components/modals/ModalPanel.vue';
+import BaseButton from '@/components/common/BaseButton.vue';
+import IconButton from '@/components/common/IconButton.vue';
+import Checkbox from '@/components/common/Checkbox.vue';
 import BaseInput from '@/components/common/BaseInput.vue';
 import ColorSwatch from '@/components/common/ColorSwatch.vue';
 import { filterColors, useColorFilter } from '@/composables/features/useColorFilter.js';
@@ -63,56 +66,43 @@ function handleKey(event) {
 
 <template>
   <ModalPanel
+    pinned
     id="bmcf-compact-list"
     avoid-palette
     :open="open"
     :initial-position="{ x: width - 264, y: 12 }"
     aria-label="Color Toggle"
-    class="w-64 rounded-xl border border-mm-bg-border bg-mm-bg-darkest text-mm-text-primary shadow-xl"
+    class="mm-panel w-64"
     @keydown.stop="handleKey"
     @keyup.stop>
     <div
       data-drag-handle
-      class="flex shrink-0 touch-none cursor-move items-center gap-2 border-b border-mm-bg-border bg-mm-bg-medium px-2 py-1.5 select-none">
-      <button
-        class="size-7 cursor-pointer rounded-md text-xs hover:bg-white/10"
-        :aria-label="collapsed ? 'Expand color list' : 'Collapse color list'"
-        :aria-expanded="!collapsed"
-        :disabled="preferences.savingCompact"
-        @click="preferences.updateCompactCollapsed(!collapsed)">
-        {{ collapsed ? '▶' : '▼' }}
-      </button>
+      class="flex shrink-0 touch-none cursor-move items-center gap-2 border-b border-mm-line bg-mm-subtle px-2 py-1.5 select-none">
+      <IconButton :title="collapsed ? 'Expand color list' : 'Collapse color list'"
+        icon="right" :class="{ '[&>svg]:rotate-90': !collapsed }"
+        :aria-expanded="!collapsed" :disabled="preferences.savingCompact"
+        @click="preferences.updateCompactCollapsed(!collapsed)" />
       <h3 class="m-0 flex-1 text-sm font-semibold">Color Toggle</h3>
-      <button
-        class="size-7 cursor-pointer rounded-md bg-mm-error text-sm text-white hover:brightness-110"
-        aria-label="Close"
-        @click="open = false">✕</button>
+      <IconButton icon="cross" title="Close" @click="open = false" />
     </div>
 
     <div v-if="!collapsed" class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain">
-      <div class="flex flex-col gap-2 border-b border-mm-bg-border p-2">
-        <BaseInput ref="search" v-model="query" variant="compact" placeholder="Search colors...">
+      <div class="flex flex-col gap-2 border-b border-mm-line p-2">
+        <BaseInput ref="search" v-model="query" variant="compact" aria-label="Search pinned colors" placeholder="Search colors...">
           <template #suffix>
-            <button
-              v-if="query"
-              aria-label="Clear search"
-              class="absolute top-1/2 right-1 size-6 -translate-y-1/2 cursor-pointer text-mm-text-secondary"
-              @click="query = ''">✕</button>
+            <IconButton v-if="query" title="Clear search" icon="cross"
+              class="absolute top-1/2 right-0 -translate-y-1/2" @click="query = ''" />
           </template>
         </BaseInput>
         <div class="flex gap-2 text-xs font-semibold">
-          <button
-            class="min-h-8 flex-1 cursor-pointer rounded-md bg-mm-red text-white hover:brightness-110"
-            @click="setColorsEnabled(colorData, false)">Disable All</button>
-          <button
-            class="min-h-8 flex-1 cursor-pointer rounded-md bg-mm-success-dark text-white hover:brightness-110"
-            @click="setColorsEnabled(colorData, true)">Enable All</button>
+          <BaseButton compact variant="secondary" class="flex-1" @click="setColorsEnabled(colorData, false)">Disable All</BaseButton>
+          <BaseButton compact variant="secondary" class="flex-1" @click="setColorsEnabled(colorData, true)">Enable All</BaseButton>
         </div>
-        <label class="flex items-center gap-2 text-xs text-mm-text-muted">
+        <label class="flex items-center gap-2 text-xs text-mm-secondary">
           Sort
           <select
             v-model="sort"
-            class="min-h-8 min-w-0 flex-1 rounded-md border border-mm-bg-muted bg-mm-bg-dark px-2 text-mm-text-primary">
+            class="mm-field min-w-0 flex-1 px-2">
             <option value="default">Default</option>
             <option value="name">Name</option>
             <option value="premium">Premium</option>
@@ -131,11 +121,11 @@ function handleKey(event) {
           v-for="color in colors"
           :key="color.colorKey"
           :data-color-rgb="color.colorKey"
-          class="mb-1 flex items-center gap-1 rounded-md bg-white/5 pr-2 hover:bg-white/10"
+          class="mb-1 flex items-center gap-1 rounded-mm-small pr-2 hover:bg-mm-hover"
           :class="{ 'opacity-60': color.isDisabled }">
           <button
             :aria-label="`Show ${color.colorInfo.name}`"
-            :aria-pressed="!color.isDisabled"
+            :aria-pressed="color.mixedVisibility ? 'mixed' : !color.isDisabled"
             class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 p-1.5 text-left"
             @click="toggleColorEnabled(color.colorKey)">
             <ColorSwatch :rgb="color.colorInfo.rgb" size="sm" />
@@ -143,23 +133,18 @@ function handleKey(event) {
               <span class="block truncate text-xs font-semibold" :class="{ 'line-through': color.isDisabled }">
                 {{ color.colorInfo.name }}
               </span>
-              <span v-if="color.stats.totalRequired" class="block text-[10px] text-mm-text-muted">
+              <span v-if="color.stats.totalRequired" class="mm-caption block">
                 {{ color.stats.painted.toLocaleString() }}/{{ color.stats.totalRequired.toLocaleString() }}
                 ({{ color.stats.percentage }}%) · {{ color.stats.needsCrosshair.toLocaleString() }} left
               </span>
-              <span v-else class="block text-[10px] text-mm-text-secondary">Not Used</span>
+              <span v-else class="mm-caption block">Not Used</span>
             </span>
           </button>
           <PalettePicker :color="color" />
-          <input
-            type="checkbox"
-            :aria-label="`Enhance ${color.colorInfo.name}`"
-            :checked="color.isEnhanced"
-            :disabled="color.isDisabled"
-            class="size-4 shrink-0 cursor-pointer accent-yellow-400 disabled:cursor-not-allowed"
+          <Checkbox :input-label="'Enhance ' + color.colorInfo.name" :checked="color.isEnhanced" :indeterminate="color.mixedEnhancement" :disabled="color.isDisabled"
             @change="toggleColorEnhanced(color.colorKey)" />
         </div>
-        <p v-if="!colors.length" class="p-2 text-center text-xs text-mm-text-muted">No matching colors</p>
+        <p v-if="!colors.length" class="p-2 text-center text-xs text-mm-secondary">No matching colors</p>
       </div>
     </div>
   </ModalPanel>

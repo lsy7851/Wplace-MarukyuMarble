@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openUsedColors } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, upload } from '../extension.mjs';
@@ -64,7 +65,11 @@ test('the overlay leaves the palette clickable across moves, expansion and host 
   await page.keyboard.down('x');
   await dock.getByLabel('White').click();
   await page.keyboard.up('x');
+  await openUsedColors(page);
   assert.ok(await page.getByLabel('Enhance White').isChecked());
+  await page.locator('#bm-toggle-color-list').click();
+  await page.getByTitle('Clear all highlights').click();
+  await page.getByTitle('Clear all highlights').waitFor({ state: 'detached' });
   await dock.evaluate((node) => (node.style.height = '220px'));
   await checkClear(page, 'bottom');
   await move.click();

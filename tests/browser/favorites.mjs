@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
+import { tab } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension } from '../extension.mjs';
 
-async function open(page) {
-  await page.getByRole('button', { name: 'Favorites', exact: true }).click();
-  const favorites = page.getByRole('dialog', { name: 'Favorites', exact: true });
-  await favorites.waitFor();
-  return favorites;
-}
+const open = (page) => tab(page, 'Places');
 
 test('custom favorites validate the Wplace URL, preserve zeroes and fly to the saved point', async (t) => {
   const page = await extension(t, { width: 350, height: 540 });

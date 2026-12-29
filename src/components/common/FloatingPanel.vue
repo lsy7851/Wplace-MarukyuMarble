@@ -26,7 +26,7 @@ const { position, isDragging } = useDraggable(panel, {
   onStart(_, event) {
     const { target } = event;
     if (event.button !== 0 || !event.isPrimary) return false;
-    if (target.closest('button, input, label, textarea, select, a, [role="button"], [contenteditable], [data-no-drag]')) return false;
+    if (target.closest('button, input, label, textarea, select, summary, a, [role="button"], [contenteditable], [data-no-drag]')) return false;
     if (target.closest('[data-drag-handle]')) return true;
     if (!props.fullDrag) return false;
     if (layout.value.scrollPanel && panel.value.scrollHeight > panel.value.clientHeight) return false;
@@ -83,7 +83,7 @@ const layout = computed(() => {
 <template>
   <div
     ref="panel"
-    class="fixed flex flex-col font-sans tracking-tight text-mm-text-primary"
+    class="fixed flex flex-col font-sans text-mm-text"
     :class="{
       'cursor-grabbing **:cursor-grabbing!': isDragging,
       'mm-scrollbar overflow-y-auto! overscroll-contain [&>*]:shrink-0': layout.scrollPanel,

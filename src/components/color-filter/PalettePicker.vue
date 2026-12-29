@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
 import { findSwatch } from '@/utils/wplacePalette.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 
@@ -19,7 +20,7 @@ const status = useStatusStore();
 function selectColor() {
   const button = findSwatch(props.color.colorKey);
   if (!button) {
-    status.handleDisplayStatus('Open the Wplace paint palette and check that this color is available.');
+    status.handleDisplayError('Open the Wplace paint palette and check that this color is available.');
     return;
   }
   button.click();
@@ -32,6 +33,6 @@ function selectColor() {
     type="button"
     :aria-label="`Select ${color.colorInfo.name} in Wplace`"
     title="Select this color in the Wplace palette"
-    class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center text-xs opacity-80 hover:opacity-100"
-    @click.stop="selectColor">💧</button>
+    class="mm-quiet inline-flex size-(--mm-compact) shrink-0 items-center justify-center text-mm-label"
+    @click.stop="selectColor"><MarbleIcon name="drop" /></button>
 </template>

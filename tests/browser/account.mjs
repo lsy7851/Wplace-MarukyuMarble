@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openTools } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension } from '../extension.mjs';
@@ -16,6 +17,7 @@ async function account(t) {
     const returned = await page.evaluate(async (url) => (await fetch(new Request(url))).json(), me);
     assert.deepEqual(returned, record);
   };
+  await openTools(page);
   return { page, send, charge: page.locator('#bm-user-fullcharge-content') };
 }
 

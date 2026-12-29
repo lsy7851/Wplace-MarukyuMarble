@@ -38,7 +38,7 @@ const pixels = computed(() => {
   <div class="flex flex-col items-center gap-3">
     <div
       id="bm-crosshair-preview"
-      class="grid size-15 gap-px overflow-hidden rounded-xl border-2 border-mm-bg-light bg-[#475569] shadow-md"
+      class="grid size-15 gap-px overflow-hidden rounded-xl border-2 border-mm-edge bg-[#475569] shadow-md"
       :class="enhancedSize ? 'grid-cols-5 grid-rows-5' : 'grid-cols-3 grid-rows-3'"
       aria-hidden="true">
       <div
@@ -47,6 +47,6 @@ const pixels = computed(() => {
         :style="{ background }"
         :class="{ 'border-2 border-white/40': background === 'black' }" />
     </div>
-    <div class="text-base font-bold tracking-tight text-mm-text-primary">{{ color.name }}</div>
+    <div class="text-base font-bold tracking-tight text-mm-text">{{ color.name }}</div>
   </div>
 </template>

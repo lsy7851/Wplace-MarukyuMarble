@@ -61,12 +61,20 @@ export const useColorFilter = createSharedComposable(() => {
       const colorKey = getColorKey(colorInfo.rgb);
       const using = targets.value.filter((template) => template.colorPalette[colorKey]);
       const layers = using.length ? using : targets.value;
+      let hidden = 0;
+      let enhanced = 0;
+      for (const layer of layers) {
+        if (layer.disabledColors.has(colorKey)) hidden++;
+        if (layer.enhancedColors.has(colorKey)) enhanced++;
+      }
       return {
         colorKey,
         colorInfo,
         stats: pixelStats.value[colorKey] ?? unused,
-        isDisabled: layers.length > 0 && layers.every((t) => t.disabledColors.has(colorKey)),
-        isEnhanced: layers.some((t) => t.enhancedColors.has(colorKey)),
+        isDisabled: hidden > 0 && hidden === layers.length,
+        isEnhanced: enhanced > 0,
+        mixedVisibility: hidden > 0 && hidden < layers.length,
+        mixedEnhancement: enhanced > 0 && enhanced < layers.length,
       };
     })
   );

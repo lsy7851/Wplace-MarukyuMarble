@@ -11,8 +11,7 @@
  */
 
 import { computed, ref } from 'vue';
-import { useSettingsStore } from '@/stores/settingsStore.js';
-import { readSkirkPreferences } from '@/stores/settings/skirkPreferences.js';
+import { useSettingsStore, readSkirkPreferences } from '@/stores/settingsStore.js';
 import BaseButton from '@/components/common/BaseButton.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
 
@@ -51,10 +50,10 @@ async function importSelected() {
 <template>
   <details
     v-if="groups.length"
-    class="mb-4 rounded-xl border border-mm-bg-border bg-mm-bg-darkest p-4 text-sm text-mm-text-primary"
+    class="mb-4 rounded-xl border border-mm-line bg-mm-subtle p-4 text-sm text-mm-text"
   >
     <summary class="cursor-pointer font-semibold">Skirk Marble settings</summary>
-    <p class="my-2 text-xs text-mm-text-muted">
+    <p class="my-2 text-xs text-mm-secondary">
       Choose which settings to copy from this site's local backup.
     </p>
     <div class="mb-3 flex flex-col gap-2">
@@ -66,10 +65,10 @@ async function importSelected() {
         >{{ group.label }} ({{ group.count }})</Checkbox
       >
     </div>
-    <p v-if="disabled" class="mb-2 text-xs text-mm-text-muted">
+    <p v-if="disabled" class="mb-2 text-xs text-mm-secondary">
       Apply or discard your current edits before importing.
     </p>
-    <p v-if="error" role="alert" class="mb-2 text-sm text-red-300">{{ error }}</p>
+    <p v-if="error" role="alert" class="mb-2 text-sm text-mm-error">{{ error }}</p>
     <BaseButton :disabled="disabled || !count || busy" @click="importSelected"
       >Import Skirk settings ({{ count }})</BaseButton
     >

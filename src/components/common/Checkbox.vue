@@ -7,6 +7,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { computed } from 'vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
 
 const props = defineProps({
   modelValue: {
@@ -21,11 +22,7 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  size: {
-    type: String,
-    default: 'md',
-    validator: v => ['xs', 'sm', 'md', 'lg'].includes(v),
-  },
+  indeterminate: Boolean,
   disabled: {
     type: Boolean,
     default: false,
@@ -34,26 +31,12 @@ const props = defineProps({
     type: String,
     default: undefined,
   },
-  accentColor: {
-    type: String,
-    default: 'accent-mm-blue',
-  },
+  inputLabel: String,
 });
 
 const emit = defineEmits(['update:modelValue', 'change']);
 
-const sizeClass = computed(() => {
-  switch (props.size) {
-    case 'xs': return 'size-3';
-    case 'sm': return 'size-3.5';
-    case 'lg': return 'w-4.5 h-4.5';
-    default: return 'size-4';
-  }
-});
-
-const isChecked = computed(() =>
-  props.checked !== undefined ? props.checked : props.modelValue,
-);
+const isChecked = computed(() => (props.checked !== undefined ? props.checked : props.modelValue));
 
 function handleChange(event) {
   const value = event.target.checked;
@@ -66,21 +49,27 @@ function handleChange(event) {
   <label
     :for="id"
     :class="[
-      'inline-flex items-center gap-2 cursor-pointer select-none',
+      'inline-flex min-h-(--mm-compact) min-w-0 items-center gap-2 cursor-pointer select-none',
       disabled && 'opacity-50 cursor-not-allowed',
-    ]">
-    <input
-      :id="id"
-      type="checkbox"
-      :checked="isChecked"
-      :disabled="disabled"
-      :class="[
-        sizeClass,
-        accentColor,
-        disabled ? 'cursor-not-allowed' : 'cursor-pointer',
-      ]"
-      @change="handleChange" />
-    <span v-if="label || $slots.default">
+    ]"
+  >
+    <span class="relative grid size-[18px] shrink-0 place-items-center">
+      <input
+        :id="id"
+        type="checkbox"
+        class="peer size-full cursor-[inherit] appearance-none rounded-[3px] border border-mm-edge bg-mm-surface checked:border-mm-action checked:bg-mm-action indeterminate:border-mm-action indeterminate:bg-mm-action forced-colors:appearance-auto"
+        :aria-label="inputLabel"
+        :checked="isChecked"
+        :indeterminate="indeterminate"
+        :disabled="disabled"
+        @change="handleChange"
+      />
+      <MarbleIcon
+        :name="indeterminate ? 'minus' : 'check'"
+        class="pointer-events-none absolute hidden text-mm-on-action peer-checked:block peer-indeterminate:block forced-colors:hidden!"
+      />
+    </span>
+    <span v-if="label || $slots.default" class="min-w-0">
       <slot>{{ label }}</slot>
     </span>
   </label>

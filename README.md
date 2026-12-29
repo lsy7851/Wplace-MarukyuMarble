@@ -17,9 +17,10 @@ The extension uses WXT, Vue 3 and Tailwind CSS.
 ## Getting started
 
 1. [Build the extension and load it in your browser](./docs/BUILDING.md). Disable any other template overlay on the same page, then reload Wplace.
-2. Select the pixel where the **top left** of the template should go. Click **Detect** or enter the two tile numbers (0–2047) and the two pixel offsets (0–999). Each tile is 1000 × 1000 pixels.
-3. Choose **Upload Template**, select a PNG, JPEG, WebP, GIF or BMP image and click **Create**. For an image with the same name and pixel count, you can confirm replacement or cancel to keep the original.
-4. Open **Manage** to rename, enable, disable, visit, export or delete a template. **Export All** saves the library as one JSON file.
+2. Open **Templates → Add image** and choose a PNG, JPEG, WebP, GIF or BMP file.
+3. Select the top-left pixel on the map and choose **Use selected pixel**, or enter the tile numbers (0–2047) and pixel offsets (0–999). Select **Create**. If the name and pixel count match an existing template, you can confirm replacement or keep the original.
+4. Use the checkboxes in **Templates** to turn on one or more images. **Go** visits an image without changing its checkbox. **View all** fits the active images on the map.
+5. Choose **Templates → Manage** to rename, export or delete templates. **Export All** saves the library as one JSON file.
 
 **Back up your work.** Images and their metadata live in the current browser’s IndexedDB on the Wplace site.
 Export them before clearing site data, resetting the extension or moving to a new profile or device.
@@ -27,9 +28,9 @@ Settings and favorites use the browser’s extension sync storage.
 
 ## Moving from Skirk
 
-- **Templates** — Export JSON from Skirk, then choose **Import Templates** and drop the file or select it. If a site backup exists, **Import local Skirk backup** can copy it directly. Imports add copies, so use one route per library.
+- **Templates** — Export JSON from Skirk, then choose **Templates → Import JSON** and drop the file or select it. If a site backup exists, **Import local Skirk backup** can copy it directly. Imports add copies, so use one route per library.
 - **Settings** — Open **Settings → Skirk Marble settings**, choose the groups to copy and confirm. This replaces the selected saved preferences. Discard or apply any pending edits first.
-- **Favorites** — Open **⭐ Favorites** and choose **Import Skirk favorites** when offered. Existing places are matched by coordinates.
+- **Favorites** — Open **Places** and choose **Import Skirk favorites** when offered. Existing places are matched by coordinates.
 
 Local import options depend on data saved by Skirk on the same Wplace site and browser profile.
 The source data stays unchanged. For templates stored only in Tampermonkey, use Skirk’s JSON export.
@@ -38,18 +39,21 @@ The source data stays unchanged. For templates stored only in Tampermonkey, use 
 
 | Goal | What to use |
 | --- | --- |
-| Focus on a few colors | Open **Color Filter**, search or sort the grid or list, and pin **Color Toggle** to keep a compact list on screen. The main color menu can be resized. |
-| Highlight a color | Enable **Enhanced** on a color or hold **X** while clicking a Wplace swatch. Adjust the crosshair color, opacity, corner borders and radius in **Settings**. |
+| Focus on a few colors | Open **Work → Manage colors** to search the grid or list. Switch between the colors in use and the entire palette. **More → Pin color list** keeps a separate list available across tabs. Expand **Used colors** to see a resizable list. |
+| Highlight a color | Choose **Enhance** for individual colors. Choose **Only** or hold **X** while clicking a Wplace swatch to highlight just one color. Adjust the crosshair color, opacity, corner borders and radius in **Settings**. |
+| See remaining pixels | In Wplace's Pixel or Legacy paint panel, check the counter on each swatch. Hover or focus a shortened count for the exact value. Use **Settings → Work → Show remaining pixels on the Wplace palette** to toggle counts. The arrow beside the palette title moves the panel between the top and bottom of the map. |
 | Measure progress | Toggle inclusion in the progress calculation separately from visibility. Save exclusions with **Apply Colors** or **Update Stats**. Choose whether wrong colors count as painted. |
-| Find mistakes | **Error Map** marks correct pixels green and wrong pixels red. Open **Wrong Pixels** or **Missing Pixels** to jump to a reported pixel. |
-| Follow a template | When one enabled template is in view, smart detection focuses statistics and screenshots on it. Visit its tiles to collect observations. Use the mini tracker or top progress bar. |
-| Hold the current view | **Pause** reuses recently processed tiles. **Resume** refreshes the paint layer. **Screenshot** downloads a fresh PNG of the board under the template without the overlay. |
+| Check progress on the logo | The ring around the ⑨ shows the same progress whether the panel is open or minimized. Hover over it for the percentage and remaining count. To keep both numbers visible when minimized, turn off **Settings → Work → Hide progress numbers when minimized**. |
+| Find mistakes | **Error map** marks correct pixels green and wrong pixels red. Open **Wrong** or **Missing** to jump to observed pixels, including colors excluded from progress. |
+| Follow a template | When one enabled template is in view, smart detection focuses statistics and screenshots on it. Otherwise, progress combines the pixel counts of all active templates. Unvisited pixels count toward the total. The eye button temporarily hides all active templates without clearing the selection. |
+| Hold the current view | **Work → More → Pause tile updates** reuses recently processed tiles. **Resume** refreshes the paint layer. **More → Screenshot** downloads a fresh PNG of the board under the template without the overlay. |
 | Choose a renderer | Open **Settings → Template Rendering → Independent renderer**. Choose **Canvas 2D (A)** for a quick first view of simple templates or **WebGL 2 (C)** to reduce memory use and speed up effect updates across many tiles. Select **Apply Settings**. |
 | Limit independent tiles | **Automatic** keeps up to 12 visible template tiles separate from the board and draws extra tiles into local copies of the board. Enter a limit from 1 to 20 or choose a fixed mode, then select **Apply Settings**. |
-| Save a place | Open **⭐ Favorites**. Choose **Save current view** for the map center or **Selected pixel** for the last pixel you clicked. Both save the zoom level. Give the location a name and choose **Save to Favorites**. |
+| Save a place | Open **Places**. Choose **Save view** for the map center or **Save pixel** for the last pixel you clicked. Both save the zoom level. Give the location a name and choose **Save to Favorites**. |
 | Add a shared location | Choose **Link or coordinates**. Paste a Wplace link, or enter latitude, longitude and an optional zoom level. |
+| Go to a pixel | Use **Places → Go to coordinates**. The destination fields are independent of any image you are placing. |
 | Return to a place | Filter **Saved** by name or address and click a favorite to open it. Use the pencil to rename it. Choose **FlyTo** or **OpenURL** in **Settings → Navigation Method**. |
-| Adjust the panel | Click the title icon to minimize or expand. Use Settings to adjust drag mode, mobile layout, information fields, tracker visibility, caching and diagnostics. |
+| Adjust the panel | Use the minus button to minimize and the ⑨ logo to expand. **Work → More** shows account information. Use **Settings** to adjust drag mode, mobile layout, information fields, tracker visibility, caching and diagnostics. |
 
 Existing favorites stay in the same list. Entries without a saved zoom still open at 16 with
 **FlyTo** or 13.62 with **OpenURL**. The filter runs locally over your saved places.

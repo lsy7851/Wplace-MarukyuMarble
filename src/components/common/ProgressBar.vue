@@ -9,6 +9,7 @@
 import { computed } from 'vue';
 
 const props = defineProps({
+  label: { type: String, default: 'Template progress' },
   percentage: {
     type: Number,
     required: true,
@@ -16,45 +17,24 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'default',
-    validator: v => ['default', 'mini', 'inline'].includes(v),
+    validator: (v) => ['default', 'inline'].includes(v),
   },
 });
 
-const clampedPercentage = computed(() =>
-  Math.min(props.percentage, 100),
-);
-
-const trackClass = computed(() => {
-  switch (props.variant) {
-    case 'mini':
-      return 'h-2 bg-mm-bg-muted rounded-md overflow-hidden border border-mm-bg-light min-w-0 relative z-[1]';
-    case 'inline':
-      return 'h-1 overflow-hidden rounded-sm bg-white/25';
-    default:
-      return 'w-full h-3 bg-mm-bg-border rounded-lg overflow-hidden relative shadow-[inset_0_2px_4px_rgba(0,0,0,0.3)]';
-  }
-});
-
-const fillClass = computed(() => {
-  switch (props.variant) {
-    case 'mini':
-      return 'h-full bg-[linear-gradient(90deg,#3b82f6,#10b981)] rounded-sm transition-[width] duration-300 ease-in-out min-w-0';
-    case 'inline':
-      return 'h-full bg-linear-to-r from-mm-success-light via-[#8BC34A] to-[#CDDC39] transition-[width] duration-300 ease-in-out';
-    default:
-      return 'h-full bg-linear-to-r from-mm-blue to-mm-success transition-[width] duration-400 ease-in-out relative overflow-hidden';
-  }
-});
+const value = computed(() => Math.max(0, Math.min(props.percentage, 100)));
 </script>
 
 <template>
-  <div :class="trackClass">
+  <div
+    role="progressbar"
+    :aria-label="label"
+    :aria-valuenow="value"
+    class="min-w-0 overflow-hidden rounded-[3px] bg-mm-progress-track"
+    :class="variant === 'inline' ? 'h-1' : 'h-1.5'"
+  >
     <div
-      :class="fillClass"
-      :style="{ width: clampedPercentage + '%' }">
-      <div
-        v-if="variant === 'default'"
-        class="animate-mm-shimmer absolute top-0 -left-full w-full h-full bg-linear-to-r from-transparent via-white/30 to-transparent" />
-    </div>
+      class="h-full rounded-[3px] bg-mm-progress-fill motion-safe:transition-[width]"
+      :style="{ width: value + '%' }"
+    />
   </div>
 </template>

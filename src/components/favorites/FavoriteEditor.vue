@@ -75,12 +75,12 @@ function handleKey(event) {
   <form class="flex flex-col gap-3" @submit.prevent="submit" @keydown="handleKey" @keyup.stop>
     <div
       v-if="!manual"
-      class="rounded-lg border border-mm-bg-border bg-mm-bg-darkest/60 px-3 py-2 text-xs text-mm-text-muted"
+      class="rounded-lg border border-mm-line bg-mm-subtle/60 px-3 py-2 text-xs text-mm-secondary"
     >
       <p v-if="position.secondaryInfo" class="mb-1 wrap-anywhere">{{ position.secondaryInfo }}</p>
       <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
         <span>{{ position.lat.toFixed(6) }}, {{ position.lon.toFixed(6) }}</span>
-        <span v-if="position.zoom != null" class="text-blue-300"
+        <span v-if="position.zoom != null" class="text-mm-info"
           >Zoom {{ Number(position.zoom.toFixed(3)) }}</span
         >
       </p>
@@ -105,7 +105,7 @@ function handleKey(event) {
           :disabled="busy"
           placeholder="https://wplace.live/?lat=…&amp;lng=…"
         />
-        <p class="text-xs text-mm-text-secondary">
+        <p class="text-xs text-mm-secondary">
           {{
             linked
               ? 'Clear the link to enter coordinates manually.'
@@ -139,7 +139,7 @@ function handleKey(event) {
       </div>
       <div class="space-y-1">
         <label class="text-sm font-semibold" for="location-zoom"
-          >Zoom <span class="text-xs font-normal text-mm-text-secondary">(optional)</span></label
+          >Zoom <span class="text-xs font-normal text-mm-secondary">(optional)</span></label
         >
         <BaseInput
           id="location-zoom"
@@ -155,13 +155,13 @@ function handleKey(event) {
       v-if="problem || store.error"
       role="alert"
       class="text-sm wrap-anywhere"
-      :class="problem ? 'text-mm-warning' : 'text-red-300'"
+      :class="problem ? 'text-mm-warning' : 'text-mm-error'"
     >
       {{ problem || store.error }}
     </p>
     <div class="mt-1 flex flex-wrap justify-end gap-2">
       <BaseButton variant="secondary" :disabled="busy" @click="emit('cancel')">Cancel</BaseButton>
-      <BaseButton type="submit" variant="success" :disabled="!canSave">
+      <BaseButton type="submit" variant="primary" :disabled="!canSave">
         {{ renaming ? 'Save name' : 'Save to Favorites' }}
       </BaseButton>
     </div>

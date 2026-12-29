@@ -19,10 +19,12 @@ import { useLocationFavoritesStore } from '@/stores/locationFavoritesStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 import { isValidLatLng, isValidZoom, tileToLatLng } from '@/utils/coordinates.js';
-import { pinIcon, pointerIcon } from '@@/old-src/icons.js';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
+import CoordinatesInput from '@/components/overlay/CoordinatesInput.vue';
 
-defineProps({ mobileMode: Boolean });
-const open = defineModel({ type: Boolean, default: false });
+const props = defineProps({ mobileMode: Boolean, active: Boolean });
+const emit = defineEmits(['work']);
+const showDestination = ref(false);
 const store = useLocationFavoritesStore();
 const coords = useCoordinateStore();
 const { navigateToLocation } = useNavigation();
@@ -37,13 +39,16 @@ const titles = {
   rename: 'Rename favorite',
 };
 
-watch(open, (visible) => {
-  if (!visible) return;
-  draft.value = null;
-  error.value = '';
-  store.filterQuery = '';
-  store.loadFavorites();
-});
+watch(
+  () => props.active,
+  (visible) => {
+    // Editors are teleported above the workspace. Switching tabs must not
+    // discard a location or replace its draft while a save is pending.
+    if (!visible || draft.value || busy.value) return;
+    error.value = '';
+    store.loadFavorites();
+  }
+);
 
 function edit(kind, location) {
   store.error = '';
@@ -56,7 +61,7 @@ function close() {
   if (draft.value) {
     draft.value = null;
     store.error = '';
-  } else open.value = false;
+  }
 }
 
 // Read the map at click time. Panning or selecting another pixel while
@@ -121,7 +126,7 @@ async function save(location) {
 function visit(location) {
   run(async () => {
     await navigateToLocation(location.lat, location.lon, location.zoom);
-    open.value = false;
+    emit('work');
   });
 }
 
@@ -138,86 +143,96 @@ function importFavorites() {
 }
 
 function clearFavorites() {
-  if (confirm('Clear all Marukyu Marble favorites?')) run(store.clearAllFavorites);
+  if (confirm(`Clear all ${store.count} Marukyu Marble favorites?`)) run(store.clearAllFavorites);
 }
 </script>
 
 <template>
-  <BaseModal
-    :model-value="open"
-    :title="draft ? titles[draft.kind] : 'Favorites'"
-    :mobile-mode="mobileMode"
-    :close-on-esc="!busy"
-    :show-close="!busy"
-    @close="close"
-  >
-    <FavoriteEditor v-if="draft" :draft="draft" :busy="busy" @cancel="close" @save="save" />
-    <div v-else class="flex flex-col gap-3 mm-landscape:gap-1.5">
-      <p v-if="store.error || error" role="alert" class="text-sm text-red-300 wrap-anywhere">
-        {{ store.error || error }}
-      </p>
-      <p v-if="!store.isLoaded && !store.error" role="status" class="text-sm text-mm-text-muted">
-        Loading favorites…
-      </p>
-      <template v-if="store.isLoaded">
-        <div class="grid grid-cols-[.9fr_1.1fr] gap-2 mm-landscape:grid-cols-3 mm-landscape:gap-1">
-          <BaseButton
-            variant="success"
-            class="col-span-2 flex w-full items-center justify-center gap-2 mm-landscape:col-span-1 mm-landscape:px-1 mm-landscape:py-1 mm-landscape:text-[13px]"
-            :disabled="busy"
-            @click="capture('view')"
-          >
-            <span class="mm-landscape:hidden" aria-hidden="true" v-html="pinIcon"></span>
-            Save current view
-          </BaseButton>
-          <button
-            type="button"
-            aria-label="Save selected pixel"
-            :disabled="busy || !coords.hasCoords"
-            class="flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-mm-bg-muted bg-mm-bg-border px-1 py-2 mm-landscape:py-1 text-[13px] font-semibold hover:enabled:bg-mm-bg-muted disabled:cursor-not-allowed disabled:opacity-55"
-            @click="capture('pixel')"
-          >
-            <span
-              class="shrink-0 max-[390px]:hidden mm-landscape:hidden"
-              aria-hidden="true"
-              v-html="pointerIcon"
-            ></span>
-            Selected pixel
-          </button>
-          <button
-            type="button"
-            :disabled="busy"
-            class="min-h-10 cursor-pointer rounded-lg border border-mm-bg-muted bg-mm-bg-border px-1 py-2 mm-landscape:py-1 text-[13px] font-semibold hover:enabled:bg-mm-bg-muted disabled:opacity-55"
-            @click="edit('manual')"
-          >
-            Link or coordinates
-          </button>
-          <p class="col-span-full text-center text-xs text-mm-text-secondary">
-            <template v-if="coords.hasCoords"
-              >Tile {{ coords.tileX }}, {{ coords.tileY }} · Pixel {{ coords.pixelX }},
-              {{ coords.pixelY }}</template
-            >
-            <template v-else>Select a pixel on the map to save its position.</template>
-          </p>
-        </div>
-        <FavoritesList
-          ref="list"
-          :busy="busy"
-          @visit="visit"
-          @rename="edit('rename', $event)"
-          @remove="run(() => store.removeFavorite($event.lat, $event.lon))"
-          @clear="clearFavorites"
-        />
-        <button
-          v-if="store.importable.length"
-          type="button"
-          :disabled="busy"
-          class="cursor-pointer rounded-md border border-mm-bg-muted px-3 py-2 text-sm text-blue-300 hover:bg-mm-bg-muted"
-          @click="importFavorites"
+  <div class="flex flex-col gap-3" :inert="!!draft">
+    <p v-if="!draft && (store.error || error)" role="alert" class="wrap-anywhere text-mm-error">
+      {{ store.error || error }}
+    </p>
+    <p v-if="!store.isLoaded && !store.error" role="status" class="text-mm-secondary">
+      Loading favorites…
+    </p>
+    <template v-if="store.isLoaded">
+      <div class="grid grid-cols-2 gap-2">
+        <BaseButton aria-label="Save current view" :disabled="busy" @click="capture('view')">
+          <MarbleIcon name="location" /> Save view
+        </BaseButton>
+        <BaseButton
+          variant="secondary"
+          aria-label="Save selected pixel"
+          :disabled="busy || !coords.hasCoords"
+          @click="capture('pixel')"
         >
-          Import Skirk favorites ({{ store.importable.length }})
-        </button>
-      </template>
-    </div>
-  </BaseModal>
+          <MarbleIcon name="pointer" /> Save pixel
+        </BaseButton>
+      </div>
+      <p class="mm-caption text-center">
+        <template v-if="coords.hasCoords">
+          Tile {{ coords.tileX }}, {{ coords.tileY }} · Pixel {{ coords.pixelX }},
+          {{ coords.pixelY }}
+        </template>
+        <template v-else>Select a pixel on the map to save its position.</template>
+      </p>
+      <div class="flex flex-col gap-1">
+        <BaseButton
+          variant="quiet"
+          compact
+          class="justify-start!"
+          :disabled="busy"
+          @click="edit('manual')"
+        >
+          <MarbleIcon name="plus" /> Link or coordinates
+        </BaseButton>
+        <BaseButton
+          id="bm-go-coordinates"
+          variant="quiet"
+          compact
+          class="justify-start!"
+          :aria-expanded="showDestination"
+          aria-controls="bm-destination"
+          @click="showDestination = !showDestination"
+        >
+          <MarbleIcon name="target" /> Go to coordinates
+          <MarbleIcon name="right" class="ml-auto" :class="{ 'rotate-90': showDestination }" />
+        </BaseButton>
+        <div
+          id="bm-destination"
+          v-show="showDestination"
+          class="rounded-mm-medium bg-mm-subtle p-2"
+        >
+          <CoordinatesInput destination />
+        </div>
+      </div>
+      <FavoritesList
+        ref="list"
+        :busy="busy"
+        @visit="visit"
+        @rename="edit('rename', $event)"
+        @remove="run(() => store.removeFavorite($event.lat, $event.lon))"
+        @clear="clearFavorites"
+      />
+      <BaseButton
+        v-if="store.importable.length"
+        variant="secondary"
+        :disabled="busy"
+        @click="importFavorites"
+      >
+        Import Skirk favorites ({{ store.importable.length }})
+      </BaseButton>
+    </template>
+    <BaseModal
+      :model-value="!!draft"
+      :title="draft ? titles[draft.kind] : ''"
+      :mobile-mode="mobileMode"
+      :close-on-esc="!busy"
+      :show-close="!busy"
+      @close="close"
+    >
+      <FavoriteEditor v-if="draft" :draft="draft" :busy="busy" @cancel="close" @save="save" />
+      <p v-if="error" role="alert" class="mt-2 wrap-anywhere text-mm-error">{{ error }}</p>
+    </BaseModal>
+  </div>
 </template>

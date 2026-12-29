@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openUsedColors } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
@@ -7,6 +8,7 @@ test('custom crosshairs honor opacity, border and radius when applied to cached 
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, null));
   await upload(page, await png(page, 21, 3, null, [[10, 1, 'black']]), [32, 33, 0, 0]);
+  await openUsedColors(page);
   await page.locator('#bm-color-list').getByRole('checkbox').check();
   const points = [
     [31, 4],
@@ -42,6 +44,7 @@ test('custom crosshairs honor opacity, border and radius when applied to cached 
   assert.equal(border[3], 200);
   assert.equal(border[2], 255);
   await page.reload();
+  await openUsedColors(page);
   await page.locator('#bm-color-list').getByText('Black', { exact: true }).waitFor();
   assert.deepEqual(await sample(), [center, arm, border, edge, beyond]);
 });

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { tab } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
@@ -82,6 +83,7 @@ test('confirming a duplicate reuses its order while cancellation or failure keep
   await upload(page, await png(page, 1, 1, 'white'), [5, 6, 0, 0], 'other.png');
   const before = await records(page);
   const buffer = await png(page, 2, 1, 'white');
+  await tab(page, 'Templates');
   await page
     .locator('#bm-input-file-template')
     .setInputFiles({ name: 'fixture.png', buffer, mimeType: 'image/png' });
@@ -90,7 +92,7 @@ test('confirming a duplicate reuses its order while cancellation or failure keep
   const click = async (accept) => {
     page.once('dialog', (d) => (accept ? d.accept() : d.dismiss()));
     await page.locator('#bm-button-create').click();
-    await page.locator('#bm-button-create[aria-busy="false"]').waitFor();
+    await page.locator('#bm-button-create[aria-busy="false"]').waitFor({ state: 'attached' });
   };
   await click(false);
   assert.deepEqual(await records(page), before);
@@ -105,7 +107,7 @@ test('confirming a duplicate reuses its order while cancellation or failure keep
     };
   });
   await click(true);
-  assert.match(await page.locator('#bm-output-status').inputValue(), /replacement failure/);
+  assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /replacement failure/);
   assert.deepEqual(await records(page), before);
   assert.deepEqual((await tile(page, 10, 11, [[1, 1]])).samples, [[0, 0, 0, 255]]);
   await click(true);
@@ -122,17 +124,20 @@ test('confirming a duplicate reuses its order while cancellation or failure keep
 test('fractional coordinates and images beyond the map edge do not create broken tiles', async (t) => {
   const page = await extension(t);
   const buffer = await png(page, 2, 1, 'black');
+  await tab(page, 'Templates');
   await page
     .locator('#bm-input-file-template')
     .setInputFiles({ name: 'bounds.png', buffer, mimeType: 'image/png' });
   for (const [i, n] of [2047, 2047, 0.5, 999].entries())
     await page.locator('#bm-contain-inputs input').nth(i).fill(String(n));
   await page.locator('#bm-button-create').click();
-  assert.match(await page.locator('#bm-output-status').inputValue(), /whole tile/);
+  assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /whole tile/);
+  await page.getByRole('button', { name: 'Dismiss error' }).click();
+  assert.equal(await page.locator('#bm-error-notice').count(), 0);
   await page.locator('#bm-input-px').fill('999');
   await page.locator('#bm-button-create').click();
-  await page.locator('#bm-button-create[aria-busy="false"]').waitFor();
-  assert.match(await page.locator('#bm-output-status').inputValue(), /edge of the map/);
+  await page.locator('#bm-button-create[aria-busy="false"]').waitFor({ state: 'attached' });
+  assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /edge of the map/);
   assert.deepEqual(await records(page), []);
 });
 
@@ -167,12 +172,13 @@ test('all accepted raster types decode into locally generated PNG thumbnails', a
     png: await png(page, 1, 1, 'white'),
   })) {
     const name = format + '.' + format;
+    await tab(page, 'Templates');
     await page
       .locator('#bm-input-file-template')
       .setInputFiles({ name, buffer, mimeType: 'image/' + format });
     for (const input of await page.locator('#bm-contain-inputs input').all()) await input.fill('0');
     await page.locator('#bm-button-create').click();
-    await page.locator('#bm-button-create[aria-busy="false"]').waitFor();
+    await page.locator('#bm-button-create[aria-busy="false"]').waitFor({ state: 'attached' });
     assert.match((await records(page)).at(-1)?.thumbnail ?? '', /^data:image\/png;base64,/, format);
   }
   assert.deepEqual(

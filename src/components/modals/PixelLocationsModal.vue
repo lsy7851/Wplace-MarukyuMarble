@@ -11,6 +11,7 @@
  */
 
 import { computed, ref } from 'vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import ColorSwatch from '@/components/common/ColorSwatch.vue';
 import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
@@ -75,12 +76,12 @@ async function navigate(row) {
     :mobile-mode="mobileMode">
     <template #title>
       {{ title }}
-      <span v-if="locations.length" class="text-sm font-normal text-mm-text-muted">
+      <span v-if="locations.length" class="text-sm font-normal text-mm-secondary">
         ({{ locations.length.toLocaleString() }} {{ locations.length === 1 ? 'location' : 'locations' }})
       </span>
     </template>
 
-    <div class="text-sm text-mm-text-secondary">
+    <div class="text-sm text-mm-secondary">
       <p v-if="!tracked.length" class="py-4 text-center">
         Create or enable a template to inspect pixels.
       </p>
@@ -96,11 +97,11 @@ async function navigate(row) {
           :key="`${row.tileX},${row.tileY}:${row.key}`"
           :disabled="navigating"
           :title="`Go to pixel ${row.pixelX}, ${row.pixelY}`"
-          class="flex cursor-pointer items-center gap-3 rounded-lg border border-mm-bg-muted bg-mm-bg-medium p-3 text-left hover:bg-mm-bg-muted disabled:cursor-wait"
+          class="flex cursor-pointer items-center gap-3 rounded-lg border border-mm-line bg-mm-subtle p-3 text-left hover:bg-mm-line disabled:cursor-wait"
           @click="navigate(row)">
           <ColorSwatch :rgb="row.rgb" />
           <span class="min-w-0 flex-1">
-            <span class="block text-sm font-semibold text-mm-text-primary">
+            <span class="block text-sm font-semibold text-mm-text">
               Tile {{ row.tileX }}, {{ row.tileY }} · Pixel {{ row.pixelX }}, {{ row.pixelY }}
             </span>
             <span class="block text-xs wrap-anywhere">
@@ -108,13 +109,13 @@ async function navigate(row) {
               {{ row.name }} RGB({{ row.key }})
             </span>
           </span>
-          <span aria-hidden="true">✈️</span>
+          <MarbleIcon name="location" />
         </button>
       </div>
     </div>
     <template #footer>
-      <span class="text-xs text-mm-text-muted">
-        Each row links to the first {{ kind }} pixel of that color in a loaded tile.
+      <span class="text-xs text-mm-secondary">
+        Each row links to the first {{ kind }} pixel of that color in a loaded tile. Colors excluded from progress are included.
       </span>
     </template>
   </BaseModal>

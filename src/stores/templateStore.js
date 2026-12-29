@@ -26,6 +26,15 @@ export const useTemplateStore = defineStore('template', () => {
   const { refreshTiles } = useTileRefresh();
   const status = useStatusStore();
   const enabledTemplates = computed(() => templates.value.filter((template) => template.enabled));
+  // A temporary look at the board does not edit saved activation or replace
+  // the tracked set. Keep the last observations available while hidden.
+  const overlayHidden = ref(false);
+  const renderTemplates = computed(() => overlayHidden.value ? [] : enabledTemplates.value);
+
+  function toggleOverlay() {
+    overlayHidden.value = !overlayHidden.value;
+    refreshTiles({ overlayOnly: true });
+  }
   let loading;
 
   function loadTemplates() {
@@ -48,6 +57,7 @@ export const useTemplateStore = defineStore('template', () => {
   }
 
   function libraryChanged() {
+    if (!enabledTemplates.value.length) overlayHidden.value = false;
     lastTile.value = null;
     tileProgress.value.clear();
     refreshTiles({ overlayOnly: true });
@@ -173,6 +183,9 @@ export const useTemplateStore = defineStore('template', () => {
   return {
     templates,
     enabledTemplates,
+    renderTemplates,
+    overlayHidden,
+    toggleOverlay,
     tileProgress,
     lastTile,
     isLoading,

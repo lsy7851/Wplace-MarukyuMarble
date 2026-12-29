@@ -12,12 +12,14 @@
 import { onScopeDispose } from 'vue';
 import { useEventListener } from '@vueuse/core';
 import { useColorFilter } from '@/composables/features/useColorFilter.js';
+import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { swatchSelector, swatchColor } from '@/utils/wplacePalette.js';
 import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
 
 export function usePaletteShortcuts() {
   const status = useStatusStore();
+  const { dock } = usePaletteLayout();
   const { enhanceOnly } = useColorFilter();
   let selecting = false;
   let originalCursor;
@@ -75,6 +77,7 @@ export function usePaletteShortcuts() {
     (event) => {
       if (!selecting || event.button !== 0) return;
       const button = event.target.closest?.(swatchSelector);
+      if (!button || !dock.value?.contains(button)) return;
       const color = swatchColor(button);
       if (!color) return;
       event.preventDefault();

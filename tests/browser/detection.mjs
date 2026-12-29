@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openManager } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, upload, mockTiles, tile, downloadFile } from '../extension.mjs';
@@ -43,7 +44,7 @@ test('changing viewport bounds selects observations from one layer of a shared t
   await filters.getByRole('button', { name: 'Close' }).click();
   await page.evaluate(() => window.changeView(-1, 1));
   assert.match(await progress.innerText(), /1 \/ 3 pixels/);
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   const file = await downloadFile(page, page.getByText('Export All', { exact: true }));
   const [left, right] = Object.values(JSON.parse(file.buffer.toString()).templates);
   assert.deepEqual(left.disabledColors, []);

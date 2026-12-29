@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openManager, openTools, openUsedColors, tab } from './workspace.mjs';
 // Optional offline WebGL check. Use the host's MapLibre build, never bundle it
 // into the extension or contact a real tile server.
 import test from 'node:test';
@@ -7,6 +8,7 @@ import { resolve } from 'node:path';
 import { extension, mockTiles, png, upload } from './extension.mjs';
 import { applyRendering } from './canvas-map.mjs';
 import { trackProgressWorker } from './progress-worker.mjs';
+import { tileToLatLng } from '../src/utils/coordinates.js';
 
 const dist = process.env.MAPLIBRE_DIST;
 if (!dist) throw new Error('Set MAPLIBRE_DIST to the local MapLibre GL JS dist directory.');
@@ -149,6 +151,13 @@ testBoth('MapLibre aligns four template corners and preserves the board, hover a
   const white = [255, 255, 255, 255];
   const expected = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [0, 0, 0, 255], white];
   assert.deepEqual(await sampleSeam(page), expected);
+  await page.getByRole('button', { name: 'Temporarily hide active templates' }).click();
+  await waitForLayers(page, 0, renderer);
+  assert.deepEqual(await sampleSeam(page), Array(5).fill(white));
+  await page.getByRole('button', { name: 'Show active templates' }).click();
+  await waitForLayers(page, 4, renderer);
+  assert.deepEqual(await sampleSeam(page), expected);
+  assert.equal(requests, originalRequests);
   const order = await page.evaluate(() => window.mmmap.getLayersOrder());
   const overlays = order.slice(order.indexOf('pixel-art-layer') + 1, order.indexOf('hotspots-halo'));
   if (renderer === 'webgl') assert.deepEqual(overlays, ['mm-template-dots']);
@@ -176,6 +185,28 @@ testBoth('MapLibre aligns four template corners and preserves the board, hover a
   });
   await waitForLayers(page, 4, renderer);
   assert.deepEqual(await sampleSeam(page), expected);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('View all fits both active template extents using the MapLibre camera', async (t) => {
+  const page = await extension(t);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await installMap(page, 'canvas');
+  const image = await png(page, 45, 35, 'black');
+  await upload(page, image, [1024, 1024, 0, 0], 'West.png');
+  await upload(page, image, [1024, 1024, 600, 300], 'East.png');
+  await page.locator('#bm-mini-tracker').getByText('1 of 2 active in view').waitFor();
+  await page.getByRole('button', { name: 'View all' }).click();
+  await page.locator('#bm-mini-tracker').getByText('Combined progress').waitFor();
+  const corners = [tileToLatLng(1024, 1024, 0, 0), tileToLatLng(1024, 1024, 645, 335)];
+  await page.waitForFunction((points) => {
+    const map = window.mmmap;
+    return !map.isMoving() && points.every(point => map.getBounds().contains(point));
+  }, corners);
+  const library = await tab(page, 'Templates');
+  assert.equal(await library.getByRole('checkbox', { checked: true }).count(), 2);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
@@ -325,7 +356,7 @@ testBoth('mixed rendering preserves seam pixels and reloads only the affected bo
   await settled(2);
   assert.deepEqual(await sampleSeam(page), original);
   assert.deepEqual(takeRequests(), all.slice(0, 2));
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('Delete All').click();
   await settled(0);
@@ -390,6 +421,7 @@ testBoth('crosshair styling retains the layer and reapplies the border without f
   await installMap(page, renderer);
   await page.evaluate(trackProgressWorker);
   await upload(page, await png(page, 33, 33, 'black'), [1024, 1024, 0, 0]);
+  await openUsedColors(page);
   await page.locator('#bm-color-list').getByRole('checkbox').check();
   await page.waitForFunction(() => window.progressWorker.patchCounts.some(Boolean));
   await waitForLayers(page, 1, renderer);
@@ -446,6 +478,7 @@ test('renderer changes replay diagnostics locally and wait for resume while paus
     assert.equal(await page.evaluate(() => window.canvasIds().length), renderer === 'canvas' ? 1 : 0);
     assert.equal(requests, initial);
   }
+  await openTools(page);
   const pause = page.locator('#bm-button-pause-tiles');
   await pause.click();
   await selectRenderer(page, 'webgl');
@@ -707,7 +740,7 @@ test('WebGL rebuilds the optional indexed texture from the PNG and deletes it wi
   assert.equal(await page.evaluate(() => window.readTextures()), 0);
   assert.equal(await page.evaluate(() => window.cacheWrites), 2);
   await page.evaluate(() => { window.rejectCache = false; });
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   for (const corrupt of [false, true, false]) {
     await page.getByText('Disable All', { exact: true }).click();
     await waitForLayers(page, 0);

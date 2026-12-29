@@ -10,42 +10,29 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import BaseButton from '@/components/common/BaseButton.vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
+
 defineProps({
-  title: {
-    type: String,
-    default: '',
-  },
-  active: {
-    type: Boolean,
-    default: false,
-  },
-  activeClass: {
-    type: String,
-    default: '',
-  },
+  title: { type: String, required: true },
+  icon: String,
+  active: { type: Boolean, default: undefined },
 });
 
 defineEmits(['click']);
 </script>
 
 <template>
-  <button
+  <BaseButton
+    compact
+    variant="quiet"
+    class="size-(--mm-compact) shrink-0 px-0!"
     :title="title"
-    :class="[
-      // Base: square icon button
-      'inline-flex items-center justify-center shrink-0',
-      'size-6 pointer-coarse:size-7 p-0 rounded',
-      'border border-white',
-      'bg-mm-blue-btn hover:bg-mm-blue-btn-hover active:bg-mm-blue-btn-active',
-      'cursor-pointer text-inherit',
-      'transition-colors duration-250',
-      'leading-none text-center',
-      'mm-icon',
-      // Active state override
-      active && activeClass,
-    ]"
-    @click="$emit('click')"
+    :aria-label="title"
+    :active="active"
+    @click="$emit('click', $event)"
   >
-    <slot />
-  </button>
+    <MarbleIcon v-if="icon" :name="icon" />
+    <slot v-else />
+  </BaseButton>
 </template>

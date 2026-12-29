@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import { paintPanel, panelStyles, seedCounts } from '../wplace-palettes.mjs';
+import { openUsedColors } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, upload, tile, mockTiles } from '../extension.mjs';
@@ -31,13 +33,14 @@ test('X-click exclusively enhances a native color and releases on keyup or blur'
       window.selections.push(event.target.closest('button').id);
     });
   });
+  await openUsedColors(page);
   const menu = page.locator('#bm-color-list');
   const checked = () =>
     menu
       .locator('input:checked')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   await page.keyboard.down('x');
-  await page.locator('#color-1 span').click();
+  await page.locator('#color-1 > span:not(.bm-left-badge)').click();
   assert.deepEqual(await checked(), ['Enhance Black']);
   await page.locator('#color-5').click();
   assert.deepEqual(await checked(), ['Enhance White']);
@@ -89,12 +92,14 @@ test('X-click keeps the active paint color even when the host selects before cli
     }
   });
   const active = page.locator('.game-color-swatch[aria-pressed="true"]');
-  const white = page.locator('.game-color-swatch span');
+  const white = page.locator('.game-color-swatch > span:not(.bm-left-badge)');
+  await openUsedColors(page);
   const highlight = page.getByRole('checkbox', { name: 'Enhance White' });
   await page.keyboard.down('x');
   await white.click();
   assert.ok(await highlight.isChecked());
-  assert.equal(await active.innerText(), 'Black');
+  assert.equal(await active.getAttribute('aria-pressed'), 'true');
+  assert.equal(await active.evaluate((el) => el.firstChild.textContent), 'Black');
   assert.deepEqual(await page.evaluate(() => window.inputs), []);
 
   const ordinary = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
@@ -103,7 +108,7 @@ test('X-click keeps the active paint color even when the host selects before cli
   await page.keyboard.up('x');
   await white.click();
   assert.deepEqual(await page.evaluate(() => window.inputs), ordinary);
-  assert.equal(await active.innerText(), 'White');
+  assert.equal(await active.locator(':scope > span:not(.bm-left-badge)').innerText(), 'White');
   assert.ok(await highlight.isChecked());
 });
 
@@ -124,7 +129,8 @@ test('palette positioning and optional remaining counts follow a recreated paint
   assert.equal((await panel.boundingBox()).y, 0);
   assert.match(await move.innerText(), /↓/);
   const badge = page.locator('#color-1 .bm-left-badge');
-  assert.equal(await badge.count(), 0);
+  await badge.waitFor();
+  assert.equal(await badge.innerText(), '2');
   const toggleBadges = async () => {
     await page.locator('#bm-button-settings-direct').click();
     const settings = page.getByRole('dialog', { name: 'Settings' });
@@ -132,6 +138,8 @@ test('palette positioning and optional remaining counts follow a recreated paint
     await settings.getByText('Apply Settings').click();
     await settings.waitFor({ state: 'hidden' });
   };
+  await toggleBadges();
+  await badge.waitFor({ state: 'detached' });
   await toggleBadges();
   assert.equal(await badge.innerText(), '2');
   const styles = await page.locator('#mm-native-styles').textContent();
@@ -156,6 +164,9 @@ test('palette positioning and optional remaining counts follow a recreated paint
   await badge.waitFor();
   assert.equal(await badge.innerText(), '2');
   await toggleBadges();
+  assert.equal(await page.locator('.bm-left-badge').count(), 0);
+  await page.reload();
+  await move.waitFor();
   assert.equal(await page.locator('.bm-left-badge').count(), 0);
 });
 
@@ -194,6 +205,7 @@ test('a floating Wplace paint panel works without bottom helper classes or index
   await page.keyboard.down('x');
   await black.click();
   await page.keyboard.up('x');
+  await openUsedColors(page);
   assert.ok(await page.getByRole('checkbox', { name: 'Enhance Black' }).isChecked());
   const pick = page.getByRole('button', { name: 'Select Medium Gray in Wplace' });
   await pick.click();
@@ -207,4 +219,133 @@ test('a floating Wplace paint panel works without bottom helper classes or index
   assert.equal((await panel.boundingBox()).y, 0);
   await move.click();
   assert.ok((await panel.boundingBox()).y > 500);
+});
+
+test('Pixel and Legacy palettes keep 32/64 swatches readable through expansion, moves and redraws', async (t) => {
+  const page = await extension(t, {
+    width: 1180,
+    height: 785,
+    html: panelStyles + '<div id="native">' + paintPanel('pixel', false) + '</div>',
+  });
+  await seedCounts(page);
+  const host = page.locator('#native');
+  const move = host.locator('#bm-button-move');
+  const detail = page.locator('#mm-palette-detail');
+  const black = host.getByRole('button', { name: 'Black', exact: true });
+  const checkPalette = async (count) => {
+    await page.waitForFunction(
+      (count) => document.querySelectorAll('#native .bm-left-badge').length === count,
+      count
+    );
+    assert.equal(await move.count(), 1);
+    assert.equal(
+      await host
+        .locator('.picker .bm-left-badge, [aria-label="Transparent"] .bm-left-badge')
+        .count(),
+      0
+    );
+    assert.equal(await black.locator('.bm-left-badge').innerText(), '1.2M');
+    assert.equal(
+      await host
+        .getByRole('button', { name: 'Gray', exact: true })
+        .locator('.bm-left-badge')
+        .innerText(),
+      '3814'
+    );
+    const invalid = await host.locator('.bm-left-badge > span').evaluateAll((spans) =>
+      spans
+        .filter((span) => {
+          const button = span.closest('button');
+          const box = button.getBoundingClientRect();
+          const label = span.getBoundingClientRect();
+          return (
+            label.width === 0 ||
+            label.left < box.left ||
+            label.right > box.right ||
+            label.top < box.top ||
+            label.bottom > box.bottom ||
+            document.elementFromPoint(label.x + label.width / 2, label.y + label.height / 2) !==
+              button
+          );
+        })
+        .map((span) => span.textContent)
+    );
+    assert.deepEqual(invalid, []);
+  };
+  await checkPalette(31);
+  await black.hover();
+  await detail.waitFor();
+  assert.equal((await detail.innerText()).replace(/\D/g, ''), '1178222');
+  await move.hover();
+  await detail.waitFor({ state: 'detached' });
+  await black.focus();
+  await detail.waitFor();
+  await move.click();
+  await page.getByRole('button', { name: 'Move palette down' }).waitFor();
+  await detail.waitFor({ state: 'detached' });
+  await host.evaluate((node, html) => (node.innerHTML = html), paintPanel('pixel'));
+  await checkPalette(63);
+  assert.equal((await host.locator('section').boundingBox()).y, 0);
+  await black.evaluate((button) => button.replaceChildren());
+  await move.evaluate((el) => el.remove());
+  await black.locator('.bm-left-badge').waitFor();
+  await move.waitFor();
+  await checkPalette(63);
+  await move.click();
+  await host.evaluate((node, html) => {
+    node.firstElementChild.hidden = true;
+    node.insertAdjacentHTML('beforeend', html);
+  }, paintPanel('legacy'));
+  await host.locator('.fixture-legacy #bm-button-move').waitFor();
+  await checkPalette(63);
+  // A collapsed toolbar can stay mounted when the theme changes.
+  await host.evaluate((node) => {
+    const pixel = node.querySelector('.fixture-pixel');
+    pixel.querySelector('.grid').hidden = true;
+    pixel.hidden = false;
+    node.querySelector('.fixture-legacy').hidden = true;
+  });
+  await move.waitFor({ state: 'detached' });
+  await host.locator('.fixture-legacy').evaluate((el) => (el.hidden = false));
+  await host.locator('.fixture-legacy #bm-button-move').waitFor();
+  await checkPalette(63);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await checkPalette(63);
+  await host.evaluate((node, html) => (node.innerHTML = html), paintPanel('legacy', false));
+  await checkPalette(31);
+  await host.evaluate((node) => node.replaceChildren());
+  await move.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.bm-left-badge, #mm-palette-detail').count(), 0);
+});
+
+test('nested swatches and named toggles stay in sync without hijacking unrelated controls', async (t) => {
+  const page = await extension(t, {
+    html: `
+    <button id="color-5" style="position:fixed;right:0;top:0">Unrelated</button>
+    <div class="game-paint-panel" style="position:fixed;right:0;bottom:0">
+      <header><h2>Paint pixel</h2></header>
+      <button aria-pressed="false" aria-label="Black" style="background:transparent;width:36px;height:36px"></button>
+      <button class="game-color-swatch" aria-label="color" style="background:transparent">
+        <i style="display:block;width:36px;height:36px;background:white"></i>
+      </button>
+      <button class="game-color-swatch" aria-label="Transparent" style="background:black"></button>
+    </div>`,
+  });
+  await upload(page, await png(page, 3, 1, 'black', [[0, 0, 'white']]), [1, 2, 0, 0]);
+  const first = page.locator('[aria-pressed] .bm-left-badge');
+  const second = page.locator('button[aria-label="color"] .bm-left-badge');
+  await first.filter({ hasText: '2' }).waitFor();
+  assert.equal(await second.innerText(), '1');
+  await page.locator('.game-color-swatch i').evaluate((el) => (el.style.background = 'black'));
+  await second.filter({ hasText: '2' }).waitFor();
+  await page
+    .getByLabel('Black', { exact: true })
+    .evaluate((el) => el.setAttribute('aria-label', 'White'));
+  await first.filter({ hasText: '1' }).waitFor();
+  assert.equal(await page.locator('.bm-left-badge').count(), 2);
+  await page.keyboard.down('x');
+  await page.locator('.game-color-swatch i').click();
+  await page.keyboard.up('x');
+  await openUsedColors(page);
+  assert.ok(await page.getByRole('checkbox', { name: 'Enhance Black' }).isChecked());
 });

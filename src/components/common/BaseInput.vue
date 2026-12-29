@@ -8,6 +8,7 @@
  */
 import { computed, ref } from 'vue';
 
+defineOptions({ inheritAttrs: false });
 const inputRef = ref(null);
 
 defineExpose({
@@ -70,16 +71,14 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'input', 'keydown', 'keyup', 'keypress', 'focus', 'blur']);
 
-const baseClasses = 'w-full bg-mm-bg-darkest border border-mm-bg-muted text-mm-text-primary font-mono text-sm transition-all duration-200 ease-in-out focus:border-mm-blue focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2)] focus:outline-none placeholder:text-[#64748b]';
-
 const variantClasses = computed(() => {
   switch (props.variant) {
     case 'compact':
-      return 'h-8 py-1.5 pl-2.5 pr-7 rounded-lg text-[0.85em]';
+      return 'min-h-(--mm-compact)! py-1 pl-2 pr-8';
     case 'coordinate':
-      return 'h-[2.2rem] px-2 rounded-lg text-[0.9rem]';
+      return 'px-1.5 text-center font-mono tabular-nums';
     default:
-      return 'px-3 py-2.5 rounded-lg';
+      return 'px-3 py-1.5';
   }
 });
 
@@ -90,9 +89,11 @@ function handleInput(event) {
 </script>
 
 <template>
-  <div class="relative">
+  <div class="relative min-w-0" :class="$attrs.class">
     <input
       ref="inputRef"
+      v-bind="{ ...$attrs, class: undefined }"
+      class="mm-field"
       :id="id"
       :type="type"
       :value="modelValue"
@@ -104,11 +105,9 @@ function handleInput(event) {
       :step="step"
       :required="required"
       :class="[
-        baseClasses,
         variantClasses,
         type === 'number' && 'mm-number',
-        readonly && 'cursor-not-allowed',
-        noValidationStyle && 'invalid:border-mm-bg-muted! invalid:shadow-none! invalid:outline-none!',
+        !noValidationStyle && 'user-invalid:border-mm-error',
       ]"
       @input="handleInput"
       @keydown="$emit('keydown', $event)"

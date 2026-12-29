@@ -9,7 +9,6 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import * as icons from '@@/old-src/icons.js';
 import { useUserStore } from '@/stores/userStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { storeToRefs } from 'pinia';
@@ -50,44 +49,36 @@ const chargeStatus = computed(() => {
 });
 </script>
 <template>
-  <div id="bm-contain-userinfo" class="flex flex-col gap-1.5 mt-[0.5em] wrap-anywhere mm-short:grid mm-short:grid-cols-2 mm-short:gap-y-0.5 mm-short:text-sm mm-short:mt-1 transition-[opacity,height] duration-200 ease-in-out">
-    <!-- Username -->
-    <div v-if="showUsername" id="bm-user-name" class="flex items-center gap-1.5">
-      <div id="bm-user-icon" v-html="icons.userIcon"></div>
+  <section
+    v-if="showUsername || showDroplets || showNextLevel || showFullCharge"
+    id="bm-contain-userinfo"
+    class="mm-caption flex flex-col gap-1.5 border-t border-mm-line px-2 pt-2 pb-1 wrap-anywhere"
+  >
+    <h3 v-if="settingsStore.showInformationHeader" class="text-mm-label text-mm-text">
+      Information
+    </h3>
+    <div v-if="showUsername" id="bm-user-name">
       <p id="bm-user-name-content">
-        <b>Username:</b> {{ userName ?? 'loading...' }}
+        Username <b>{{ userName ?? 'loading…' }}</b>
       </p>
     </div>
-
-    <!-- Droplets -->
-    <div v-if="showDroplets" id="bm-user-droplets" class="flex items-center gap-1.5">
-      <div id="bm-user-droplets-icon" v-html="icons.dropletIcon"></div>
-      <p id="bm-user-droplets-content">
-        <b>Droplets:</b> {{ dropletsFormatted || 'loading...' }}
-      </p>
-    </div>
-
-    <!-- Next Level -->
-    <div v-if="showNextLevel" id="bm-user-nextlevel" class="col-span-2 flex items-center gap-1.5">
-      <div id="bm-user-nextlevel-icon" v-html="icons.userIcon"></div>
-      <p v-if="isLoggedIn" id="bm-user-nextlevel-content">
-        Next level in <b>{{ pixelsToNextLevelFormatted }}</b> pixel{{ pixelsToNextLevel === 1 ? '' : 's' }}
-      </p>
-      <p v-else id="bm-user-nextlevel-content">Next level in <b>N/A</b></p>
-    </div>
-
-    <!-- Full Charge Timer -->
-    <div v-if="showFullCharge" id="bm-user-fullcharge" class="col-span-2 flex items-center gap-1.5">
-      <div id="bm-user-fullcharge-icon" v-html="icons.chargeIcon"></div>
-      <p id="bm-user-fullcharge-content">
-        Full Charge in
-        <b :class="{
+    <p v-if="showDroplets" id="bm-user-droplets-content">
+      Droplets <b>{{ dropletsFormatted || 'loading…' }}</b>
+    </p>
+    <p v-if="showNextLevel" id="bm-user-nextlevel-content">
+      Next level in <b>{{ isLoggedIn ? pixelsToNextLevelFormatted : 'N/A' }}</b
+      ><template v-if="isLoggedIn"> pixel{{ pixelsToNextLevel === 1 ? '' : 's' }}</template>
+    </p>
+    <p v-if="showFullCharge" id="bm-user-fullcharge-content">
+      Full Charge in
+      <b
+        :class="{
           'text-mm-success': chargeStatus.type === 'full',
-          'text-mm-warning-accent': chargeStatus.type === 'charging',
-          'text-[#6b7280]': chargeStatus.type === 'na'
-        }">{{ chargeStatus.text }}</b>
-        <span v-if="chargeStatus.info" class="text-[#6b7280] text-[0.9em] ml-[0.25em]">{{ chargeStatus.info }}</span>
-      </p>
-    </div>
-  </div>
+          'text-mm-warning': chargeStatus.type === 'charging',
+        }"
+        >{{ chargeStatus.text }}</b
+      >
+      <span v-if="chargeStatus.info"> {{ chargeStatus.info }}</span>
+    </p>
+  </section>
 </template>

@@ -1,20 +1,17 @@
 <template>
-  <div class="rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4.5">
-    <h3 class="m-0 mb-4 text-base font-semibold tracking-tight text-mm-text-muted">Crosshair Transparency</h3>
-
-    <div class="flex flex-col gap-3">
-      <input
-        aria-label="Crosshair opacity"
-        :value="alpha"
-        type="range"
-        min="50"
-        max="255"
-        class="mm-slider mm-alpha-slider w-full h-[6px] rounded-[3px] outline-none appearance-none bg-[linear-gradient(90deg,#475569,#94a3b8)] cursor-pointer"
-        @input="updateAlpha" />
-
-      <div class="mt-1 text-center text-lg font-bold tracking-tight text-mm-text-primary">{{ percentage }}%</div>
-    </div>
-  </div>
+  <label class="flex min-h-(--mm-compact) items-center gap-3 text-mm-label tabular-nums">
+    Opacity
+    <input
+      aria-label="Crosshair opacity"
+      :value="alpha"
+      type="range"
+      min="50"
+      max="255"
+      class="mm-slider h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-mm-line"
+      @input="updateAlpha"
+    />
+    <span>{{ percentage }}%</span>
+  </label>
 </template>
 
 <script setup>
