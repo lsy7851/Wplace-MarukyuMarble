@@ -27,13 +27,13 @@
           they cover all active templates.
         </p>
         <Checkbox id="bm-mini-tracker-enabled" v-model="tempSettings.miniTrackerEnabled"
-          >Show progress on the Work tab</Checkbox
+          >Show progress on the Work tab and logo</Checkbox
         >
         <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled"
           >Show progress at the top of the map</Checkbox
         >
         <Checkbox id="bm-collapse-min" v-model="tempSettings.collapseMinEnabled"
-          >Hide progress when minimized</Checkbox
+          >Hide progress numbers when minimized</Checkbox
         >
       </section>
       <section>

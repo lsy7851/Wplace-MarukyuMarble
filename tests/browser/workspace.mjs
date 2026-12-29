@@ -51,6 +51,10 @@ test('templates can be enabled independently, visited while off and fit without 
   await tile(page, 1024, 1024);
   const mini = page.locator('#bm-mini-tracker');
   assert.match(await mini.innerText(), /2 active templates[\s\S]*25%/);
+  await page.getByRole('button', { name: 'Collapse panel' }).click();
+  const expand = page.getByRole('button', { name: 'Expand Marukyu Marble' });
+  assert.equal(await expand.getAttribute('aria-description'), '25% · 3 left');
+  await expand.click();
   assert.equal(await page.locator('#bm-color-list').count(), 0);
   const library = await tab(page, 'Templates');
   assert.match(await library.innerText(), /100% · 0 left/);
@@ -167,6 +171,8 @@ test('progress distinguishes pending tiles, observations, all excluded, and true
   await dialog.waitFor({ state: 'hidden' });
   await tracker.getByText('All colors excluded from progress').waitFor();
   assert.doesNotMatch(await tracker.innerText(), /100%|Complete/);
+  await page.getByRole('button', { name: 'Collapse panel' }).click();
+  assert.equal(await page.locator('#bm-logo-progress').count(), 0);
 });
 
 test('narrow touch layouts keep all workspace panels and dialog controls reachable', async (t) => {

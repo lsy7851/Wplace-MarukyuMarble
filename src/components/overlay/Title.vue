@@ -11,13 +11,26 @@
  */
 import { computed } from 'vue';
 import IconButton from '@/components/common/IconButton.vue';
+import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
+import { useSettingsStore } from '@/stores/settingsStore.js';
 
 const minimized = defineModel('minimized', { type: Boolean, required: true });
 defineEmits(['settings']);
 
+const settings = useSettingsStore();
+const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
 const toggleLabel = computed(() =>
   minimized.value ? 'Expand Marukyu Marble' : 'Minimize Marukyu Marble'
 );
+const logoProgress = computed(() =>
+  settings.miniTrackerEnabled && progress.value.totalRequired ? progress.value : null
+);
+const progressDescription = computed(() => {
+  const value = logoProgress.value;
+  if (!value) return undefined;
+  if (!value.totalObserved) return 'Waiting for map tiles';
+  return `${value.percentage}% · ${formatNumber(value.remaining)} left`;
+});
 </script>
 
 <template>
@@ -41,17 +54,36 @@ const toggleLabel = computed(() =>
           aria-controls="bm-overlay-body"
           :aria-expanded="!minimized"
           :aria-label="toggleLabel"
-          :title="toggleLabel"
+          :aria-description="progressDescription"
+          :title="progressDescription ? toggleLabel + ' — ' + progressDescription : toggleLabel"
           @click="minimized = !minimized"
         >
           <svg
             aria-hidden="true"
             viewBox="0 0 36 36"
             fill="none"
-            class="size-6 text-mm-on-accent"
+            class="text-mm-on-accent"
+            :class="logoProgress ? 'size-7' : 'size-6'"
           >
             <rect width="36" height="36" rx="8" fill="var(--color-mm-accent)" />
-            <g>
+            <g
+              v-if="logoProgress"
+              id="bm-logo-progress"
+              transform="rotate(-90 18 18)"
+              stroke="currentColor"
+              stroke-width="3"
+            >
+              <circle cx="18" cy="18" r="13" stroke-opacity="0.22" />
+              <circle
+                cx="18"
+                cy="18"
+                r="13"
+                pathLength="100"
+                :stroke-dasharray="`${logoProgress.percentage} 100`"
+                class="motion-safe:transition-[stroke-dasharray]"
+              />
+            </g>
+            <g v-else>
               <path
                 d="M22 6.7A12 12 0 1 0 29.36 14"
                 stroke="currentColor"

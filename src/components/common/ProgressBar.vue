@@ -17,7 +17,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'default',
-    validator: (v) => ['default', 'mini', 'inline'].includes(v),
+    validator: (v) => ['default', 'inline'].includes(v),
   },
 });
 

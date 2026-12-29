@@ -99,7 +99,6 @@ async function showAll() {
       >
         {{ formatNumber(progress.remaining) }} left
       </span>
-      <ProgressBar :percentage="progress.percentage" variant="mini" class="w-full" />
     </template>
     <span v-else class="text-center">{{ progress.excludedCount ? 'Excluded' : 'Empty' }}</span>
   </div>
