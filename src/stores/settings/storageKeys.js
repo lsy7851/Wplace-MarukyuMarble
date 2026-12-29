@@ -5,6 +5,8 @@
  * Storage keys use 'mm' prefix (Marukyu Marble).
  */
 
+import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
+
 const KEY_PREFIX = 'mm';
 
 export const STORAGE_KEYS = {
@@ -37,6 +39,9 @@ export const STORAGE_KEYS = {
   TILE_REFRESH_PAUSED: `${KEY_PREFIX}TileRefreshPaused`,
   SMART_CACHE_ENABLED: `${KEY_PREFIX}SmartCacheEnabled`,
   SMART_DETECTION_ENABLED: `${KEY_PREFIX}SmartDetectionEnabled`,
+  TEMPLATE_RENDER_MODE: `${KEY_PREFIX}TemplateRenderMode`,
+  TEMPLATE_RENDERER: `${KEY_PREFIX}TemplateRenderer`,
+  CANVAS_TILE_LIMIT: `${KEY_PREFIX}CanvasTileLimit`,
 
   // Wrong color settings
   ENHANCE_WRONG_COLORS: `${KEY_PREFIX}EnhanceWrongColors`,
@@ -108,6 +113,9 @@ export const DEFAULTS = {
   tileRefreshPaused: false,
   smartCacheEnabled: true,
   smartDetectionEnabled: true,
+  templateRenderMode: 'auto',
+  templateRenderer: 'canvas',
+  canvasTileLimit: CANVAS_TILE_LIMIT.default,
 
   // Wrong color settings
   enhanceWrongColors: false,

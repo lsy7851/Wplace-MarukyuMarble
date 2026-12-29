@@ -9,6 +9,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { Template } from '@/models/Template';
+import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateStore } from '@/stores/templateStore';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB';
 import { useTileCache } from '@/composables/storage/useTileCache';
@@ -33,8 +34,9 @@ export function useTemplateRenderer() {
   const templateStore = useTemplateStore();
   const db = useIndexedDB();
   const tileCache = useTileCache();
-  const { createErrorMap } = useErrorMap();
-  const { createEnhancement } = useEnhancedRendering();
+  const settings = useSettingsStore();
+  const { createErrorMap } = useErrorMap(settings);
+  const { createEnhancement } = useEnhancedRendering(settings);
   const { createTileProgress, countPixelProgress } = usePixelProgress();
 
   /**
@@ -60,16 +62,25 @@ export function useTemplateRenderer() {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
-    // Draw base tile from server
+    // Keep the 3× output, but read the untouched board at its native size.
+    // A nonstandard source can cover different subpixels within a single cell.
+    let server;
     const baseBitmap = await createImageBitmap(tileBlob);
     try {
       ctx.drawImage(baseBitmap, 0, 0, canvas.width, canvas.height);
+      if (baseBitmap.width === tileSize && baseBitmap.height === tileSize) {
+        const sample = new OffscreenCanvas(tileSize, tileSize);
+        const board = sample.getContext('2d', { willReadFrequently: true });
+        board.drawImage(baseBitmap, 0, 0);
+        server = board.getImageData(0, 0, tileSize, tileSize);
+        sample.width = 0;
+      } else {
+        server = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      }
     } finally {
       baseBitmap.close();
     }
 
-    // Snapshot the original pixels once for progress, diagnostics and crosshairs.
-    const server = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const errorMap = createErrorMap();
     const progress = new Map();
     for (const { template, tileKey, coords } of matchingTemplates) {
@@ -84,15 +95,11 @@ export function useTemplateRenderer() {
         const enhancement = createEnhancement(template, image, server, coords);
         const stats = progress.get(template.id) ?? createTileProgress();
         progress.set(template.id, stats);
-        countPixelProgress(
-          stats,
-          server,
-          image,
-          coords,
+        countPixelProgress(stats, server, image, coords, {
           errorMap,
           enhancement,
-          template.disabledColors
-        );
+          disabled: template.disabledColors,
+        });
         if (enhancement?.apply()) layerCtx.putImageData(image, 0, 0);
         ctx.drawImage(layer, coords.pixelX * drawMult, coords.pixelY * drawMult);
       } finally {
@@ -113,7 +120,7 @@ export function useTemplateRenderer() {
    * @returns {Promise<Blob>} Modified tile with templates overlaid
    */
   async function drawTemplateOnTile(tileBlob, tileCoords) {
-    if (!templateStore.enabledTemplates.length) {
+    if (!templateStore.enabledTemplates.length && !tileCache.paused.value) {
       return tileBlob;
     }
     const { blob, progress } = await tileCache.processTile(tileBlob, tileCoords, renderTileCore);

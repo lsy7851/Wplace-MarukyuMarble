@@ -329,7 +329,7 @@ const [enhanceWrongColors, savingEnhanceWrong] = filterControl(
   () => settingsStore.enhanceWrongColors,
   async value => {
     await settingsStore.updateEnhanceWrongColors(value);
-    refreshTiles();
+    refreshTiles({ overlayOnly: true });
   }
 );
 
@@ -374,7 +374,7 @@ async function applyExclusions() {
 
 async function handleApply() {
   if (!(await applyExclusions())) return;
-  refreshTiles();
+  refreshTiles({ overlayOnly: true, change: 'progress' });
   handleClose();
 }
 

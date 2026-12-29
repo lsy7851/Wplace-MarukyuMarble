@@ -30,6 +30,7 @@
 
 import { defineUnlistedScript } from 'wxt/sandbox';
 import { isValidLatLng, isValidTileCoord } from '@/utils/coordinates.js';
+import { BOARD_TILE_EVENT } from '@/utils/boardTiles.js';
 
 export default defineUnlistedScript(() => {
   'use strict';
@@ -320,6 +321,13 @@ export default defineUnlistedScript(() => {
         const tileX = Number(match[2]);
         const tileY = Number(match[3]);
         notifyUI('TILE_SERVER_DETECTED', { url: tileUrl.origin + match[1] });
+
+        // A static canvas needs only a copy for progress. Give MapLibre the
+        // original streaming Response with its URL, headers and body intact.
+        if (uiReady && !window.dispatchEvent(new CustomEvent(BOARD_TILE_EVENT, {
+          cancelable: true,
+          detail: { tileX, tileY, response: clonedResponse },
+        }))) return response;
 
         // Return Promise that resolves with processed blob
         return new Promise((resolve, reject) => {

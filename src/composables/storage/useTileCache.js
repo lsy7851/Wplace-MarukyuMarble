@@ -42,7 +42,6 @@ export const useTileCache = createSharedComposable(() => {
   const cache = shallowReactive(new Map());
   const frozen = shallowReactive(new Map());
   const requests = new Map();
-  let revision = 0;
   const enabled = computed(() => settings.smartCacheEnabled);
   const paused = computed(() => settings.tileRefreshPaused);
   const hits = ref(0);
@@ -57,7 +56,6 @@ export const useTileCache = createSharedComposable(() => {
   }));
 
   function invalidateForSettingsChange() {
-    revision++;
     requests.clear();
     cache.clear();
     if (!paused.value) frozen.clear();
@@ -74,51 +72,64 @@ export const useTileCache = createSharedComposable(() => {
   );
   watch(paused, invalidateForSettingsChange, { flush: 'sync' });
 
+  function rememberForPause(key, blob) {
+    if (!paused.value) remember(frozen, key, blob, MAX_FROZEN);
+  }
+
   async function processTile(source, coords, render) {
     const key = coords.join(',');
     if (paused.value) return { blob: frozen.get(key) ?? source };
 
     // Serialize overlapping reads at one coordinate. Each caller gets an overlay
     // and a slower decode cannot replace the progress from a newer response.
-    const previous = requests.get(key);
-    const started = revision;
-    const run = () => renderCurrent(key, source, coords, render, started);
-    const pending = previous ? previous.then(run, run) : run();
-    requests.set(key, pending);
+    const queue = requests.get(key) ?? {};
+    requests.set(key, queue);
+    const current = () => requests.get(key) === queue;
+    const run = () => renderCurrent(key, source, coords, render, current);
+    const pending = queue.tail ? queue.tail.then(run, run) : run();
+    queue.tail = pending;
     try {
       return await pending;
     } finally {
-      if (requests.get(key) === pending) requests.delete(key);
+      if (current() && queue.tail === pending) requests.delete(key);
     }
   }
 
-  async function renderCurrent(key, source, coords, render, started) {
+  async function renderCurrent(key, source, coords, render, current) {
     const latest = () => ({ blob: frozen.get(key) ?? source });
-    if (revision !== started) return latest();
+    if (!current()) return latest();
 
     const entry = cache.get(key);
     if (entry && (await sameTile(entry.source, source))) {
-      if (revision !== started) return latest();
+      if (!current()) return latest();
       if (enabled.value) {
         hits.value++;
         remember(cache, key, entry, MAX_CACHED);
-        remember(frozen, key, entry.blob, MAX_FROZEN);
+        rememberForPause(key, entry.blob);
         return { blob: entry.blob };
       }
     }
-    if (revision !== started) return latest();
+    if (!current()) return latest();
     const result = await render(source, coords);
-    if (revision !== started) return latest();
+    if (!current()) return latest();
     if (result.progress) {
       if (enabled.value) {
         misses.value++;
         remember(cache, key, { source, blob: result.blob }, MAX_CACHED);
       }
       // Pause still works when the user opts out of reusing processed tiles.
-      remember(frozen, key, result.blob, MAX_FROZEN);
+      rememberForPause(key, result.blob);
     }
     return result;
   }
 
-  return { processTile, invalidateForSettingsChange, paused, stats };
+  function forget(name) {
+    // A coordinate can switch renderers while its old PNG is still encoding.
+    // Detach just that queue so it cannot publish a result into the new path.
+    requests.delete(name);
+    cache.delete(name);
+    frozen.delete(name);
+  }
+
+  return { processTile, rememberForPause, invalidateForSettingsChange, forget, paused, stats };
 });

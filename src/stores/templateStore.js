@@ -50,7 +50,7 @@ export const useTemplateStore = defineStore('template', () => {
   function libraryChanged() {
     lastTile.value = null;
     tileProgress.value.clear();
-    refreshTiles();
+    refreshTiles({ overlayOnly: true });
   }
 
   // Publish to Vue and invalidate the map only after the entire write commits.
@@ -65,6 +65,13 @@ export const useTemplateStore = defineStore('template', () => {
         chunks: tiles,
       }))
     );
+    for (const { template, textures } of entries) {
+      if (textures?.size) {
+        await Promise.all(
+          [...textures].map(([key, value]) => db.storeTexture(template.id, key, value))
+        );
+      }
+    }
     const replaced = new Set(entries.map((entry) => entry.replaceId).filter(Boolean));
     templates.value = templates.value
       .filter((template) => !replaced.has(template.id))
@@ -73,8 +80,8 @@ export const useTemplateStore = defineStore('template', () => {
     libraryChanged();
   }
 
-  async function addTemplate(template, tiles, replaceId) {
-    await addTemplates([{ template, tiles, replaceId }]);
+  async function addTemplate(template, tiles, replaceId, textures) {
+    await addTemplates([{ template, tiles, replaceId, textures }]);
   }
 
   async function deleteTemplates(ids) {
@@ -131,7 +138,7 @@ export const useTemplateStore = defineStore('template', () => {
       Object.assign(template, next);
       return { template, next, writes };
     });
-    refreshTiles();
+    refreshTiles({ overlayOnly: true });
     try {
       await db.updateTemplates(
         updates.map(({ template, next }) => ({
@@ -148,7 +155,7 @@ export const useTemplateStore = defineStore('template', () => {
       for (const { template, writes, next } of updates) {
         if (writes.latest === next) Object.assign(template, writes.saved);
       }
-      refreshTiles();
+      refreshTiles({ overlayOnly: true });
       throw error;
     } finally {
       for (const { template, writes, next } of updates) {

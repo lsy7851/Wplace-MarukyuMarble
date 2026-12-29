@@ -96,7 +96,7 @@ const handleSettings = () => {
 
 const handleErrorMapToggle = async () => {
   const saving = settingsStoreInstance.toggleErrorMapMode();
-  refreshTiles();
+  refreshTiles({ overlayOnly: true, change: 'errors' });
   const newState = await saving;
 
   // Status message for error map toggle

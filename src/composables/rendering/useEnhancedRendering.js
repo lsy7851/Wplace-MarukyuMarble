@@ -10,17 +10,27 @@
  */
 
 import { Template } from '@/models/Template.js';
-import { useSettingsStore } from '@/stores/settingsStore.js';
 
 const HIDE = 1;
 const ARM = 2;
 const CORNER = 3;
-const BORDER = [0, 100, 255, 200];
+// Pack bytes using the same native order as the ImageData view.
+function rgba(bytes) {
+  return new Uint32Array(Uint8ClampedArray.from(bytes).buffer)[0];
+}
 
-export function useEnhancedRendering() {
-  const settings = useSettingsStore();
+const BORDER = rgba([0, 100, 255, 200]);
 
-  function createEnhancement(filters, image, server, coords) {
+// How many neighboring site pixels a crosshair can reach from a dot center.
+export function crosshairPadding(settings, chunk) {
+  if (!settings?.crosshairEnhancedSize) return 0;
+  if (!settings.enhanceWrongColors && !chunk.enhancedColors.length) return 0;
+  const step = Template.SHREAD_SIZE;
+  return Math.floor((settings.crosshairRadius + Math.floor(step / 2)) / step);
+}
+
+export function useEnhancedRendering(settings) {
+  function createEnhancement(filters, image, server, coords, patch) {
     const disabled = new Set(filters.disabledColors);
     const enhanced = new Set(filters.enhancedColors);
     const {
@@ -33,10 +43,15 @@ export function useEnhancedRendering() {
     if (!disabled.size && !enhanced.size && !enhanceWrongColors) return null;
 
     const { width, height, data } = image;
+    // Native samples span a 3×3 cell. Nonstandard composite tiles retain
+    // one board sample per subpixel.
+    const scale = (Template.TILE_SIZE * Template.SHREAD_SIZE) / server.width;
+    const stride = server.stride ?? server.width;
+    const offset = server.offset ?? 0;
     const dx = coords.pixelX * Template.SHREAD_SIZE;
     const dy = coords.pixelY * Template.SHREAD_SIZE;
     const radius = crosshairEnhancedSize ? crosshairRadius : 1;
-    const color = [...crosshairColor.rgb, crosshairColor.alpha];
+    const color = rgba([...crosshairColor.rgb, crosshairColor.alpha]);
     // Keep original transparency intact while neighboring crosshairs overlap.
     const marks = new Uint8Array(width * height);
     let changed = false;
@@ -45,14 +60,18 @@ export function useEnhancedRendering() {
       if (x < 0 || y < 0 || x >= width || y >= height) return;
       const index = y * width + x;
       if (marks[index] || data[index * 4 + 3] !== 0) return;
-      const serverIndex = (y + dy) * server.width + x + dx;
-      if (!allowPainted && server.data[serverIndex * 4 + 3] >= 64) return;
+      if (!allowPainted) {
+        const serverIndex =
+          offset + Math.floor((y + dy) / scale) * stride + Math.floor((x + dx) / scale);
+        if (server.data[serverIndex * 4 + 3] >= 64) return;
+      }
       marks[index] = style;
       changed = true;
     }
 
     function mark(x, y, key, kind) {
       if (disabled.has(key)) {
+        if (x < 0 || y < 0 || x >= width || y >= height) return;
         marks[y * width + x] = HIDE;
         changed = true;
         return;
@@ -76,16 +95,26 @@ export function useEnhancedRendering() {
 
     function apply() {
       if (!changed) return false;
+      const target = new Uint32Array(data.buffer, data.byteOffset, width * height);
       for (let i = 0; i < marks.length; i++) {
         const style = marks[i];
         if (!style) continue;
         if (style === HIDE) data[i * 4 + 3] = 0;
-        else data.set(style === ARM ? color : BORDER, i * 4);
+        else target[i] = style === ARM ? color : BORDER;
       }
       return true;
     }
 
-    return { mark, apply };
+    function markSample(x, y, key, kind) {
+      // Centers just outside the restored rectangle can still reach into
+      // it. Replay those arms in the same order as a complete redraw.
+      const px = (x - patch.x) * Template.SHREAD_SIZE + 1;
+      const py = (y - patch.y) * Template.SHREAD_SIZE + 1;
+      if (px < -radius || py < -radius || px >= width + radius || py >= height + radius) return;
+      mark(px, py, key, kind);
+    }
+
+    return { mark: patch ? markSample : mark, apply };
   }
 
   return { createEnhancement };

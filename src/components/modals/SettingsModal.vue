@@ -188,6 +188,77 @@
         </Checkbox>
         <p class="mt-2 text-xs text-mm-text-secondary">Progress, colors, pixel locations and screenshots follow the visible template. Otherwise, progress covers all enabled templates.</p>
       </div>
+      <section class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
+        <label for="bm-template-render-mode" class="mb-2 block text-sm font-semibold text-mm-text-muted">
+          Template Rendering
+        </label>
+        <select
+          id="bm-template-render-mode"
+          :value="tempSettings.templateRenderMode"
+          aria-describedby="bm-template-render-help"
+          class="w-full min-w-0 cursor-pointer rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-2 text-[13px] text-mm-text-primary focus:border-mm-blue"
+          @change="updateRenderMode($event.target.value)">
+          <option value="auto">Automatic</option>
+          <option value="independent">Independent tiles only</option>
+          <option value="composite">Composite only</option>
+        </select>
+        <p id="bm-template-render-help" class="mt-2 text-xs leading-snug text-mm-text-secondary">
+          <template v-if="tempSettings.templateRenderMode === 'independent'">
+            Keep every visible template tile separate from the board. Large views can use a lot of memory.
+          </template>
+          <template v-else-if="tempSettings.templateRenderMode === 'composite'">
+            Draw templates into local copies of the board tiles. Your renderer and tile limit are saved for later.
+          </template>
+          <template v-else>
+            Keep tiles separate up to the limit below. Draw extra tiles into local copies of the board.
+          </template>
+        </p>
+        <label for="bm-template-renderer" class="mt-3 mb-2 block text-[13px] text-mm-text-muted">
+          Independent renderer
+        </label>
+        <select
+          id="bm-template-renderer"
+          v-model="tempSettings.templateRenderer"
+          :disabled="tempSettings.templateRenderMode === 'composite'"
+          aria-describedby="bm-template-renderer-help"
+          class="w-full min-w-0 cursor-pointer rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-2 text-[13px] text-mm-text-primary focus:border-mm-blue disabled:cursor-default disabled:opacity-50">
+          <option value="canvas">Canvas 2D (A)</option>
+          <option value="webgl">WebGL 2 (C)</option>
+        </select>
+        <p id="bm-template-renderer-help" class="mt-2 text-xs leading-snug text-mm-text-secondary">
+          <template v-if="tempSettings.templateRenderMode === 'composite'">
+            Choose Automatic or Independent tiles only to use this renderer.
+          </template>
+          <template v-else-if="tempSettings.templateRenderer === 'webgl'">
+            Share one GPU layer to save memory. Unsupported tiles and devices use Canvas 2D.
+          </template>
+          <template v-else>
+            Use a canvas per tile for a faster first view of simple templates.
+          </template>
+        </p>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <label for="bm-canvas-tile-limit" class="text-[13px] text-mm-text-muted">
+            Independent tile limit ({{ CANVAS_TILE_LIMIT.min }}–{{ CANVAS_TILE_LIMIT.max }})
+          </label>
+          <input
+            id="bm-canvas-tile-limit"
+            v-model.number="tempSettings.canvasTileLimit"
+            type="number"
+            inputmode="numeric"
+            required
+            step="1"
+            :min="CANVAS_TILE_LIMIT.min"
+            :max="CANVAS_TILE_LIMIT.max"
+            :disabled="tempSettings.templateRenderMode !== 'auto'"
+            :aria-invalid="invalidLimit"
+            :aria-describedby="invalidLimit ? 'bm-tile-limit-error' : undefined"
+            class="w-20 rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-1.5 text-sm text-mm-text-primary focus:border-mm-blue disabled:opacity-50 aria-invalid:border-red-300" />
+        </div>
+        <p v-if="invalidLimit" id="bm-tile-limit-error" role="alert" class="mt-2 text-xs text-red-300">
+          Enter a whole number from {{ CANVAS_TILE_LIMIT.min }} to {{ CANVAS_TILE_LIMIT.max }}.
+        </p>
+      </section>
+
       <!-- Smart Tile Cache -->
       <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
         <h3 class="text-sm font-semibold text-mm-text-muted mb-2 m-0">Tile Cache</h3>
@@ -209,7 +280,7 @@
     <template #footer>
       <div class="flex flex-wrap justify-end gap-3 w-full">
         <BaseButton variant="secondary" :disabled="saving" @click="handleCancel">Cancel</BaseButton>
-        <BaseButton variant="success" :disabled="!hasChanges || saving" @click="handleApply">Apply Settings</BaseButton>
+        <BaseButton variant="success" :disabled="!hasChanges || invalidLimit || saving" @click="handleApply">Apply Settings</BaseButton>
       </div>
     </template>
   </BaseModal>
@@ -237,6 +308,7 @@ import BaseButton from '@/components/common/BaseButton.vue';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
+import { CANVAS_TILE_LIMIT, isCanvasTileLimit } from '@/utils/renderingOptions.js';
 
 // Props
 const props = defineProps({
@@ -296,9 +368,16 @@ watch(isOpen, open => {
 const changes = computed(() => Object.entries(tempSettings.value).filter(([key, value]) =>
   JSON.stringify(value) !== JSON.stringify(originalSettings.value[key])));
 const hasChanges = computed(() => changes.value.length > 0);
+const invalidLimit = computed(() => !isCanvasTileLimit(tempSettings.value.canvasTileLimit));
+
+function updateRenderMode(mode) {
+  // A disabled input must never strand the dialog with an invalid draft.
+  if (invalidLimit.value) tempSettings.value.canvasTileLimit = originalSettings.value.canvasTileLimit;
+  tempSettings.value.templateRenderMode = mode;
+}
 
 function onPreferencesImported() {
-  refreshTiles();
+  refreshTiles({ overlayOnly: true });
   isOpen.value = false;
 }
 
@@ -314,12 +393,12 @@ function handleCancel() {
 }
 
 async function handleApply() {
-  if (saving.value || !hasChanges.value) return;
+  if (saving.value || !hasChanges.value || invalidLimit.value) return;
   saving.value = true;
   try {
     const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
     await settingsStore.applySettings(Object.fromEntries(changes.value));
-    if (renderingChanged) refreshTiles();
+    if (renderingChanged) refreshTiles({ overlayOnly: true, change: 'crosshair' });
     isOpen.value = false;
   } catch {
     alert('Failed to apply settings. Please try again.');

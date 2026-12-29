@@ -85,7 +85,9 @@ const handleCreate = async () => {
   creating.value = true;
   progress.value = 0;
   try {
-    const { tiles, ...metadata } = await createTemplateTiles(file, coords, {
+    const { tiles, textures, ...metadata } = await createTemplateTiles(file, coords, {
+      prepareTextures: settings.templateRenderer === 'webgl' &&
+        settings.templateRenderMode !== 'composite' && settings.smartCacheEnabled,
       onProgress: value => { progress.value = value; },
     });
     const displayName = file.name.replace(/\.[^/.]+$/, '') || file.name;
@@ -103,7 +105,7 @@ const handleCreate = async () => {
       authorID: numberToEncoded(userStore.userId || 0),
       coords,
     });
-    await templateStore.addTemplate(template, tiles, duplicate?.id);
+    await templateStore.addTemplate(template, tiles, duplicate?.id, textures);
     const action = duplicate ? 'replaced' : 'created';
     statusStore.handleDisplayStatus(`Template "${displayName}" ${action} at (${tileX},${tileY}) - ${metadata.validPixelCount} pixels`);
 
