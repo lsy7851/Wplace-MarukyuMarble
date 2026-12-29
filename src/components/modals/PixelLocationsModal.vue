@@ -58,7 +58,7 @@ async function navigate(row) {
   navigating.value = true;
   coordinates.setInputCoords(row);
   try {
-    await flyToCoordinates([row.tileX, row.tileY, row.pixelX, row.pixelY], 19.5);
+    await flyToCoordinates([row.tileX, row.tileY, row.pixelX, row.pixelY], 19.5, props.kind);
     open.value = false;
   } catch (error) {
     status.handleDisplayError('Could not navigate to this pixel. ' + error.message);

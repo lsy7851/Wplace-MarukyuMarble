@@ -9,6 +9,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { pixelCenter, usePixelLocator } from '@/composables/ui/usePixelLocator.js';
 import { workAreaView } from '@/utils/workArea.js';
 import {
   buildWplaceUrl,
@@ -50,6 +51,7 @@ export function useNavigation() {
   const settings = useSettingsStore();
   const status = useStatusStore();
   const coordinates = useCoordinateStore();
+  const locator = usePixelLocator();
 
   async function navigateToLocation(lat, lng, zoom) {
     if (!isValidLatLng(lat, lng)) throw new Error('Invalid coordinates.');
@@ -60,13 +62,16 @@ export function useNavigation() {
     }
   }
 
-  async function flyToCoordinates(coords, zoom) {
+  async function flyToCoordinates(coords, zoom, marker) {
     if (!Array.isArray(coords) || coords.length !== 4 || !isValidTileCoord(...coords)) {
       throw new Error('Enter whole tile coordinates (0–2047) and pixel coordinates (0–999).');
     }
     const [tx, ty, px, py] = coords;
-    const { lat, lng } = tileToLatLng(tx, ty, px, py);
+    const { lat, lng } = marker ? pixelCenter(coords) : tileToLatLng(tx, ty, px, py);
+    const reload = settings.navigationMethod === 'openurl';
+    if (marker && reload) locator.highlight(coords, marker, true);
     await navigateToLocation(lat, lng, zoom);
+    if (marker && !reload) locator.highlight(coords, marker);
     status.handleDisplayStatus(`Navigating to tile ${tx},${ty} • pixel ${px},${py}.`);
   }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
+import { tileToLatLng } from '../../src/utils/coordinates.js';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
 
@@ -17,16 +18,27 @@ test('composition samples native board pixels and keeps the 3x image and nonstan
       return read.apply(this, args);
     };
   });
-  const points = [[2994, 2997], [2995, 2998], [2999, 2999]];
+  const points = [
+    [2994, 2997],
+    [2995, 2998],
+    [2999, 2999],
+  ];
   assert.deepEqual(await tile(page, 11, 12, points), {
     width: 3000,
-    samples: [[255, 255, 255, 255], [0, 0, 0, 255], [0, 0, 0, 255]],
+    samples: [
+      [255, 255, 255, 255],
+      [0, 0, 0, 255],
+      [0, 0, 0, 255],
+    ],
   });
   assert.match(await page.locator('#bm-mini-tracker').innerText(), /1 \/ 2 pixels/);
   board = await png(page, 500, 500, 'white');
   assert.equal((await tile(page, 11, 12)).width, 3000);
   assert.match(await page.locator('#bm-mini-tracker').innerText(), /0 \/ 2 pixels/);
-  assert.deepEqual(await page.evaluate(() => window.boardReads), [[1000, 1000], [3000, 3000]]);
+  assert.deepEqual(await page.evaluate(() => window.boardReads), [
+    [1000, 1000],
+    [3000, 3000],
+  ]);
 });
 
 test('the error map marks correct and incorrect pixels without changing progress', async (t) => {
@@ -117,8 +129,9 @@ test('diagnostics use real coordinates including tile origins and stay available
   const flights = await page.evaluate(() => window.flights);
   assert.equal(flights.length, 1);
   assert.equal(flights[0].zoom, 19.5);
-  assert.ok(Math.abs(flights[0].center[0] - 360 / 2048) < 1e-8);
-  assert.ok(Math.abs(flights[0].center[1]) < 1e-8);
+  const center = tileToLatLng(1025, 1024, 0.5, 0.5);
+  assert.ok(Math.abs(flights[0].center[0] - center.lng) < 1e-8);
+  assert.ok(Math.abs(flights[0].center[1] - center.lat) < 1e-8);
   const coords = () =>
     page
       .locator('#bm-contain-inputs input')
@@ -132,4 +145,81 @@ test('diagnostics use real coordinates including tile origins and stay available
   await wrong.waitFor({ state: 'hidden' });
   assert.deepEqual(await coords(), [1025, 1024, 2, 0]);
   assert.equal(await page.evaluate(() => window.flights.length), 2);
+});
+
+test('a hollow locator waits for arrival, follows the pixel and releases its map handlers', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null, [[1, 0, 'white']]));
+  await upload(page, await png(page, 2, 1, 'black'), [1024, 1024, 0, 0]);
+  await tile(page, 1024, 1024);
+  await page.evaluate(() => {
+    const events = new EventTarget();
+    const canvas = document.querySelector('#map canvas');
+    window.mmmap = {
+      ox: 300,
+      oy: 250,
+      moving: false,
+      calls: 0,
+      on: (name, fn) => events.addEventListener(name, fn),
+      off: (name, fn) => events.removeEventListener(name, fn),
+      fire: (name) => events.dispatchEvent(new Event(name)),
+      getCanvas: () => canvas,
+      isMoving() {
+        return this.moving;
+      },
+      flyTo({ center }) {
+        this.moving = true;
+        this.center = center;
+      },
+      project({ lng, lat }) {
+        this.calls++;
+        return {
+          x: this.ox + (lng - this.center[0]) * 200000,
+          y: this.oy - (lat - this.center[1]) * 200000,
+        };
+      },
+    };
+  });
+  const ring = page.locator('#bm-pixel-locator');
+  for (const kind of ['missing', 'wrong']) {
+    await page.locator('#bm-button-' + kind + '-pixels').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('button[title^="Go to pixel"]').first().click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await ring.count(), 0);
+    await page.evaluate(() => {
+      window.mmmap.moving = false;
+      window.mmmap.fire('moveend');
+    });
+    await ring.waitFor();
+    assert.equal(await ring.getAttribute('data-kind'), kind);
+    const geometry = () =>
+      ring.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return [
+          Math.round(left + width / 2),
+          Math.round(top + height / 2),
+          style.pointerEvents,
+          style.backgroundColor,
+        ];
+      });
+    const x = kind === 'missing' ? 300 : 325;
+    assert.deepEqual(await geometry(), [x, 250, 'none', 'rgba(0, 0, 0, 0)']);
+    await page.evaluate(() => {
+      window.mmmap.ox += 25;
+      window.mmmap.fire('move');
+    });
+    assert.equal((await geometry())[0], x + 25);
+    if (kind === 'missing') await page.keyboard.press('Escape');
+    else await page.evaluate(() => window.mmmap.fire('click'));
+    await ring.waitFor({ state: 'hidden' });
+    assert.ok(
+      await page.evaluate(() => {
+        const { calls } = window.mmmap;
+        window.mmmap.fire('move');
+        return window.mmmap.calls === calls;
+      })
+    );
+  }
 });
