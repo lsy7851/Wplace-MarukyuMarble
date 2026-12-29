@@ -67,8 +67,14 @@ const chargeStatus = computed(() => {
       {{ t('Droplets') }} <b>{{ dropletsFormatted || t('loading…') }}</b>
     </p>
     <p v-if="showNextLevel" id="bm-user-nextlevel-content">
-      {{ t('Next level in') }} <b>{{ isLoggedIn ? pixelsToNextLevelFormatted : t('N/A') }}</b
-      ><template v-if="isLoggedIn"> {{ t(pixelsToNextLevel === 1 ? 'pixel' : 'pixels') }}</template>
+      {{ t('Next level in') }}
+      <b>{{
+        isLoggedIn
+          ? t(pixelsToNextLevel === 1 ? '{n} pixel' : '{n} pixels', {
+              n: pixelsToNextLevelFormatted,
+            })
+          : t('N/A')
+      }}</b>
     </p>
     <p v-if="showFullCharge" id="bm-user-fullcharge-content">
       {{ t('Full Charge in') }}

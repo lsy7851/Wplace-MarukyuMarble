@@ -417,8 +417,8 @@ export default {
   'loading…': '불러오는 중…',
   'N/A': '정보 없음',
   FULL: '충전 완료',
-  pixel: '픽셀',
-  pixels: '픽셀',
+  '{n} pixel': '{n}픽셀',
+  '{n} pixels': '{n}픽셀',
   'Unknown location': '위치 정보 없음',
   'Tile {x},{y} • Pixel {px},{py}': '타일 {x},{y} • 픽셀 {px},{py}',
   '{total} pixels ({valid} valid)': '{total}픽셀 (유효 {valid}개)',
@@ -499,6 +499,8 @@ export default {
   'Create or import a template first.': '먼저 도안을 만들거나 가져오세요.',
   'Failed to clear storage:': '저장소를 비우지 못했습니다.',
   'Failed to navigate.': '이동하지 못했습니다.',
+  'Independent canvases are unavailable. Try another renderer, Automatic or Composite only.':
+    '독립 캔버스를 사용할 수 없습니다. 렌더러를 바꾸거나 자동 또는 합성 전용 모드를 사용하세요.',
   'No file selected!': '파일을 선택하세요.',
   'Open the Wplace paint palette and check that this color is available.':
     'Wplace에서 팔레트를 열고 사용할 수 있는 색상인지 확인하세요.',
