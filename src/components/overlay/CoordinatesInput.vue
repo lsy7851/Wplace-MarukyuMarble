@@ -9,83 +9,101 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { computed, reactive } from 'vue';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
+import { useStatusStore } from '@/stores/statusStore.js';
+import { useNavigation } from '@/composables/ui/useNavigation.js';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
-import * as icons from '@@/old-src/icons.js';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
 
-// Use coordinates store - directly use store refs for two-way binding
+const props = defineProps({ destination: Boolean });
 const coordinateStore = useCoordinateStore();
+const status = useStatusStore();
+const { flyToCoordinates } = useNavigation();
+// Keep temporary navigation separate from the image's placement anchor.
+const destinationFields = reactive({});
+const fields = computed(() => (props.destination ? destinationFields : coordinateStore));
+const prefix = computed(() => (props.destination ? 'bm-dest' : 'bm'));
+const axes = [
+  ['inputTileX', 'tx', 'Tile X', 2047],
+  ['inputTileY', 'ty', 'Tile Y', 2047],
+  ['inputPixelX', 'px', 'Pixel X', 999],
+  ['inputPixelY', 'py', 'Pixel Y', 999],
+];
 
-// Handle Detect button click
-const handleDetect = () => {
-  if (!coordinateStore.copyDetectedToInput()) {
+function detect() {
+  if (!coordinateStore.hasCoords) {
     alert('No pixel selected. Please select a pixel on the canvas first.');
+    return;
   }
-};
+  if (props.destination) {
+    const { tileX, tileY, pixelX, pixelY } = coordinateStore;
+    Object.assign(destinationFields, {
+      inputTileX: tileX,
+      inputTileY: tileY,
+      inputPixelX: pixelX,
+      inputPixelY: pixelY,
+    });
+  } else {
+    coordinateStore.copyDetectedToInput();
+  }
+}
+
+async function visit() {
+  try {
+    await flyToCoordinates(
+      axes.map(([key]) => {
+        const value = destinationFields[key];
+        return value === undefined || value === '' ? null : Number(value);
+      })
+    );
+  } catch (error) {
+    status.handleDisplayError('Failed to navigate. ' + error.message);
+  }
+}
 </script>
 
 <template>
-  <div id="bm-contain-coords" class="flex flex-col gap-2 mt-[0.5em] mm-short:gap-1 mm-short:mt-1">
-    <div id="bm-coords-title" class="grid grid-cols-[auto_1fr_auto] items-center gap-2">
-      <div class="mm-icon" v-html="icons.pinIcon"></div>
-      <p>Coordinates:</p>
+  <div :id="prefix + '-contain-coords'" class="flex flex-col gap-2">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-mm-label">{{ destination ? 'Destination' : 'Top-left pixel' }}</span>
       <BaseButton
-        id="bm-button-coords"
-        variant="primary"
+        :id="prefix + '-button-coords'"
+        variant="quiet"
+        compact
         title="Set the location to the pixel you've selected"
-        @click="handleDetect">
-        <span v-html="icons.pointerIcon"></span>
-        Detect
+        @click="detect"
+      >
+        <MarbleIcon name="pointer" /> Use selected pixel
       </BaseButton>
     </div>
-
-    <div id="bm-contain-inputs" class="grid grid-cols-4 items-center gap-2">
-      <p class="hidden">Tile: </p>
-      <BaseInput
-        id="bm-input-tx"
-        v-model="coordinateStore.inputTileX"
-        type="number"
-        variant="coordinate"
-        :max="2047"
-        :min="0"
-        :step="1"
-        required
-        no-validation-style
-        placeholder="T1 X" />
-      <BaseInput
-        id="bm-input-ty"
-        v-model="coordinateStore.inputTileY"
-        type="number"
-        variant="coordinate"
-        :max="2047"
-        :min="0"
-        :step="1"
-        required
-        no-validation-style
-        placeholder="T1 Y" />
-      <BaseInput
-        id="bm-input-px"
-        v-model="coordinateStore.inputPixelX"
-        type="number"
-        variant="coordinate"
-        :max="999"
-        :min="0"
-        :step="1"
-        required
-        no-validation-style
-        placeholder="Px X" />
-      <BaseInput
-        id="bm-input-py"
-        v-model="coordinateStore.inputPixelY"
-        type="number"
-        variant="coordinate"
-        :max="999"
-        :min="0"
-        :step="1"
-        required
-        no-validation-style
-        placeholder="Px Y" />
+    <div :id="prefix + '-contain-inputs'" class="grid grid-cols-4 gap-2">
+      <label
+        v-for="[key, id, label, max] in axes"
+        :key="key"
+        class="mm-caption flex min-w-0 flex-col gap-1"
+      >
+        {{ label }}
+        <BaseInput
+          :id="prefix + '-input-' + id"
+          v-model="fields[key]"
+          type="number"
+          variant="coordinate"
+          inputmode="numeric"
+          :max="max"
+          :min="0"
+          :step="1"
+          required
+          no-validation-style
+          placeholder="–"
+          @keydown.stop
+          @keyup.stop
+        />
+      </label>
     </div>
+    <BaseButton v-if="destination" id="bm-button-flyto" @click="visit">
+      <MarbleIcon name="location" /> Go to coordinates
+    </BaseButton>
   </div>
 </template>

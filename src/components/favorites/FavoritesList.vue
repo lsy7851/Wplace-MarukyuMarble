@@ -13,7 +13,8 @@
 import { ref, useTemplateRef, watch } from 'vue';
 import { useLocationFavoritesStore } from '@/stores/locationFavoritesStore.js';
 import BaseInput from '@/components/common/BaseInput.vue';
-import { pencilIcon, deleteIcon } from '@@/old-src/icons.js';
+import IconButton from '@/components/common/IconButton.vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
 
 defineProps({ busy: Boolean });
 defineEmits(['visit', 'remove', 'clear', 'rename']);
@@ -37,33 +38,28 @@ defineExpose({ focusFavorite });
 </script>
 
 <template>
-  <div class="border-t border-white/10 pt-3 mm-landscape:pt-1">
-    <p v-if="!store.count" class="py-2 text-center text-sm text-mm-text-muted">
+  <div class="border-t border-mm-line pt-2 mm-landscape:pt-1">
+    <p v-if="!store.count" class="py-2 text-center text-sm text-mm-secondary">
       No saved locations yet
     </p>
     <template v-else>
       <div class="flex items-center justify-between gap-2">
         <button
           type="button"
-          class="flex cursor-pointer items-center gap-2 text-sm font-semibold hover:text-mm-text-muted"
+          class="mm-quiet inline-flex min-h-(--mm-compact) items-center gap-1 px-1 text-mm-label"
           :aria-expanded="!collapsed"
           @click="collapsed = !collapsed"
         >
-          <span
-            aria-hidden="true"
-            class="text-xs transition-transform"
-            :class="{ '-rotate-90': collapsed }"
-            >▼</span
-          >
+          <MarbleIcon name="right" :class="{ 'rotate-90': !collapsed }" />
           Saved
-          <span class="rounded-full bg-mm-blue/20 px-2 py-0.5 text-xs text-blue-300">{{
+          <span class="rounded-full bg-mm-selected px-2 py-0.5 text-mm-caption text-mm-on-selected">{{
             store.count
           }}</span>
         </button>
         <button
           type="button"
           :disabled="busy"
-          class="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-mm-text-muted hover:bg-mm-error-dark hover:text-white"
+          class="min-h-(--mm-compact) cursor-pointer rounded-mm-small px-2 text-mm-label text-mm-error hover:bg-mm-error-bg"
           @click="$emit('clear')"
         >
           Clear All
@@ -81,58 +77,43 @@ defineExpose({ focusFavorite });
         />
         <div
           ref="destinations"
-          class="mm-location-scrollbar flex max-h-75 flex-col gap-2 overflow-y-auto mm-short:max-h-none"
+          class="flex flex-col divide-y divide-mm-line"
         >
           <p
             v-if="!store.filteredFavorites.length"
-            class="p-4 text-center text-sm text-mm-text-secondary"
+            class="p-4 text-center text-sm text-mm-secondary"
           >
             No favorites match your filter
           </p>
           <div
             v-for="location in store.filteredFavorites"
             :key="positionKey(location)"
-            class="flex items-center gap-1 rounded-lg border border-white/10 bg-mm-bg-darkest/50 pr-1.5 transition-colors hover:bg-mm-bg-border/55"
+            class="flex items-center gap-1 py-1"
           >
             <button
               type="button"
               :data-position="positionKey(location)"
               :disabled="busy"
-              class="min-w-0 flex-1 cursor-pointer rounded-lg p-3 text-left wrap-anywhere hover:text-blue-300"
+              class="min-w-0 flex-1 cursor-pointer rounded-mm-small p-2 text-left wrap-anywhere hover:bg-mm-hover"
               :title="'Go to ' + location.primaryName"
               :aria-label="'Go to ' + location.primaryName"
               @click="$emit('visit', location)"
             >
               <span class="block text-sm font-semibold">{{ location.primaryName }}</span>
-              <span class="mt-0.5 block text-xs text-mm-text-muted">
+              <span class="mt-0.5 block text-xs text-mm-secondary">
                 {{
                   location.secondaryInfo || location.lat.toFixed(6) + ', ' + location.lon.toFixed(6)
                 }}
               </span>
-              <span v-if="location.zoom != null" class="mt-1 block text-xs text-blue-300"
+              <span v-if="location.zoom != null" class="mm-caption mt-1 block"
                 >Zoom {{ Number(location.zoom.toFixed(3)) }}</span
               >
             </button>
-            <button
-              type="button"
-              class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-mm-text-muted hover:bg-mm-bg-muted hover:text-white"
-              :disabled="busy"
-              :aria-label="'Rename ' + location.primaryName"
-              title="Rename favorite"
-              @click="$emit('rename', location)"
-            >
-              <span aria-hidden="true" v-html="pencilIcon"></span>
-            </button>
-            <button
-              type="button"
-              class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-mm-text-muted hover:bg-mm-error-dark hover:text-white"
-              :disabled="busy"
-              :aria-label="'Remove ' + location.primaryName + ' from favorites'"
-              title="Remove from favorites"
-              @click="$emit('remove', location)"
-            >
-              <span aria-hidden="true" v-html="deleteIcon"></span>
-            </button>
+            <IconButton icon="edit" :disabled="busy"
+              :title="'Rename ' + location.primaryName" @click="$emit('rename', location)" />
+            <IconButton icon="trash" :disabled="busy"
+              class="hover:bg-mm-error-bg! hover:text-mm-error!"
+              :title="'Remove ' + location.primaryName + ' from favorites'" @click="$emit('remove', location)" />
           </div>
         </div>
       </template>
