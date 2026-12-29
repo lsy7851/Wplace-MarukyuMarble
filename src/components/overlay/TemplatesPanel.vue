@@ -291,10 +291,11 @@ const handleColorConverter = () => {
                 <span class="block truncate text-mm-label" :title="template.displayName">{{
                   template.displayName
                 }}</span>
-                <span class="mm-caption block truncate"
-                  ><template v-if="template.workArea?.enabled">{{ t('Area ·') }} </template
-                  >{{ describe(template) }}</span
-                >
+                <span class="mm-caption block wrap-anywhere">{{
+                  template.workArea?.enabled
+                    ? t('Area · {summary}', { summary: describe(template) })
+                    : describe(template)
+                }}</span>
               </span>
             </span>
           </Checkbox>

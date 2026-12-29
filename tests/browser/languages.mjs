@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extension, png, upload, mockTiles } from '../extension.mjs';
+import { extension, png, upload, mockTiles, tile } from '../extension.mjs';
 
 async function chooseLanguage(page, code) {
   const korean = code === 'ko';
@@ -49,7 +49,13 @@ test('switch languages without relabeling a template, persist across reload and 
   const area = page.getByRole('dialog', { name: '작업 영역' });
   await area.getByRole('spinbutton', { name: '너비' }).fill('3');
   assert.match(await area.getByRole('alert').innerText(), /도안 안에서/);
-  await area.getByText('취소').click();
+  await area.getByRole('spinbutton', { name: '너비' }).fill('1');
+  await area.getByText('영역 적용').click();
+  await area.waitFor({ state: 'hidden' });
+  await tile(page, 40, 40);
+  const summary = page.getByText(/영역 · 0% · 1개 남음/);
+  await summary.waitFor();
+  assert.ok(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await page.locator('#bm-button-sync').click();
   const sync = page.getByRole('dialog', { name: '도안 동기화' });
   await sync.getByRole('button', { name: '브라우저 동기화' }).click();

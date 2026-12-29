@@ -34,6 +34,10 @@
     --mm-input-font: 14px;
   }
 
+  #wxt-my-overlay[lang='ko'] {
+    @apply break-keep wrap-anywhere;
+  }
+
   #wxt-my-overlay[data-input='touch'] {
     --mm-compact: 44px;
     --mm-control: 44px;

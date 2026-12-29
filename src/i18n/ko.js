@@ -152,13 +152,13 @@ export default {
   'Restore deleted templates on both sides': '삭제한 도안을 양쪽에 복구',
   'No differences found.': '변경 사항이 없습니다.',
   'Review changes to your templates, visibility, colors and work areas. Sync runs only when you apply changes.':
-    '도안, 활성 상태, 색상과 작업 영역의 변경 내용을 확인하세요. 적용을 누르면 동기화합니다.',
+    '도안과 표시 여부, 색상, 작업 영역을 비교합니다. 변경 내용을 확인한 뒤 동기화하세요.',
   'Browser sync': '브라우저 동기화',
   'For small libraries. Use the same browser account with extension sync enabled on both devices.':
-    '작은 도안 모음에 적합합니다. 두 기기에서 같은 브라우저 계정을 사용하고 확장 프로그램 동기화를 켜세요.',
+    '용량이 작을 때 권장합니다. 두 기기에서 같은 계정으로 로그인하고 확장 프로그램 동기화를 켜세요.',
   'Shared file': '공유 파일',
   'For larger libraries, create one file in a private synced folder. Open the same file on your other device. This file contains your images and coordinates.':
-    '큰 도안 모음은 개인 동기화 폴더에 파일 하나를 만들어 다른 기기에서도 같은 파일을 여세요. 이미지와 좌표가 포함됩니다.',
+    '용량이 크면 개인 동기화 폴더에 파일을 만들고 다른 기기에서 같은 파일을 여세요. 파일에는 이미지와 좌표가 포함됩니다.',
   'Create sync file': '동기화 파일 만들기',
   'Open sync file': '동기화 파일 열기',
   'Sync is unavailable in this browser. Use JSON export and import instead.':
@@ -167,7 +167,7 @@ export default {
   'Review again': '다시 검토',
   'Work area': '작업 영역',
   'Drag over the preview or enter pixel values. The top-left pixel is (0, 0).':
-    '미리보기에서 드래그하거나 픽셀 단위로 입력하세요. 왼쪽 위 첫 픽셀은 (0, 0)입니다.',
+    '드래그하거나 직접 입력하세요. 왼쪽 위가 (0, 0)입니다.',
   'The map, progress and color counts will use this area. Your full image stays saved.':
     '지도와 진행률, 색상별 수량에 이 영역만 반영합니다. 원본 이미지는 그대로 보관합니다.',
   'Show full template': '전체 도안 보기',
@@ -216,7 +216,7 @@ export default {
   'All on': '모두 켜기',
   'All off': '모두 끄기',
   'Active templates': '활성 도안',
-  'Area ·': '영역 ·',
+  'Area · {summary}': '영역 · {summary}',
   Manage: '관리',
   Sync: '동기화',
   'Open external color converter': '외부 색상 변환기 열기',
@@ -312,7 +312,7 @@ export default {
   'X shape': 'X자형',
   Circle: '원형',
   'Show account details under More': '더 보기에 계정 정보 표시',
-  'Show used colors on the Work tab': '작업 탭에 사용 색상 표시',
+  'Show used colors on the Work tab': '작업 탭에 사용한 색상 표시',
   'Enhance {color}': '{color} 강조',
   'Show {color}': '{color} 표시',
   'Highlight only {color}': '{color}만 강조',

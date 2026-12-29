@@ -35,9 +35,9 @@ const selection = computed(() => ({
 const aspect = imageWidth / imageHeight;
 const frame = {
   aspectRatio: String(aspect),
-  width: `min(100%, ${Math.max(14, aspect * 236)}px)`,
+  width: `min(100%, max(14px, calc(var(--preview-height) * ${aspect})))`,
   minHeight: '14px',
-  maxHeight: '236px',
+  maxHeight: 'var(--preview-height)',
 };
 
 let drag;
@@ -92,7 +92,7 @@ async function save(rect) {
     :mobile-mode="settings.mobileMode"
     @close="emit('close')"
   >
-    <div class="flex flex-col gap-3 text-mm-body" :inert="saving">
+    <div class="flex flex-col gap-2 text-mm-body" :inert="saving">
       <div>
         <h3 class="truncate text-mm-heading" :title="template.displayName">
           {{ template.displayName }}
@@ -103,7 +103,7 @@ async function save(rect) {
       <div class="rounded-mm-medium border border-mm-line bg-mm-subtle p-2">
         <div
           id="bm-area-preview"
-          class="relative mx-auto cursor-crosshair touch-none overflow-hidden bg-white select-none"
+          class="relative mx-auto cursor-crosshair touch-none overflow-hidden bg-white select-none [--preview-height:236px] max-sm:[--preview-height:clamp(112px,24dvh,236px)]"
           :style="frame"
           @pointerdown.prevent.stop="start"
           @pointermove="move"
@@ -124,7 +124,7 @@ async function save(rect) {
           />
         </div>
       </div>
-      <div class="grid grid-cols-4 gap-2 max-[360px]:grid-cols-2">
+      <div class="grid grid-cols-4 gap-2 max-[310px]:grid-cols-2">
         <label
           v-for="field in fields"
           :key="field.key"
@@ -134,7 +134,7 @@ async function save(rect) {
           <input
             v-model.number="area[field.key]"
             type="number"
-            class="mm-field min-w-0 px-1 tabular-nums"
+            class="mm-field mm-number min-w-0 px-1 tabular-nums"
             :min="field.min"
             :max="field.max"
             step="1"
