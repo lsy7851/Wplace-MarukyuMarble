@@ -969,3 +969,54 @@ test('a rejected crosshair layer keeps visible arms on cropped canvas sources', 
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
+
+testBoth(
+  'work area crops and restores the same visible chunk without refetching the board',
+  async (t, renderer) => {
+    const page = await extension(t);
+    let requests = 0;
+    const board = await png(page, 1000, 1000, 'white');
+    await mockTiles(page, () => {
+      requests++;
+      return board;
+    });
+    await installMap(page, renderer);
+    const initial = requests;
+    await upload(page, await png(page, 4, 1, 'black'), [1024, 1024, 0, 0]);
+    async function check(values) {
+      await waitForLayers(page, 1, renderer);
+      await page.waitForFunction((expected) => {
+        const canvas = window.mmmap.getCanvas();
+        const gl = canvas.getContext('webgl2');
+        const pixels = new Uint8Array(4 * 12);
+        gl.readPixels(
+          canvas.width / 2,
+          canvas.height / 2 - 2,
+          12,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixels
+        );
+        return expected.every((value, i) => pixels[4 * (3 * i + 1)] === value);
+      }, values);
+      assert.equal(requests, initial);
+    }
+    await check([0, 0, 0, 0]);
+    const templates = await tab(page, 'Templates');
+    const button = templates.getByRole('button', { name: 'Work area for fixture' });
+    await button.click();
+    const dialog = page.getByRole('dialog', { name: 'Work area', exact: true });
+    await dialog.getByLabel('Left').fill('1');
+    await dialog.getByLabel('Width').fill('2');
+    await dialog.getByText('Use area').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await check([255, 0, 0, 255]);
+    await button.click();
+    await dialog.getByText('Show full template').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await check([0, 0, 0, 0]);
+    assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+    await page.evaluate(() => window.mmmap.remove());
+  }
+);
