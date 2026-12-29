@@ -35,9 +35,20 @@ Use Node 22 and install the development dependencies with `pnpm install --frozen
 | `pnpm test:browser` | Builds Chrome MV3 and exercises the extension UI, storage bridge, browser image decoding, workers, downloads and map integration. | 1 |
 | `pnpm test` | Runs both groups in order. A unit failure stops the run before the browser starts. | At most 1 |
 
+Node runs the unit test files one at a time so separate image fixtures do not
+consume memory concurrently.
+
 For the browser group, install the matching test browser once with
 `pnpm exec playwright install chromium`. The suite uses a disposable headless Chromium profile.
 Your usual Chrome profile and Wplace account are never used.
+
+On macOS the Chromium tests check system memory before each case and every
+second during the session. At warning pressure the current case can release
+its pages and canvases, then the runner waits for two consecutive normal
+readings before starting another case in the same browser. Critical pressure,
+unreadable counters or new swap writes stop the run. The swap counter covers
+the entire Mac, so work in another application can also stop the tests.
+Existing swap usage alone does not block a run.
 
 The extension needs a matching page URL to inject its content script. Playwright supplies
 the HTML, tiles and API responses from local fixtures. Unmatched HTTP requests and WebSockets
@@ -84,9 +95,11 @@ with a hover layer and update diagnostics during a delayed board response. They 
 switch renderers in Settings, check that mixed views keep their tile assignments and
 verify pause, resume, rejected layers, worker cleanup and WebGL context recovery.
 
-After building Chrome, run the focused tests for preferences, tile assignment, crossing
-the 12-tile boundary, color filters, crosshairs, error markers, overlapping templates,
-cache reuse, pause, resume and cleanup.
+The Node tests exercise the default 12-to-13 tile transition, including repeated pans
+and promotion after a slot opens. The browser repeats this sequence with a two-tile
+limit so it can verify real pixels and source identity without allocating twelve
+3,000 × 3,000 surfaces. The focused tests also cover preferences, color filters,
+crosshairs, error markers, overlapping templates, cache reuse, pause, resume and cleanup.
 
 ```bash
 node --test tests/unit/rendering-options.test.mjs tests/unit/performance-settings.test.mjs tests/unit/tile-routes.test.mjs

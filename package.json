@@ -29,7 +29,7 @@
     "zip:firefox": "wxt zip -b firefox",
     "postinstall": "wxt prepare",
     "test": "pnpm run test:unit && pnpm run test:browser",
-    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:unit": "node --test --test-concurrency=1 tests/unit/*.test.mjs",
     "test:browser": "wxt build && node --test tests/browser.test.mjs",
     "test:maplibre": "wxt build && node --test tests/maplibre.mjs",
     "test:skirk": "wxt build && node --test tests/skirk.mjs",

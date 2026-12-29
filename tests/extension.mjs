@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { after } from 'node:test';
 import { chromium } from 'playwright';
+import { createMemoryGuard } from './memory-guard.mjs';
 
 const fixtureUrl = 'https://wplace.live/';
+const memory = process.platform === 'darwin' ? createMemoryGuard() : null;
 let session;
+let monitor;
 
 async function launch() {
   const path = resolve('.output/chrome-mv3');
@@ -36,6 +39,16 @@ async function launch() {
         origins.add(new URL(request.url()).origin);
       }
     });
+    if (memory) {
+      monitor = setInterval(() => {
+        try {
+          memory.check();
+        } catch (error) {
+          clearInterval(monitor);
+          void context.close({ reason: error.message }).catch(() => {});
+        }
+      }, 1000).unref();
+    }
     return { context, origins, busy: false };
   } catch (error) {
     await context.close();
@@ -44,7 +57,9 @@ async function launch() {
 }
 
 after(async () => {
+  clearInterval(monitor);
   if (session) await (await session).context.close();
+  if (session) memory?.check();
 });
 
 async function reset(state) {
@@ -78,6 +93,7 @@ async function reset(state) {
 }
 
 export async function extension(t, { width = 1366, height = 768, html = '' } = {}) {
+  await memory?.ready();
   session ??= launch();
   const state = await session;
   assert.ok(!state.busy, 'Browser cases must run serially with a successful reset');
