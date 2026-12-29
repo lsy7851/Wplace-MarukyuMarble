@@ -5,7 +5,7 @@
  * Storage keys use 'mm' prefix (Marukyu Marble).
  */
 
-import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
+import { CANVAS_TILE_LIMIT, CROSSHAIR_RADIUS } from '@/utils/renderingOptions.js';
 
 const KEY_PREFIX = 'mm';
 
@@ -88,7 +88,7 @@ export const DEFAULTS = {
   },
   crosshairBorder: false,
   crosshairEnhancedSize: false,
-  crosshairRadius: 16,
+  crosshairRadius: CROSSHAIR_RADIUS.default,
 
   // UI
   miniTrackerEnabled: true,

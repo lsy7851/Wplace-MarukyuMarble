@@ -106,9 +106,9 @@
           <input
             v-model.number="tempSettings.crosshairRadius"
             class="mm-slider h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-mm-line"
-            max="32"
+            :max="CROSSHAIR_RADIUS.max"
             aria-label="Crosshair radius"
-            min="12"
+            :min="CROSSHAIR_RADIUS.min"
             type="range"
           />
           <span>{{ tempSettings.crosshairRadius }}px</span>
@@ -284,7 +284,11 @@ import BaseButton from '@/components/common/BaseButton.vue';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
-import { CANVAS_TILE_LIMIT, isCanvasTileLimit } from '@/utils/renderingOptions.js';
+import {
+  CANVAS_TILE_LIMIT,
+  CROSSHAIR_RADIUS,
+  isCanvasTileLimit,
+} from '@/utils/renderingOptions.js';
 
 // Props
 const props = defineProps({

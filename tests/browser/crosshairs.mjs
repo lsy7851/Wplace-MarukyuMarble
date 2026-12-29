@@ -32,7 +32,7 @@ test('custom crosshairs honor opacity, border and radius when applied to cached 
   await settings.locator('#bm-crosshair-size').check();
   const radius = settings.getByRole('slider', { name: 'Crosshair radius' });
   assert.equal(await radius.inputValue(), '16');
-  assert.equal(await radius.getAttribute('max'), '32');
+  assert.equal(await radius.getAttribute('max'), '96');
   await radius.fill('12');
   await settings.getByText('Apply Settings').click();
   await settings.waitFor({ state: 'hidden' });

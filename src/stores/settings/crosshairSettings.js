@@ -5,12 +5,13 @@
  */
 
 import { ref } from 'vue';
-import { STORAGE_KEYS, DEFAULTS } from './storageKeys.js';
+import { STORAGE_KEYS, DEFAULTS } from '@/stores/settings/storageKeys.js';
+import { CROSSHAIR_RADIUS } from '@/utils/renderingOptions.js';
 
 function normalizeRadius(value) {
   const radius = Number(value);
   return Number.isFinite(radius)
-    ? Math.max(12, Math.min(32, Math.round(radius)))
+    ? Math.max(CROSSHAIR_RADIUS.min, Math.min(CROSSHAIR_RADIUS.max, Math.round(radius)))
     : DEFAULTS.crosshairRadius;
 }
 

@@ -363,7 +363,7 @@ test('neighboring long arms and transparent dots survive clipped subtile repairs
   const effects = {
     enhanceWrongColors: true,
     crosshairEnhancedSize: true,
-    crosshairRadius: 32,
+    crosshairRadius: 96,
     crosshairBorder: true,
     crosshairColor: { rgb: [47, 18, 250], alpha: 187 },
   };
