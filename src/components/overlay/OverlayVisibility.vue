@@ -1,5 +1,6 @@
 <script setup>
 // SPDX-License-Identifier: MPL-2.0
+import { t } from '@/i18n/index.js';
 import { computed } from 'vue';
 import IconButton from '@/components/common/IconButton.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
@@ -8,8 +9,8 @@ import { useTemplateStore } from '@/stores/templateStore.js';
 const settings = useSettingsStore();
 const library = useTemplateStore();
 const label = computed(() => {
-  if (settings.tileRefreshPaused) return 'Resume tile updates to change visibility';
-  return library.overlayHidden ? 'Show active templates' : 'Temporarily hide active templates';
+  if (settings.tileRefreshPaused) return t('Resume tile updates to change visibility');
+  return t(library.overlayHidden ? 'Show active templates' : 'Temporarily hide active templates');
 });
 </script>
 

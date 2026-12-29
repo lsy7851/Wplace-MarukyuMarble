@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed, ref } from 'vue';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useUserStore } from '@/stores/userStore.js';
@@ -98,7 +99,10 @@ const handleCreate = async () => {
     if (
       duplicate &&
       !confirm(
-        `Replace "${displayName}" at ${duplicate.coords.join(', ')} with the new image? The name and pixel count match.`
+        t('Replace "{name}" at {coords} with the new image? The name and pixel count match.', {
+          name: displayName,
+          coords: duplicate.coords.join(', '),
+        })
       )
     ) {
       statusStore.handleDisplayStatus('Kept the existing template.');
@@ -136,9 +140,12 @@ const summaries = computed(() =>
 function describe(template) {
   const summary = summaries.value?.get(template.id);
   if (!summary) return `${template.imageWidth} × ${template.imageHeight} px`;
-  if (!summary.totalRequired) return summary.excludedCount ? 'Excluded' : 'No pixels';
-  if (!summary.totalObserved) return 'Waiting for map';
-  return `${summary.percentage}% · ${summary.remaining.toLocaleString()} left`;
+  if (!summary.totalRequired) return t(summary.excludedCount ? 'Excluded' : 'No pixels');
+  if (!summary.totalObserved) return t('Waiting for map');
+  return t('{percent}% · {n} left', {
+    percent: summary.percentage,
+    n: summary.remaining.toLocaleString(),
+  });
 }
 
 const enabled = computed(() => templateStore.enabledTemplates.length);
@@ -201,7 +208,7 @@ const handleColorConverter = () => {
         type="button"
         class="mm-quiet flex min-h-(--mm-control) items-center gap-2 px-1 py-2 text-mm-label"
         :disabled="creating"
-        title="Change image"
+        :title="t('Change image')"
         @click="handleUploadClick"
       >
         <MarbleIcon name="library" />
@@ -209,42 +216,51 @@ const handleColorConverter = () => {
       </button>
       <CoordinatesInput />
       <div class="grid grid-cols-2 gap-2">
-        <BaseButton variant="secondary" :disabled="creating" @click="cancelFile">Cancel</BaseButton>
+        <BaseButton variant="secondary" :disabled="creating" @click="cancelFile">{{
+          t('Cancel')
+        }}</BaseButton>
         <BaseButton
           id="bm-button-create"
           :disabled="creating"
           :aria-busy="creating"
           @click="handleCreate"
         >
-          {{ creating ? progress + '%' : 'Create' }}
+          {{ creating ? progress + '%' : t('Create') }}
         </BaseButton>
       </div>
     </div>
     <template v-if="!selectedFile">
       <div class="grid grid-cols-2 gap-2">
-        <BaseButton id="bm-button-upload" title="Upload Template" @click="handleUploadClick">
-          <MarbleIcon name="plus" /> Add image
+        <BaseButton id="bm-button-upload" :title="t('Upload Template')" @click="handleUploadClick">
+          <MarbleIcon name="plus" /> {{ t('Add image') }}
         </BaseButton>
         <BaseButton id="bm-button-import" variant="secondary" @click="showImport = true">
-          <MarbleIcon name="library" /> Import JSON
+          <MarbleIcon name="library" /> {{ t('Import JSON') }}
         </BaseButton>
       </div>
       <div class="flex items-center gap-1">
-        <h2 v-if="settings.showTemplateHeader" class="mr-auto text-mm-label">Templates</h2>
+        <h2 v-if="settings.showTemplateHeader" class="mr-auto text-mm-label">
+          {{ t('Templates') }}
+        </h2>
         <template v-if="total">
           <BaseButton
             compact
             variant="quiet"
             :disabled="busy || enabled === total"
             @click="setAll(true)"
-            >All on</BaseButton
+            >{{ t('All on') }}</BaseButton
           >
-          <BaseButton compact variant="quiet" :disabled="busy || !enabled" @click="setAll(false)"
-            >All off</BaseButton
-          >
+          <BaseButton compact variant="quiet" :disabled="busy || !enabled" @click="setAll(false)">{{
+            t('All off')
+          }}</BaseButton>
         </template>
       </div>
-      <div v-if="total" role="group" aria-label="Active templates" class="flex flex-col gap-1.5">
+      <div
+        v-if="total"
+        role="group"
+        :aria-label="t('Active templates')"
+        class="flex flex-col gap-1.5"
+      >
         <div
           v-for="template in templateStore.templates"
           :key="template.id"
@@ -276,7 +292,7 @@ const handleColorConverter = () => {
                   template.displayName
                 }}</span>
                 <span class="mm-caption block truncate"
-                  ><template v-if="template.workArea?.enabled">Area · </template
+                  ><template v-if="template.workArea?.enabled">{{ t('Area ·') }} </template
                   >{{ describe(template) }}</span
                 >
               </span>
@@ -288,8 +304,8 @@ const handleColorConverter = () => {
             compact
             :active="!!template.workArea?.enabled"
             :disabled="busy"
-            title="Work area"
-            :aria-label="'Work area for ' + template.displayName"
+            :title="t('Work area')"
+            :aria-label="t('Work area for {name}', { name: template.displayName })"
             @click="areaTemplate = template"
           >
             <MarbleIcon name="fit" />
@@ -298,20 +314,22 @@ const handleColorConverter = () => {
             variant="quiet"
             compact
             :disabled="busy"
-            :aria-label="'Go to ' + template.displayName"
+            :aria-label="t('Go to {name}', { name: template.displayName })"
             @click="visit(template)"
           >
-            <MarbleIcon name="location" /> Go
+            <MarbleIcon name="location" /> {{ t('Go') }}
           </BaseButton>
         </div>
       </div>
       <p v-else class="rounded-mm-medium bg-mm-subtle p-2.5 text-center text-mm-secondary">
-        {{ templateStore.isLoading ? 'Loading templates…' : 'No templates yet' }}
+        {{ t(templateStore.isLoading ? 'Loading templates…' : 'No templates yet') }}
       </p>
       <div v-if="total" class="flex items-center justify-between gap-2">
-        <span class="text-mm-label tabular-nums">{{ enabled }} of {{ total }} active</span>
+        <span class="text-mm-label tabular-nums">{{
+          t('{n} of {total} active', { n: enabled, total })
+        }}</span>
         <BaseButton variant="secondary" :disabled="busy || !enabled" @click="visit()">
-          <MarbleIcon name="map" /> {{ enabled > 1 ? 'View all' : 'View on map' }}
+          <MarbleIcon name="map" /> {{ t(enabled > 1 ? 'View all' : 'View on map') }}
         </BaseButton>
       </div>
       <div class="flex flex-wrap justify-between gap-1 border-t border-mm-line pt-2">
@@ -322,18 +340,18 @@ const handleColorConverter = () => {
           :disabled="busy"
           @click="showManageModal = true"
         >
-          <MarbleIcon name="more" /> Manage
+          <MarbleIcon name="more" /> {{ t('Manage') }}
         </BaseButton>
         <BaseButton id="bm-button-sync" variant="quiet" compact @click="showSync = true">
-          Sync
+          {{ t('Sync') }}
         </BaseButton>
         <BaseButton
           id="bm-button-convert"
           variant="quiet"
           compact
-          title="Open external color converter"
+          :title="t('Open external color converter')"
           @click="handleColorConverter"
-          >Color converter <MarbleIcon name="arrow"
+          >{{ t('Color converter') }} <MarbleIcon name="arrow"
         /></BaseButton>
       </div>
     </template>

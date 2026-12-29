@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed, ref } from 'vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import MarbleIcon from '@/components/common/MarbleIcon.vue';
@@ -102,8 +103,18 @@ async function handleErrorMapToggle() {
         compact
         :variant="minimized ? 'quiet' : 'secondary'"
         :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-0.5! px-0! py-1'"
-        :title="'View ' + item.name + ' Pixel Coordinates'"
-        :aria-label="item.name + ' pixels, ' + formatNumber(item.count) + ' found'"
+        :title="
+          t(
+            item.kind === 'wrong'
+              ? 'View Wrong Pixel Coordinates'
+              : 'View Missing Pixel Coordinates'
+          )
+        "
+        :aria-label="
+          t(item.kind === 'wrong' ? 'Wrong pixels, {n} found' : 'Missing pixels, {n} found', {
+            n: formatNumber(item.count),
+          })
+        "
         @click="$emit('open-pixels', item.kind)"
       >
         <span
@@ -115,7 +126,7 @@ async function handleErrorMapToggle() {
             item.count || progress.totalObserved ? formatNumber(item.count) : '–'
           }}</span>
         </span>
-        <span v-if="!minimized" class="text-mm-caption text-mm-secondary">{{ item.name }}</span>
+        <span v-if="!minimized" class="text-mm-caption text-mm-secondary">{{ t(item.name) }}</span>
       </BaseButton>
       <BaseButton
         id="bm-button-error-map"
@@ -123,12 +134,12 @@ async function handleErrorMapToggle() {
         :variant="minimized ? 'quiet' : 'secondary'"
         :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-0.5! px-0! py-1'"
         :active="settings.errorMapEnabled"
-        title="Toggle Error Map"
-        aria-label="Error map"
+        :title="t('Toggle Error Map')"
+        :aria-label="t('Error map')"
         @click="handleErrorMapToggle"
       >
         <MarbleIcon name="map" />
-        <span v-if="!minimized" class="text-mm-caption">Error map</span>
+        <span v-if="!minimized" class="text-mm-caption">{{ t('Error map') }}</span>
       </BaseButton>
     </div>
     <OverlayVisibility v-if="minimized" />
@@ -137,17 +148,17 @@ async function handleErrorMapToggle() {
       class="flex items-center rounded-mm-small bg-mm-warning-bg text-mm-warning"
       :class="minimized ? '' : 'justify-between px-2 py-1'"
     >
-      <span v-if="!minimized" class="text-mm-label">Tile updates paused</span>
+      <span v-if="!minimized" class="text-mm-label">{{ t('Tile updates paused') }}</span>
       <BaseButton
         id="bm-button-pause-tiles"
         variant="quiet"
         compact
         :active="true"
-        title="Resume tile updates"
-        aria-label="Resume tile updates"
+        :title="t('Resume tile updates')"
+        :aria-label="t('Resume tile updates')"
         @click="handlePause"
       >
-        <MarbleIcon name="play" /><span v-if="!minimized">Resume</span>
+        <MarbleIcon name="play" /><span v-if="!minimized">{{ t('Resume') }}</span>
       </BaseButton>
     </div>
     <div class="flex items-center gap-2">
@@ -157,12 +168,12 @@ async function handleErrorMapToggle() {
         :compact="minimized"
         :variant="minimized ? 'quiet' : templates.enabledTemplates.length ? 'primary' : 'secondary'"
         :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-1'"
-        title="Manage colors"
-        aria-label="Manage colors"
+        :title="t('Manage colors')"
+        :aria-label="t('Manage colors')"
         @click="$emit('colors')"
       >
         <MarbleIcon name="palette" />
-        <span v-if="!minimized">Manage colors</span>
+        <span v-if="!minimized">{{ t('Manage colors') }}</span>
       </BaseButton>
       <BaseButton
         v-if="!minimized"
@@ -172,7 +183,7 @@ async function handleErrorMapToggle() {
         aria-controls="bm-tools"
         @click="more = !more"
       >
-        <MarbleIcon name="more" />More
+        <MarbleIcon name="more" />{{ t('More') }}
       </BaseButton>
     </div>
     <div
@@ -186,11 +197,11 @@ async function handleErrorMapToggle() {
         variant="quiet"
         compact
         :active="false"
-        title="Pause tile updates"
+        :title="t('Pause tile updates')"
         class="justify-start!"
         @click="handlePause"
       >
-        <MarbleIcon name="pause" /> Pause tile updates
+        <MarbleIcon name="pause" /> {{ t('Pause tile updates') }}
       </BaseButton>
       <BaseButton
         id="bm-button-screenshot"
@@ -199,12 +210,12 @@ async function handleErrorMapToggle() {
         variant="quiet"
         compact
         class="justify-start!"
-        title="Screenshot current template area (auto-detects coordinates)"
+        :title="t('Screenshot current template area (auto-detects coordinates)')"
         @click="handleScreenshot"
       >
         <MarbleIcon name="fit" />
         <span class="truncate"
-          >{{ capturing ? 'Saving…' : 'Screenshot'
+          >{{ t(capturing ? 'Saving…' : 'Screenshot')
           }}{{ screenshotTarget ? ' · ' + screenshotTarget.displayName : '' }}</span
         >
       </BaseButton>
@@ -215,7 +226,7 @@ async function handleErrorMapToggle() {
         :active="pinned"
         @click="$emit('pin')"
       >
-        <MarbleIcon name="anchor" /> {{ pinned ? 'Unpin color list' : 'Pin color list' }}
+        <MarbleIcon name="anchor" /> {{ t(pinned ? 'Unpin color list' : 'Pin color list') }}
       </BaseButton>
       <UserInfo v-if="settings.showAccountDetails" />
     </div>

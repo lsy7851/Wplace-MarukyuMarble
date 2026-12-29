@@ -38,7 +38,8 @@ export default defineConfig({
 
   manifest: ({ browser }) => ({
     name: '⑨ Marukyu Marble',
-    description: 'Wplace.live template overlay tool. Named after Marukyu from Touhou Project. Fan-made derivative work.',
+    description: '__MSG_extensionDescription__',
+    default_locale: 'en',
     version: '0.91.2',
     // Firefox needs a stable add-on ID to provide storage.sync between runs.
     browser_specific_settings: browser === 'firefox' ? {

@@ -1,5 +1,6 @@
 <script setup>
 // SPDX-License-Identifier: MPL-2.0
+import { t, translateError } from '@/i18n/index.js';
 import { computed, ref } from 'vue';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
@@ -85,7 +86,7 @@ async function save(rect) {
 <template>
   <BaseModal
     :model-value="true"
-    title="Work area"
+    :title="t('Work area')"
     :show-close="!saving"
     :close-on-esc="!saving"
     :mobile-mode="settings.mobileMode"
@@ -98,7 +99,7 @@ async function save(rect) {
         </h3>
         <p class="mm-caption">{{ imageWidth }} × {{ imageHeight }} px</p>
       </div>
-      <p>Drag over the preview or enter pixel values. The top-left pixel is (0, 0).</p>
+      <p>{{ t('Drag over the preview or enter pixel values. The top-left pixel is (0, 0).') }}</p>
       <div class="rounded-mm-medium border border-mm-line bg-mm-subtle p-2">
         <div
           id="bm-area-preview"
@@ -129,7 +130,7 @@ async function save(rect) {
           :key="field.key"
           class="flex min-w-0 flex-col gap-1 text-mm-label"
         >
-          {{ field.label }}
+          {{ t(field.label) }}
           <input
             v-model.number="area[field.key]"
             type="number"
@@ -144,10 +145,12 @@ async function save(rect) {
         </label>
       </div>
       <p v-if="!valid || error" role="alert" class="text-mm-danger">
-        {{ error || 'Choose an area inside the template.' }}
+        {{ translateError(error || 'Choose an area inside the template.') }}
       </p>
       <p v-else class="mm-caption">
-        The map, progress and color counts will use this area. Your full image stays saved.
+        {{
+          t('The map, progress and color counts will use this area. Your full image stays saved.')
+        }}
       </p>
       <div v-if="saved" class="flex flex-wrap justify-between gap-1">
         <BaseButton
@@ -156,15 +159,17 @@ async function save(rect) {
           compact
           @click="save({ ...saved, enabled: false })"
         >
-          Show full template
+          {{ t('Show full template') }}
         </BaseButton>
-        <BaseButton variant="quiet" compact @click="save(null)">Forget area</BaseButton>
+        <BaseButton variant="quiet" compact @click="save(null)">{{ t('Forget area') }}</BaseButton>
       </div>
     </div>
     <template #footer>
-      <BaseButton variant="quiet" :disabled="saving" @click="emit('close')">Cancel</BaseButton>
+      <BaseButton variant="quiet" :disabled="saving" @click="emit('close')">{{
+        t('Cancel')
+      }}</BaseButton>
       <BaseButton :disabled="saving || !valid" :aria-busy="saving" @click="save(area)">
-        {{ saving ? 'Saving…' : 'Use area' }}
+        {{ t(saving ? 'Saving…' : 'Use area') }}
       </BaseButton>
     </template>
   </BaseModal>

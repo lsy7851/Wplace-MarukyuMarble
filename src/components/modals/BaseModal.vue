@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t } from '@/i18n/index.js';
 import IconButton from '@/components/common/IconButton.vue';
 import ModalPanel from '@/components/modals/ModalPanel.vue';
 
@@ -79,7 +80,7 @@ function close() {
       </h2>
       <div class="flex shrink-0 items-center gap-1">
         <slot name="actions" />
-        <IconButton v-if="showClose" icon="cross" title="Close" @click="close" />
+        <IconButton v-if="showClose" icon="cross" :title="t('Close')" @click="close" />
       </div>
     </div>
     <div

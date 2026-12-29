@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { markerColor } from '@/i18n/index.js';
 import { computed } from 'vue';
 import { shapeOffsets } from '@/composables/rendering/crosshairShape.js';
 
@@ -56,6 +57,6 @@ const pixels = computed(() => {
         :class="{ 'border-2 border-white/40': background === 'black' }"
       />
     </div>
-    <div class="text-base font-bold tracking-tight text-mm-text">{{ color.name }}</div>
+    <div class="text-base font-bold tracking-tight text-mm-text">{{ markerColor(color.name) }}</div>
   </div>
 </template>

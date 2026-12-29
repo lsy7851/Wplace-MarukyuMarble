@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed, reactive } from 'vue';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
@@ -34,7 +35,7 @@ const axes = [
 
 function detect() {
   if (!coordinateStore.hasCoords) {
-    alert('No pixel selected. Please select a pixel on the canvas first.');
+    alert(t('No pixel selected. Please select a pixel on the canvas first.'));
     return;
   }
   if (props.destination) {
@@ -67,15 +68,15 @@ async function visit() {
 <template>
   <div :id="prefix + '-contain-coords'" class="flex flex-col gap-2">
     <div class="flex items-center justify-between gap-2">
-      <span class="text-mm-label">{{ destination ? 'Destination' : 'Top-left pixel' }}</span>
+      <span class="text-mm-label">{{ t(destination ? 'Destination' : 'Top-left pixel') }}</span>
       <BaseButton
         :id="prefix + '-button-coords'"
         variant="quiet"
         compact
-        title="Set the location to the pixel you've selected"
+        :title="t('Set the location to the pixel you\'ve selected')"
         @click="detect"
       >
-        <MarbleIcon name="pointer" /> Use selected pixel
+        <MarbleIcon name="pointer" /> {{ t('Use selected pixel') }}
       </BaseButton>
     </div>
     <div :id="prefix + '-contain-inputs'" class="grid grid-cols-4 gap-2">
@@ -84,7 +85,7 @@ async function visit() {
         :key="key"
         class="mm-caption flex min-w-0 flex-col gap-1"
       >
-        {{ label }}
+        {{ t(label) }}
         <BaseInput
           :id="prefix + '-input-' + id"
           v-model="fields[key]"
@@ -103,7 +104,7 @@ async function visit() {
       </label>
     </div>
     <BaseButton v-if="destination" id="bm-button-flyto" @click="visit">
-      <MarbleIcon name="location" /> Go to coordinates
+      <MarbleIcon name="location" /> {{ t('Go to coordinates') }}
     </BaseButton>
   </div>
 </template>

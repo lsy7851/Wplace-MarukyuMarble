@@ -149,6 +149,7 @@ export const useSettingsStore = defineStore('settings', () => {
     collapseMinEnabled: ui.collapseMinEnabled,
     mobileMode: ui.mobileMode,
     dragMode: ui.dragMode,
+    language: ui.language,
     showAccountDetails: ui.showAccountDetails,
     showInformationHeader: ui.showInformationHeader,
     showTemplateHeader: ui.showTemplateHeader,

@@ -5,6 +5,7 @@
  * navigation, and sorting settings.
  */
 
+import { language, defaultLanguage } from '@/i18n/index.js';
 import { ref } from 'vue';
 import { STORAGE_KEYS, DEFAULTS } from './storageKeys.js';
 
@@ -39,6 +40,8 @@ export function createUiSettings(saveSetting) {
   const compactSort = ref(DEFAULTS.compactSort);
 
   function loadFromStorage(result) {
+    const locale = result[STORAGE_KEYS.LANGUAGE];
+    if (locale === 'ko' || locale === 'en') language.value = locale;
     if (result[STORAGE_KEYS.MINI_TRACKER_ENABLED] !== undefined) {
       miniTrackerEnabled.value = result[STORAGE_KEYS.MINI_TRACKER_ENABLED];
     }
@@ -105,6 +108,7 @@ export function createUiSettings(saveSetting) {
       [STORAGE_KEYS.COLLAPSE_MIN_ENABLED]: settings.collapseMinEnabled,
       [STORAGE_KEYS.MOBILE_MODE]: settings.mobileMode,
       [STORAGE_KEYS.DRAG_MODE]: settings.dragMode,
+      [STORAGE_KEYS.LANGUAGE]: settings.language,
       [STORAGE_KEYS.SHOW_ACCOUNT_DETAILS]: settings.showAccountDetails,
       [STORAGE_KEYS.SHOW_INFORMATION_HEADER]: settings.showInformationHeader,
       [STORAGE_KEYS.SHOW_TEMPLATE_HEADER]: settings.showTemplateHeader,
@@ -123,6 +127,7 @@ export function createUiSettings(saveSetting) {
   }
 
   function resetToDefaults() {
+    language.value = defaultLanguage;
     miniTrackerEnabled.value = DEFAULTS.miniTrackerEnabled;
     topBarEnabled.value = DEFAULTS.topBarEnabled;
     collapseMinEnabled.value = DEFAULTS.collapseMinEnabled;
@@ -151,6 +156,7 @@ export function createUiSettings(saveSetting) {
       collapseMinEnabled: collapseMinEnabled.value,
       mobileMode: mobileMode.value,
       dragMode: dragMode.value,
+      language: language.value,
       showAccountDetails: showAccountDetails.value,
       showInformationHeader: showInformationHeader.value,
       showTemplateHeader: showTemplateHeader.value,
@@ -215,6 +221,7 @@ export function createUiSettings(saveSetting) {
     collapseMinEnabled,
     mobileMode,
     dragMode,
+    language,
     showAccountDetails,
     showInformationHeader,
     showTemplateHeader,

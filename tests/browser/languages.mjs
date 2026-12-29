@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MPL-2.0
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extension, png, upload, mockTiles } from '../extension.mjs';
+
+async function chooseLanguage(page, code) {
+  const korean = code === 'ko';
+  await page.locator('#bm-button-settings-direct').click();
+  const settings = page.getByRole('dialog', { name: korean ? 'Settings' : '설정', exact: true });
+  const options = settings.locator('#bm-language');
+  assert.deepEqual(await options.locator('option').allTextContents(), ['English', '한국어']);
+  await options.selectOption(code);
+  await settings.getByRole('button', { name: korean ? 'Apply Settings' : '설정 적용' }).click();
+  await settings.waitFor({ state: 'hidden' });
+}
+
+test('switch languages without relabeling a template, persist across reload and search both palettes', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await upload(
+    page,
+    await png(page, 2, 1, 'black', [[1, 0, 'white']]),
+    [40, 40, 2, 2],
+    'Black.png'
+  );
+  await chooseLanguage(page, 'ko');
+  await page.getByRole('tab', { name: '작업' }).click();
+  await page.locator('#bm-mini-tracker').getByText('Black', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '색상 관리', exact: true }).click();
+  const colors = page.getByRole('dialog', { name: '도안 색상 필터' });
+  await colors.getByText('진행률과 크로스헤어').waitFor();
+  for (const query of ['black', '검정']) {
+    await colors.getByLabel('색상 검색').fill(query);
+    await colors.getByText('검정', { exact: true }).waitFor();
+    assert.equal(await colors.getByText('흰색', { exact: true }).count(), 0);
+  }
+  await page.keyboard.press('Escape');
+  await colors.waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.reload();
+  for (const name of ['작업', '장소', '도안']) {
+    await page.getByRole('tab', { name }).click();
+    assert.ok(
+      await page.locator('#bm-overlay').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      name
+    );
+  }
+  await page.getByRole('button', { name: 'Black 작업 영역' }).click();
+  const area = page.getByRole('dialog', { name: '작업 영역' });
+  await area.getByRole('spinbutton', { name: '너비' }).fill('3');
+  assert.match(await area.getByRole('alert').innerText(), /도안 안에서/);
+  await area.getByText('취소').click();
+  await page.locator('#bm-button-sync').click();
+  const sync = page.getByRole('dialog', { name: '도안 동기화' });
+  await sync.getByRole('button', { name: '브라우저 동기화' }).click();
+  await sync.getByText('보내기', { exact: true }).waitFor();
+  await sync.getByText('Black', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await sync.waitFor({ state: 'hidden' });
+  await chooseLanguage(page, 'en');
+  await page.getByRole('tab', { name: 'Templates' }).click();
+  await page.getByRole('button', { name: 'Work area for Black' }).waitFor();
+});

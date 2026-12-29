@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t, translateError } from '@/i18n/index.js';
 import { computed, inject, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { useElementSize, useMediaQuery } from '@vueuse/core';
 import FloatingPanel from '@/components/common/FloatingPanel.vue';
@@ -70,6 +71,7 @@ const topSpace = computed(() =>
 );
 
 watchEffect(() => {
+  overlayRoot.lang = settingsStore.language;
   overlayRoot.dataset.input = settingsStore.mobileMode || coarse.value ? 'touch' : 'regular';
 });
 
@@ -118,9 +120,9 @@ async function switchTab(tab) {
         class="mb-2 flex items-start gap-1 rounded-mm-medium bg-mm-error-bg p-1.5 text-mm-error"
       >
         <p role="alert" class="min-w-0 flex-1 p-1.5 text-mm-label wrap-anywhere">
-          {{ status.error }}
+          {{ translateError(status.error) }}
         </p>
-        <IconButton icon="cross" title="Dismiss error" @click="status.clearError()" />
+        <IconButton icon="cross" :title="t('Dismiss error')" @click="status.clearError()" />
       </div>
       <section
         v-show="active === 'Work' || minimized"

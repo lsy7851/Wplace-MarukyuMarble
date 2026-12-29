@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t, translateError } from '@/i18n/index.js';
 import { ref, watch } from 'vue';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
@@ -78,8 +79,10 @@ function visit(template) {
 
 function remove(template) {
   const ids = template ? [template.id] : templateStore.templates.map((t) => t.id);
-  const name = template ? '"' + template.displayName + '"' : 'all ' + ids.length + ' templates';
-  if (!ids.length || !confirm(`Delete ${name}? This cannot be undone.`)) return;
+  const name = template
+    ? '"' + template.displayName + '"'
+    : t('all {n} templates', { n: ids.length });
+  if (!ids.length || !confirm(t('Delete {name}? This cannot be undone.', { name }))) return;
   return run(async () => {
     await templateStore.deleteTemplates(ids);
     status.handleDisplayStatus(`Deleted ${name}.`);
@@ -93,34 +96,37 @@ function setAllEnabled(enabled) {
 }
 
 function formatCoords(coords) {
-  if (coords?.length !== 4) return 'Unknown location';
+  if (coords?.length !== 4) return t('Unknown location');
   const [tileX, tileY, pixelX, pixelY] = coords;
-  return `Tile ${tileX},${tileY} • Pixel ${pixelX},${pixelY}`;
+  return t('Tile {x},{y} • Pixel {px},{py}', { x: tileX, y: tileY, px: pixelX, py: pixelY });
 }
 
 const numbers = new Intl.NumberFormat();
 function formatPixelCount(template) {
   const total = numbers.format(template.pixelCount);
   const valid = numbers.format(template.validPixelCount);
-  return template.transparentPixelCount ? `${total} pixels (${valid} valid)` : `${total} pixels`;
+  return t(template.transparentPixelCount ? '{total} pixels ({valid} valid)' : '{total} pixels', {
+    total,
+    valid,
+  });
 }
 </script>
 
 <template>
-  <BaseModal v-model="open" title="Manage Templates" :mobile-mode="settings.mobileMode">
+  <BaseModal v-model="open" :title="t('Manage Templates')" :mobile-mode="settings.mobileMode">
     <div class="@container flex flex-col gap-3" :aria-busy="busy">
       <p v-if="error || templateStore.error" role="alert" class="text-sm break-words text-mm-error">
-        {{ error || templateStore.error }}
+        {{ translateError(error || templateStore.error) }}
       </p>
       <p v-if="templateStore.isLoading" class="text-center text-sm text-mm-secondary">
-        Loading templates…
+        {{ t('Loading templates…') }}
       </p>
       <div
         v-else-if="!templateStore.templates.length"
         class="px-2 py-3 text-center text-mm-secondary"
       >
-        <p>No templates yet</p>
-        <p class="mt-2 text-sm">Upload an image or import a JSON file to get started.</p>
+        <p>{{ t('No templates yet') }}</p>
+        <p class="mt-2 text-sm">{{ t('Upload an image or import a JSON file to get started.') }}</p>
       </div>
 
       <article
@@ -135,17 +141,19 @@ function formatPixelCount(template) {
             <img
               v-if="template.thumbnail"
               :src="template.thumbnail"
-              :alt="template.displayName + ' preview'"
+              :alt="t('{name} preview', { name: template.displayName })"
               class="size-full object-contain [image-rendering:pixelated]"
               loading="lazy"
             />
-            <span v-else class="text-center text-mm-caption text-mm-secondary">No preview</span>
+            <span v-else class="text-center text-mm-caption text-mm-secondary">{{
+              t('No preview')
+            }}</span>
           </div>
           <div class="min-w-0 flex-1">
             <div class="mb-1 flex items-center gap-1 mm-landscape:mb-0">
               <button
                 type="button"
-                :title="'Rename ' + template.displayName"
+                :title="t('Rename {name}', { name: template.displayName })"
                 class="mm-quiet flex size-(--mm-compact) shrink-0 items-center justify-center"
                 @click="startRename(template)"
               >
@@ -164,7 +172,7 @@ function formatPixelCount(template) {
                 v-else
                 v-select
                 v-model="editingTemplateName"
-                aria-label="Template name"
+                :aria-label="t('Template name')"
                 type="text"
                 class="mm-field min-w-0 flex-1 px-2 font-semibold"
                 @blur="finishRename(template)"
@@ -182,10 +190,12 @@ function formatPixelCount(template) {
             </p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-end gap-2 [&>button:not(:last-child)]:size-(--mm-control) [&>button:not(:last-child)]:px-0!">
+        <div
+          class="flex flex-wrap items-center justify-end gap-2 [&>button:not(:last-child)]:size-(--mm-control) [&>button:not(:last-child)]:px-0!"
+        >
           <BaseButton
             variant="secondary"
-            title="Export this template as JSON"
+            :title="t('Export this template as JSON')"
             :disabled="busy"
             @click="run(() => exportTemplate(template))"
           >
@@ -193,7 +203,7 @@ function formatPixelCount(template) {
           </BaseButton>
           <BaseButton
             variant="secondary"
-            title="Fly to template coordinates"
+            :title="t('Fly to template coordinates')"
             :disabled="busy"
             @click="visit(template)"
           >
@@ -202,7 +212,7 @@ function formatPixelCount(template) {
           <BaseButton
             variant="secondary"
             class="text-mm-error! hover:bg-mm-error-bg!"
-            title="Delete this template"
+            :title="t('Delete this template')"
             :disabled="busy"
             @click="remove(template)"
           >
@@ -215,7 +225,7 @@ function formatPixelCount(template) {
             :disabled="busy"
             @click="run(() => templateStore.updateTemplateState(template.id, !template.enabled))"
           >
-            {{ template.enabled ? 'Enabled' : 'Disabled' }}
+            {{ t(template.enabled ? 'Enabled' : 'Disabled') }}
           </BaseButton>
         </div>
       </article>
@@ -229,26 +239,26 @@ function formatPixelCount(template) {
             variant="secondary"
             :disabled="busy || !templateStore.templates.length"
             @click="setAllEnabled(true)"
-            >Enable All</BaseButton
+            >{{ t('Enable All') }}</BaseButton
           >
           <BaseButton
             variant="secondary"
             :disabled="busy || !templateStore.templates.length"
             @click="setAllEnabled(false)"
-            >Disable All</BaseButton
+            >{{ t('Disable All') }}</BaseButton
           >
           <BaseButton
             variant="primary"
             :disabled="busy || !templateStore.templates.length"
             @click="run(() => exportToFile())"
-            >Export All</BaseButton
+            >{{ t('Export All') }}</BaseButton
           >
           <BaseButton
             variant="secondary"
             class="text-mm-error! hover:bg-mm-error-bg!"
             :disabled="busy || !templateStore.templates.length"
             @click="remove()"
-            >Delete All</BaseButton
+            >{{ t('Delete All') }}</BaseButton
           >
         </div>
       </div>

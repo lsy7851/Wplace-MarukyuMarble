@@ -9,6 +9,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t, matchesColor } from '@/i18n/index.js';
 import { computed } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
 import { paintColors, getColorKey, findColorByKey } from '@/utils/colorPalette.js';
@@ -29,7 +30,7 @@ const fields = {
 // Keep search and ordering local to the menu, full filter and compact list.
 export function filterColors(colors, query, sort) {
   const text = query.trim().toLowerCase();
-  const matches = colors.filter((color) => color.colorInfo.name.toLowerCase().includes(text));
+  const matches = colors.filter((color) => matchesColor(color.colorInfo.name, text));
   if (sort === 'enhanced') return matches.filter((color) => color.isEnhanced);
   if (sort === 'premium') {
     return matches.sort(
@@ -40,7 +41,9 @@ export function filterColors(colors, query, sort) {
   const [field, order] = sort.split('-');
   const direction = order === 'desc' ? -1 : 1;
   if (field === 'name') {
-    return matches.sort((a, b) => direction * a.colorInfo.name.localeCompare(b.colorInfo.name));
+    return matches.sort(
+      (a, b) => direction * t(a.colorInfo.name).localeCompare(t(b.colorInfo.name))
+    );
   }
   const key = fields[field];
   if (key) matches.sort((a, b) => direction * (a.stats[key] - b.stats[key]));
@@ -55,7 +58,7 @@ export const useColorFilter = createSharedComposable(() => {
   // Read each imported layer independently. The shared controls edit only the
   // requested colors and leave other colors and hidden templates untouched.
   const { tracked } = useDisplayedTemplates();
-  const targets = computed(() => tracked.value.length ? tracked.value : templates.templates);
+  const targets = computed(() => (tracked.value.length ? tracked.value : templates.templates));
   const colorData = computed(() =>
     paintColors.map((colorInfo) => {
       const colorKey = getColorKey(colorInfo.rgb);

@@ -16,6 +16,7 @@ async function launch() {
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
+    locale: 'en-US',
     offline: true,
     serviceWorkers: 'block',
     args: [

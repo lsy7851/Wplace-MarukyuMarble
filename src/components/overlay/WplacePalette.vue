@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t } from '@/i18n/index.js';
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useElementBounding, useEventListener, useMutationObserver } from '@vueuse/core';
 import { useSettingsStore } from '@/stores/settingsStore.js';
@@ -34,7 +35,7 @@ const raised = ref(false);
 
 const hovered = shallowRef(null);
 const bounds = useElementBounding(hovered);
-const moveLabel = computed(() => (raised.value ? 'Move palette down' : 'Move palette up'));
+const moveLabel = computed(() => t(raised.value ? 'Move palette down' : 'Move palette up'));
 
 // Svelte can reuse a button while replacing all its children. In that case
 // Vue must mount a new teleport, even though its target is the same node.

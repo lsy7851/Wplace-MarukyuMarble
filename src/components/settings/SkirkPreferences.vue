@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t } from '@/i18n/index.js';
 import { computed, ref } from 'vue';
 import { useSettingsStore, readSkirkPreferences } from '@/stores/settingsStore.js';
 import BaseButton from '@/components/common/BaseButton.vue';
@@ -31,7 +32,10 @@ async function importSelected() {
   if (!count.value || busy.value) return;
   if (
     !confirm(
-      `Replace ${count.value} synced preference(s) with the selected Skirk settings now? The original settings will stay unchanged.`
+      t(
+        'Replace {count} synced preference(s) with the selected Skirk settings now? The original settings will stay unchanged.',
+        { count: count.value }
+      )
     )
   )
     return;
@@ -52,9 +56,9 @@ async function importSelected() {
     v-if="groups.length"
     class="mb-2 rounded-xl border border-mm-line bg-mm-subtle p-2 text-sm text-mm-text"
   >
-    <summary class="cursor-pointer font-semibold">Skirk Marble settings</summary>
+    <summary class="cursor-pointer font-semibold">{{ t('Skirk Marble settings') }}</summary>
     <p class="my-2 text-xs text-mm-secondary">
-      Choose which settings to copy from this site's local backup.
+      {{ t("Choose which settings to copy from this site's local backup.") }}
     </p>
     <div class="mb-3 flex flex-col gap-2">
       <Checkbox
@@ -62,15 +66,15 @@ async function importSelected() {
         :key="group.label"
         v-model="selected[i]"
         :disabled="busy"
-        >{{ group.label }} ({{ group.count }})</Checkbox
+        >{{ t(group.label) }} ({{ group.count }})</Checkbox
       >
     </div>
     <p v-if="disabled" class="mb-2 text-xs text-mm-secondary">
-      Apply or discard your current edits before importing.
+      {{ t('Apply or discard your current edits before importing.') }}
     </p>
-    <p v-if="error" role="alert" class="mb-2 text-sm text-mm-error">{{ error }}</p>
-    <BaseButton :disabled="disabled || !count || busy" @click="importSelected"
-      >Import Skirk settings ({{ count }})</BaseButton
-    >
+    <p v-if="error" role="alert" class="mb-2 text-sm text-mm-error">{{ t(error) }}</p>
+    <BaseButton :disabled="disabled || !count || busy" @click="importSelected">{{
+      t('Import Skirk settings ({count})', { count })
+    }}</BaseButton>
   </details>
 </template>
