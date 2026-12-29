@@ -81,3 +81,37 @@ test('wrong-color highlighting skips correct pixels and remains independent of c
   await page.getByRole('button', { name: 'Show Black', exact: true }).click();
   assert.deepEqual(await sample(), [[255, 255, 255, 255], black, [0, 0, 0, 0]]);
 });
+
+test('ordinary extended arms can cross artwork without changing the template dot', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null, [[1, 0, 'white']]));
+  await upload(page, await png(page, 34, 1, null, [[0, 0, 'black']]), [32, 33, 0, 0]);
+  await openUsedColors(page);
+  await page.locator('#bm-color-list').getByRole('checkbox').check();
+  const sample = async () =>
+    (
+      await tile(page, 32, 33, [
+        [1, 1],
+        [4, 1],
+        [97, 1],
+        [98, 1],
+      ])
+    ).samples;
+  const black = [0, 0, 0, 255];
+  const red = [255, 0, 0, 255];
+  const blank = [0, 0, 0, 0];
+  for (const enabled of [false, true]) {
+    await page.locator('#bm-button-settings-direct').click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.locator('#bm-crosshair-size').check();
+    await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('96');
+    await dialog.locator('#bm-crosshair-over-art').setChecked(enabled);
+    await dialog.getByText('Apply Settings').click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual(await sample(), [black, enabled ? red : [255, 255, 255, 255], red, blank]);
+  }
+  await page.reload();
+  await openUsedColors(page);
+  await page.locator('#bm-color-list').getByText('Black', { exact: true }).waitFor();
+  assert.deepEqual(await sample(), [black, red, red, blank]);
+});

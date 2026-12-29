@@ -138,6 +138,7 @@ export const useSettingsStore = defineStore('settings', () => {
     // State - Crosshair
     crosshairColor: crosshair.crosshairColor,
     crosshairBorder: crosshair.crosshairBorder,
+    crosshairOverArt: crosshair.crosshairOverArt,
     crosshairEnhancedSize: crosshair.crosshairEnhancedSize,
     crosshairRadius: crosshair.crosshairRadius,
 

@@ -27,6 +27,7 @@ uniform ivec2 origin;
 uniform bool diagnostics;
 uniform int radius;
 uniform bool borders;
+uniform bool overArt;
 uniform vec4 arm;
 in vec2 uv;
 out vec4 color;
@@ -43,7 +44,6 @@ bool containsCell(ivec2 p) {
 }
 
 // Bit 3 marks a wrong-color origin. Bit 2 marks an enhanced missing dot.
-// Only wrong-color arms can extend onto an already painted board cell.
 bool reaches(ivec2 p, uint accept) {
   return containsCell(p) && (texelFetch(flags, p, 0).r & accept) != 0u;
 }
@@ -52,7 +52,8 @@ bool hasArm(ivec2 cell, ivec2 offset, uint mask) {
   if (radius == 0) return false;
   bool center = all(equal(offset, ivec2(0)));
   if (center && (mask & 32u) != 0u) return false;
-  uint accept = (mask & 16u) != 0u ? 12u : 8u;
+  // Wrong-color arms have always crossed paint. Normal arms do so on request.
+  uint accept = (overArt || (mask & 16u) != 0u) ? 12u : 8u;
   if (!center && (mask & accept) != 0u) return true;
   for (int i = 1; 3*i-1 <= radius; i++) {
     if (offset.y == 0) {
@@ -77,7 +78,7 @@ vec4 sampleAt(ivec2 coord) {
   if (!diagnostics) return c;
   uint mask = texelFetch(flags, cell, 0).r;
   if (offset.x != 0 && offset.y != 0) {
-    if (borders && (mask & 16u) != 0u && (mask & 12u) != 0u) {
+    if (borders && (overArt || (mask & 16u) != 0u) && (mask & 12u) != 0u) {
       c = vec4(vec3(0., 100., 255.) / 255. * (200./255.), 200./255.);
     }
   } else if (hasArm(cell, offset, mask)) {

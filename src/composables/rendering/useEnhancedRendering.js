@@ -38,6 +38,7 @@ export function useEnhancedRendering(settings) {
       crosshairEnhancedSize,
       crosshairRadius,
       crosshairBorder,
+      crosshairOverArt,
       crosshairColor,
     } = settings;
     if (!disabled.size && !enhanced.size && !enhanceWrongColors) return null;
@@ -60,7 +61,7 @@ export function useEnhancedRendering(settings) {
       if (x < 0 || y < 0 || x >= width || y >= height) return;
       const index = y * width + x;
       if (marks[index] || data[index * 4 + 3] !== 0) return;
-      if (!allowPainted) {
+      if (!allowPainted && !crosshairOverArt) {
         const serverIndex =
           offset + Math.floor((y + dy) / scale) * stride + Math.floor((x + dx) / scale);
         if (server.data[serverIndex * 4 + 3] >= 64) return;

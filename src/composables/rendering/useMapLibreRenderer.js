@@ -60,6 +60,7 @@ export function useMapLibreRenderer() {
       crosshairEnhancedSize: settings.crosshairEnhancedSize,
       crosshairRadius: settings.crosshairRadius,
       crosshairBorder: settings.crosshairBorder,
+      crosshairOverArt: settings.crosshairOverArt,
       crosshairColor: {
         rgb: [...settings.crosshairColor.rgb],
         alpha: settings.crosshairColor.alpha,

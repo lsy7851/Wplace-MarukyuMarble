@@ -94,6 +94,9 @@
           <Checkbox id="bm-crosshair-border" v-model="tempSettings.crosshairBorder"
             >Show corner borders</Checkbox
           >
+          <Checkbox id="bm-crosshair-over-art" v-model="tempSettings.crosshairOverArt"
+            >Show crosshairs over painted pixels</Checkbox
+          >
           <Checkbox id="bm-crosshair-size" v-model="tempSettings.crosshairEnhancedSize"
             >Extend crosshair arms</Checkbox
           >

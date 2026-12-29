@@ -412,7 +412,7 @@ testBoth('panning a cached board back into view changes just the new overflow ti
 
 testBoth('crosshair styling retains the layer and reapplies the border without fetching the board', async (t, renderer) => {
   const page = await extension(t);
-  const board = await png(page, 1000, 1000, null);
+  const board = await png(page, 1000, 1000, null, [[1, 0, 'white']]);
   let requests = 0;
   await mockTiles(page, () => {
     requests++;
@@ -434,6 +434,8 @@ testBoth('crosshair styling retains the layer and reapplies the border without f
     await page.locator('#bm-button-settings-direct').click();
     const dialog = page.getByRole('dialog', { name: 'Settings' });
     await dialog.locator('#bm-crosshair-border').setChecked(enabled);
+    await dialog.locator('#bm-crosshair-size').check();
+    await dialog.locator('#bm-crosshair-over-art').setChecked(enabled);
     await dialog.getByText('Apply Settings').click();
     await dialog.waitFor({ state: 'hidden' });
     await page.waitForFunction((enabled) => {
@@ -441,7 +443,9 @@ testBoth('crosshair styling retains the layer and reapplies the border without f
       const gl = canvas.getContext('webgl2');
       const p = new Uint8Array(4);
       gl.readPixels(canvas.width / 2, canvas.height / 2 - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
-      return enabled ? p[2] > 150 : p[2] === 0;
+      if (enabled ? p[2] <= 150 : p[2] !== 0) return false;
+      gl.readPixels(canvas.width / 2 + 3, canvas.height / 2 - 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      return p[0] === 255 && p[1] === (enabled ? 0 : 255) && p[2] === p[1];
     }, enabled);
     assert.ok(await page.evaluate(() =>
       window.originalLayer === (window.overlay() ?? window.mmmap.getSource(window.canvasIds()[0]))
