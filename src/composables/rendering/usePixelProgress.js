@@ -10,6 +10,7 @@
  */
 
 import { Template } from '@/models/Template.js';
+import { crosshairEdges } from '@/composables/rendering/crosshairEdges.js';
 import { createShaderMask } from '@/workers/shaderMask.js';
 import { createOverlay } from '@/composables/rendering/overlayPatches.js';
 
@@ -136,6 +137,7 @@ export function usePixelProgress() {
   ) {
     board ??= await sampleBoard(blob);
     const progress = new Map();
+    const edges = [];
     const shader = effects?.shader;
     const overlay = effects && (shader ? createShaderMask : createOverlay)(effects, chunks.length);
     for (const chunk of chunks) {
@@ -151,6 +153,8 @@ export function usePixelProgress() {
       // Cropped patches are painted separately from the complete 1× sample.
       // An empty list needs new statistics but no texture update.
       const step = overlay && !shader && !patches ? Template.SHREAD_SIZE : 1;
+      const edge = crosshairEdges(effects, chunk, image, server, step);
+      if (edge) edges.push(edge);
       const options = { step, ...overlay?.prepare(chunk, image, server, patches) };
       if (count) {
         count(stats, options);
@@ -173,7 +177,7 @@ export function usePixelProgress() {
       }
       options.apply?.();
     }
-    if (current()) return { progress, patches: overlay?.finish() };
+    if (current()) return { progress, patches: overlay?.finish(), edges };
   }
 
   return { createTileProgress, countPixelProgress, measureTile };

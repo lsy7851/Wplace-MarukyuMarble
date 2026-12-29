@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { crosshairEdges, splitCrosshairs, crosshairRuns } from '@/composables/rendering/crosshairEdges.js';
       export { createCrosshairSettings } from '@/stores/settings/crosshairSettings.js';
       export { crosshairPadding, useEnhancedRendering } from '@/composables/rendering/useEnhancedRendering.js';
     `,
@@ -17,7 +18,14 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 });
-const { createCrosshairSettings, crosshairPadding, useEnhancedRendering } = await import(
+const {
+  createCrosshairSettings,
+  crosshairPadding,
+  useEnhancedRendering,
+  crosshairEdges,
+  splitCrosshairs,
+  crosshairRuns,
+} = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 );
 
@@ -109,4 +117,37 @@ test('only crosshairs may cover paint, never other dots, and wrong-color arms ke
       assert.equal(board.data[7], 255);
     }
   }
+});
+
+function edgeAt(x, y, change = {}) {
+  const image = { width: 1, height: 1, data: Uint8Array.of(0, 0, 0, 255) };
+  const coords = { pixelX: x, pixelY: y };
+  const board = { width: 1000, offset: -y * 1000 - x, data: Uint8Array.of(0, 0, 0, 0) };
+  return crosshairEdges(style, { ...filters, coords, ...change }, image, board, 1);
+}
+
+test('each arm crosses one seam, stops at the requested distance and never counts a diagonal tile', () => {
+  const edges = edgeAt(0, 0);
+  const parts = splitCrosshairs(12, 12, [edges], 96);
+  assert.deepEqual([...parts.keys()].sort(), ['11,12', '12,11', '12,12']);
+  const quads = (name) => [...crosshairRuns(parts.get(name), true)];
+  assert.deepEqual(quads('11,12'), [2905, 1, 95, 1]);
+  assert.deepEqual(quads('12,11'), [1, 2905, 1, 95]);
+  assert.deepEqual(quads('12,12'), [3, 1, 95, 1, 1, 3, 1, 95]);
+  assert.equal(edgeAt(0, 0, { disabledColors: [black] }), undefined);
+  assert.equal(edgeAt(0, 0, { enhancedColors: [] }), undefined);
+  const boundary = splitCrosshairs(0, 0, [edges], 12);
+  assert.ok(boundary.has('2047,0'));
+  assert.ok(!boundary.has('0,-1'));
+});
+
+test('a continuation can begin inside its own tile, cross into a painted neighbor and protect a dot', () => {
+  const parts = splitCrosshairs(0, 0, [edgeAt(998, 999)], 12);
+  const lines = parts.get('1,0');
+  const board = { width: 1000, data: new Uint8Array(4e6) };
+  board.data[(999000 + 1) * 4 + 3] = 255;
+  const dots = [{ x: 2, y: 999, width: 1, height: 1, data: Uint8Array.of(0, 0, 0, 255) }];
+  assert.deepEqual([...crosshairRuns(lines, false, board, dots)], [0, 2998, 3, 1, 6, 2998, 1, 1]);
+  assert.deepEqual([...crosshairRuns([...lines, ...lines], true, board, dots)], [0, 2998, 7, 1]);
+  assert.deepEqual([...crosshairRuns(parts.get('0,1'), true)], [2995, 0, 1, 11]);
 });

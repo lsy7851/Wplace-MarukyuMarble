@@ -8,6 +8,7 @@ import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { refreshBoard, useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useBoardObservations } from '@/composables/rendering/useBoardObservations.js';
+import { createCrosshairExtensions } from '@/composables/rendering/crosshairExtensions.js';
 import { createTileRoutes } from '@/composables/rendering/tileRoutes.js';
 import { createShaderLayers } from '@/composables/rendering/shaderLayers.js';
 import {
@@ -38,7 +39,14 @@ export function useMapLibreRenderer() {
   const store = useTemplateStore();
   const cache = useTileCache();
   const db = useIndexedDB();
-  const boards = useBoardObservations((tile, patches, id) => layers?.paint(tile, patches, id));
+  const boards = useBoardObservations(
+    (tile, patches, id, edges) => {
+      layers?.paint(tile, patches, id);
+      extensions.setEdges([tile.x, tile.y], edges);
+    },
+    (name) => extensions.observed(name)
+  );
+  const extensions = createCrosshairExtensions(db, settings, boards, cache.paused);
   const { onRefresh } = useTileRefresh();
   let map, layers, renderer, routes, anchor, frame;
   let ready = false;
@@ -74,6 +82,7 @@ export function useMapLibreRenderer() {
     active = false;
     revision++;
     layers.clear();
+    extensions.disconnect();
     routes.clear();
     boards.clear();
     cache.invalidateForSettingsChange();
@@ -135,6 +144,7 @@ export function useMapLibreRenderer() {
       const independent = active ? routes.update(visible, anchor.source, settings) : [];
       boards.setViewport(independent);
       layers.update(independent, anchor?.before);
+      extensions.update(tiles, active ? anchor : undefined);
       boards.trim();
       return active && !refresh;
     } catch (error) {
@@ -176,6 +186,7 @@ export function useMapLibreRenderer() {
     const version = ++revision;
     frozen = false;
     tiles = new Map();
+    extensions.clear();
     boards.setTiles(tiles);
     anchor = undefined;
     const handled = sync(explicit);
@@ -202,6 +213,7 @@ export function useMapLibreRenderer() {
     'style.load': styleChanged,
     webglcontextrestored() {
       layers?.restore?.();
+      extensions.restore();
       styleChanged();
     },
     remove: disconnect,
@@ -211,6 +223,7 @@ export function useMapLibreRenderer() {
     revision++;
     cancelAnimationFrame(frame);
     frame = undefined;
+    extensions.disconnect();
     if (layers) {
       for (const [name, handler] of Object.entries(events)) map.off(name, handler);
       layers.clear();
@@ -231,6 +244,7 @@ export function useMapLibreRenderer() {
     map = window.mmmap;
     if (!MAP_METHODS.every((method) => typeof map?.[method] === 'function')) return;
     selectRenderer();
+    extensions.attach(map);
     routes = createTileRoutes(map, boards.discard);
     for (const [name, handler] of Object.entries(events)) map.on(name, handler);
     return reload(explicit);
@@ -238,6 +252,7 @@ export function useMapLibreRenderer() {
 
   const unsubscribe = onRefresh((overlayOnly, change) => {
     if (!ready) return false;
+    if (!layers && change !== 'progress') extensions.clear();
     if (change) {
       if (!active || map !== window.mmmap || frozen || failed || replacingBoard) return false;
       // Exclusions are computed from existing per-color totals. Visibility
@@ -245,7 +260,9 @@ export function useMapLibreRenderer() {
       if (change === 'progress') return true;
       if (!tiles.size || routes.hasComposite() || renderer !== settings.templateRenderer)
         return false;
-      return layers.refreshEffects(tiles, effectSettings(), change);
+      const handled = layers.refreshEffects(tiles, effectSettings(), change);
+      if (handled) extensions.update(tiles, anchor);
+      return handled;
     }
     if (map !== window.mmmap) return connectMap(true);
     // "Update Stats" needs fresh server pixels, not another canvas upload.
@@ -317,10 +334,14 @@ export function useMapLibreRenderer() {
       if (input instanceof Blob && store.renderTemplates.length) renderedIntoBoard = true;
       return false;
     }
-    if (routes.shouldComposite(name, tiles.get(name), settings.templateRenderMode)) return false;
+    if (routes.shouldComposite(name, tiles.get(name), settings.templateRenderMode)) {
+      if (input instanceof Blob && settings.crosshairEnhancedSize)
+        boards.rememberComposite(input, coords);
+      return false;
+    }
     boards.observe(input, coords, routes.isReplacing(name));
     return true;
   }
 
-  return { start, connectMap, observe };
+  return { start, connectMap, observe, extensions };
 }

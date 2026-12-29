@@ -15,6 +15,7 @@ import { useIndexedDB } from '@/composables/storage/useIndexedDB';
 import { useTileCache } from '@/composables/storage/useTileCache';
 import { useErrorMap } from '@/composables/rendering/useErrorMap';
 import { useEnhancedRendering } from '@/composables/rendering/useEnhancedRendering';
+import { crosshairEdges, crosshairRuns } from '@/composables/rendering/crosshairEdges.js';
 import { usePixelProgress } from '@/composables/rendering/usePixelProgress';
 
 /**
@@ -30,7 +31,7 @@ import { usePixelProgress } from '@/composables/rendering/usePixelProgress';
  * Reference: old-src/templateManager.js:487-1310
  * Reference: old-src/tileManager.js:249-365 (cache integration)
  */
-export function useTemplateRenderer() {
+export function useTemplateRenderer(extensions) {
   const templateStore = useTemplateStore();
   const db = useIndexedDB();
   const tileCache = useTileCache();
@@ -53,7 +54,7 @@ export function useTemplateRenderer() {
     // STEP 1: Find matching templates
     const matchingTemplates = await findMatchingTemplates(tileX, tileY);
 
-    if (matchingTemplates.length === 0) {
+    if (matchingTemplates.length === 0 && !extensions?.inline(tileCoords).length) {
       return { blob: tileBlob };
     }
 
@@ -83,6 +84,8 @@ export function useTemplateRenderer() {
 
     const errorMap = createErrorMap();
     const progress = new Map();
+    const edges = [];
+    const dots = [];
     for (const { template, tileKey, coords } of matchingTemplates) {
       const chunk = await db.loadTile(template.id, tileKey);
       if (!chunk) continue;
@@ -92,6 +95,32 @@ export function useTemplateRenderer() {
         const layerCtx = layer.getContext('2d', { willReadFrequently: true });
         layerCtx.drawImage(bitmap, 0, 0);
         const image = layerCtx.getImageData(0, 0, layer.width, layer.height);
+        const edge = crosshairEdges(
+          settings,
+          {
+            coords,
+            disabledColors: template.disabledColors,
+            enhancedColors: template.enhancedColors,
+          },
+          image,
+          server,
+          drawMult
+        );
+        if (edge) edges.push(edge);
+        if (extensions?.needsInline()) {
+          const sample = new OffscreenCanvas(bitmap.width / drawMult, bitmap.height / drawMult);
+          const pixels = sample.getContext('2d', { willReadFrequently: true });
+          pixels.imageSmoothingEnabled = false;
+          pixels.drawImage(bitmap, 0, 0, sample.width, sample.height);
+          dots.push({
+            x: coords.pixelX,
+            y: coords.pixelY,
+            width: sample.width,
+            height: sample.height,
+            data: pixels.getImageData(0, 0, sample.width, sample.height).data,
+          });
+          sample.width = 0;
+        }
         const enhancement = createEnhancement(template, image, server, coords);
         const stats = progress.get(template.id) ?? createTileProgress();
         progress.set(template.id, stats);
@@ -107,8 +136,17 @@ export function useTemplateRenderer() {
       }
     }
 
+    const lines = extensions?.inline(tileCoords, edges);
+    if (lines?.length) {
+      const runs = crosshairRuns(lines, settings.crosshairOverArt, server, dots);
+      const { rgb, alpha } = settings.crosshairColor;
+      ctx.fillStyle = `rgba(${rgb.join(',')},${alpha / 255})`;
+      for (let i = 0; i < runs.length; i += 4) {
+        ctx.fillRect(runs[i], runs[i + 1], runs[i + 2], runs[i + 3]);
+      }
+    }
     errorMap?.draw(ctx);
-    return { blob: await canvas.convertToBlob({ type: 'image/png' }), progress };
+    return { blob: await canvas.convertToBlob({ type: 'image/png' }), progress, edges };
   }
 
   /**
@@ -123,7 +161,12 @@ export function useTemplateRenderer() {
     if (!templateStore.renderTemplates.length && !tileCache.paused.value) {
       return tileBlob;
     }
-    const { blob, progress } = await tileCache.processTile(tileBlob, tileCoords, renderTileCore);
+    const { blob, progress, edges } = await tileCache.processTile(
+      tileBlob,
+      tileCoords,
+      renderTileCore
+    );
+    if (edges) extensions?.setEdges(tileCoords, edges);
     templateStore.setTileProgress(tileCoords.join(','), progress);
     return blob;
   }

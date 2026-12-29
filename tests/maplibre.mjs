@@ -815,3 +815,43 @@ test('two disjoint templates repair one shared WebGL mask in board coordinates',
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
+
+for (const renderer of ['canvas', 'webgl', 'composite']) {
+  test(`extended crosshairs continue across both tile axes without extra surfaces (${renderer})`, async (t) => {
+    const page = await extension(t);
+    const board = await png(page, 1000, 1000, null, [[999, 0, 'white']]);
+    await mockTiles(page, board);
+    if (renderer === 'composite') await applyRendering(page, 'composite');
+    await installMap(page, renderer);
+    await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 0, 0]);
+    await openUsedColors(page);
+    await page.locator('#bm-color-list').getByRole('checkbox').check();
+    for (const above of [false, true]) {
+      await page.locator('#bm-button-settings-direct').click();
+      const dialog = page.getByRole('dialog', { name: 'Settings' });
+      await dialog.locator('#bm-crosshair-size').check();
+      await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('96');
+      await dialog.locator('#bm-crosshair-over-art').setChecked(above);
+      await dialog.getByText('Apply Settings').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction((above) => {
+        const map = window.mmmap;
+        if (!map.getLayer('mm-template-crosshairs')) return false;
+        const c = map.getCanvas();
+        const gl = c.getContext('webgl2');
+        const p = new Uint8Array(4);
+        function red(x, y) {
+          gl.readPixels(c.width / 2 + x, c.height / 2 - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+          return p[0] > 245 && p[1] < 10 && p[2] < 10;
+        }
+        return red(-95, 1) && red(1, -95) && red(97, 1) && red(1, 97)
+          && !red(-96, 1) && !red(98, 1) && !red(1, 1) && red(-2, 1) === above;
+      }, above);
+      assert.equal(await page.evaluate(() => window.canvasIds().length), renderer === 'canvas' ? 1 : 0);
+    }
+    await page.locator('#bm-color-list').getByRole('checkbox').uncheck();
+    await page.waitForFunction(() => !window.mmmap.getLayer('mm-template-crosshairs'));
+    assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+    await page.evaluate(() => window.mmmap.remove());
+  });
+}

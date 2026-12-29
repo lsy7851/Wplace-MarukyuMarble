@@ -34,8 +34,8 @@ export function useApiMessages() {
   const userStore = useUserStore();
   const coordStore = useCoordinateStore();
   const serverStore = useServerStore();
-  const renderer = useTemplateRenderer();
   const canvas = useMapLibreRenderer();
+  const renderer = useTemplateRenderer(canvas.extensions);
   const settings = useSettingsStore();
   const displayed = useDisplayedTemplates();
   let mounted = false;

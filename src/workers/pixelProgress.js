@@ -128,9 +128,10 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ type: 'samples', id, entries }, sampleBuffers(entries));
       return;
     }
-    const { progress, patches } = await measure(data);
+    const { progress, patches, edges } = await measure(data);
     const transfers = patches?.map(({ image }) => image.data.buffer) ?? [];
-    self.postMessage({ id, progress, patches }, transfers);
+    for (const edge of edges) transfers.push(edge.buffer);
+    self.postMessage({ id, progress, patches, edges }, transfers);
   } catch {
     self.postMessage({ id, failed: true });
   }

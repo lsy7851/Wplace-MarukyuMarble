@@ -8,12 +8,12 @@ import {
   tileOffset,
 } from '@/composables/rendering/templateShader.js';
 
-function link(gl) {
+export function linkProgram(gl, vertex, fragment) {
   const program = gl.createProgram();
   try {
     for (const [type, source] of [
-      [gl.VERTEX_SHADER, vertexShader],
-      [gl.FRAGMENT_SHADER, fragmentShader],
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
     ]) {
       const shader = gl.createShader(type);
       try {
@@ -57,7 +57,7 @@ export function applyMask(entry, patches) {
 }
 
 export function createProgram(gl) {
-  const program = link(gl);
+  const program = linkProgram(gl, vertexShader, fragmentShader);
   const uniforms = {};
   for (const name of [
     'clip',

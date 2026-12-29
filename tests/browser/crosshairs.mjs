@@ -115,3 +115,46 @@ test('ordinary extended arms can cross artwork without changing the template dot
   await page.locator('#bm-color-list').getByText('Black', { exact: true }).waitFor();
   assert.deepEqual(await sample(), [black, red, red, blank]);
 });
+
+test('composite-only hosts extend a one-pixel template into subsequent neighboring tiles', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await upload(page, await png(page, 1, 1, 'black'), [32, 33, 999, 999]);
+  await openUsedColors(page);
+  await page.locator('#bm-color-list').getByRole('checkbox').check();
+  await page.locator('#bm-button-settings-direct').click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.locator('#bm-crosshair-size').check();
+  await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('96');
+  await dialog.getByText('Apply Settings').click();
+  await dialog.waitFor({ state: 'hidden' });
+  const red = [255, 0, 0, 255];
+  const empty = [0, 0, 0, 0];
+  assert.deepEqual(
+    (
+      await tile(page, 32, 33, [
+        [2902, 2998],
+        [2901, 2998],
+      ])
+    ).samples,
+    [red, empty]
+  );
+  assert.deepEqual(
+    (
+      await tile(page, 33, 33, [
+        [94, 2998],
+        [95, 2998],
+      ])
+    ).samples,
+    [red, empty]
+  );
+  assert.deepEqual(
+    (
+      await tile(page, 32, 34, [
+        [2998, 94],
+        [2998, 95],
+      ])
+    ).samples,
+    [red, empty]
+  );
+});
