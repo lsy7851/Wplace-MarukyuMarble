@@ -223,3 +223,51 @@ test('a hollow locator waits for arrival, follows the pixel and releases its map
     );
   }
 });
+
+test('OpenURL restores the locator once at the destination pixel center', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 7, 9]);
+  await tile(page, 1024, 1024);
+  await page.locator('#bm-button-settings-direct').click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByText('OpenURL', { exact: true }).click();
+  await settings.getByText('Apply Settings').click();
+  await settings.waitFor({ state: 'hidden' });
+  const { lat, lng } = tileToLatLng(1024, 1024, 7.5, 9.5);
+  const target = `https://wplace.live/?lat=${lat}&lng=${lng}&zoom=19.5`;
+  await page.route(target, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><body style="margin:0"><canvas width="900" height="600"></canvas></body>',
+    })
+  );
+  await page.locator('#bm-button-missing-pixels').click();
+  await Promise.all([
+    page.waitForURL(target),
+    page.getByRole('dialog').getByTitle('Go to pixel 7, 9').click(),
+  ]);
+  async function ready() {
+    await page.locator('#bm-overlay').waitFor();
+    await page.evaluate(() => {
+      window.mmmap = {
+        on() {},
+        off() {},
+        getCanvas: () => document.querySelector('canvas'),
+        project: () => ({ x: 540, y: 220 }),
+      };
+      window.postMessage({ source: 'marukyu-marble-main', type: 'MAP_READY' }, '*');
+    });
+  }
+  await ready();
+  const ring = page.locator('#bm-pixel-locator');
+  await ring.waitFor();
+  assert.equal(await ring.getAttribute('data-kind'), 'missing');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('mmPixelLocator')), null);
+  await page.reload();
+  await ready();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
+  assert.equal(await ring.count(), 0);
+});
