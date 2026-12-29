@@ -9,33 +9,36 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, inject, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { useElementSize, useMediaQuery } from '@vueuse/core';
 import FloatingPanel from '@/components/common/FloatingPanel.vue';
-import * as icons from '@@/old-src/icons.js';
-import DragBar from './overlay/DragBar.vue';
-import Title from './overlay/Title.vue';
-import UserInfo from './overlay/UserInfo.vue';
-import Header from './overlay/Header.vue';
-import ColorMenu from './overlay/ColorMenu.vue';
-import CoordinatesInput from './overlay/CoordinatesInput.vue';
-import TemplateButtons from './overlay/TemplateButtons.vue';
+import Title from '@/components/overlay/Title.vue';
+import WorkspaceTabs from '@/components/overlay/WorkspaceTabs.vue';
+import TemplatesPanel from '@/components/overlay/TemplatesPanel.vue';
+import PlacesPanel from '@/components/overlay/PlacesPanel.vue';
 import TopProgressBar from '@/components/overlay/TopProgressBar.vue';
-import { useTemplateStore } from '@/stores/templateStore.js';
-import MiniProgressTracker from './overlay/MiniProgressTracker.vue';
-import StatusDisplay from './overlay/StatusDisplay.vue';
-import ActionButtons from './overlay/ActionButtons.vue';
-import FavoritesModal from './modals/FavoritesModal.vue';
-import SettingsModal from './modals/SettingsModal.vue';
+import MiniProgressTracker from '@/components/overlay/MiniProgressTracker.vue';
+import IconButton from '@/components/common/IconButton.vue';
+import { useStatusStore } from '@/stores/statusStore.js';
+import ActionButtons from '@/components/overlay/ActionButtons.vue';
+import SettingsModal from '@/components/modals/SettingsModal.vue';
 import PixelLocationsModal from '@/components/modals/PixelLocationsModal.vue';
+import ColorFilterModal from '@/components/modals/ColorFilterModal.vue';
+import CompactColorList from '@/components/modals/CompactColorList.vue';
+import { useTemplateStore } from '@/stores/templateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
 
+const overlayRoot = inject('overlayRoot');
+const status = useStatusStore();
+const active = ref('Work');
+const body = useTemplateRef('body');
+const coarse = useMediaQuery('(pointer: coarse)');
+const showColors = ref(false);
+const pinned = ref(false);
 const narrowScreen = useMediaQuery('(max-width: 480px)');
 const minimized = ref(false);
-const version = '0.91.2';
 const showSettingsModal = ref(false);
-const showFavorites = ref(false);
 const showLocations = ref(false);
 const pixelKind = ref('wrong');
 
@@ -44,7 +47,6 @@ function openPixelLocations(kind) {
   showLocations.value = true;
 }
 
-// Settings store
 const settingsStore = useSettingsStore();
 const templates = useTemplateStore();
 const topBar = useTemplateRef('topBar');
@@ -55,17 +57,35 @@ const barArea = computed(() => {
   return spaceFor((viewport.width.value - width) / 2, width);
 });
 // Leave room for the overlay handle when a tall palette fills a short screen.
-const barFits = computed(() => barArea.value.bottom - barArea.value.top >= topSize.height.value + 72);
-const showTopBar = computed(() => settingsStore.topBarEnabled && templates.templates.length > 0);
-const topSpace = computed(() => showTopBar.value && barFits.value
-  ? { width: topSize.width.value, height: topSize.height.value, top: barArea.value.top }
-  : null);
+const barFits = computed(
+  () => barArea.value.bottom - barArea.value.top >= topSize.height.value + 72
+);
+const showTopBar = computed(
+  () => settingsStore.topBarEnabled && templates.enabledTemplates.length > 0
+);
+const topSpace = computed(() =>
+  showTopBar.value && barFits.value
+    ? { width: topSize.width.value, height: topSize.height.value, top: barArea.value.top }
+    : null
+);
 
-// Visibility settings from store
-const showTemplateHeader = computed(() => settingsStore.showTemplateHeader);
+watchEffect(() => {
+  overlayRoot.dataset.input = settingsStore.mobileMode || coarse.value ? 'touch' : 'regular';
+});
 
-// Mobile mode from store
-const mobileMode = computed(() => settingsStore.mobileMode);
+watch(
+  [active, minimized],
+  () => {
+    body.value.scrollTop = 0;
+  },
+  { flush: 'post' }
+);
+
+async function switchTab(tab) {
+  active.value = tab;
+  await nextTick();
+  overlayRoot.querySelector('#bm-tab-' + tab)?.focus({ preventScroll: true });
+}
 </script>
 
 <template>
@@ -73,54 +93,90 @@ const mobileMode = computed(() => settingsStore.mobileMode);
     v-if="showTopBar"
     ref="topBar"
     :class="{ invisible: !barFits }"
-    :style="{ marginTop: `${barArea.top}px` }" />
+    :style="{ marginTop: `${barArea.top}px` }"
+  />
   <FloatingPanel
     id="bm-overlay"
     avoid-palette
     :top-bar="topSpace"
     :full-drag="settingsStore.dragMode"
     :initial-position="{ x: narrowScreen ? 8 : 80, y: 10 }"
-    class="z-9000 bg-linear-to-br from-mm-bg-darkest to-mm-bg-dark rounded-2xl border border-mm-bg-border shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05)] backdrop-blur-lg"
-    :class="minimized ? 'w-[72px] p-1.5' : 'w-80 p-2'">
-    <div id="bm-contain-header" class="shrink-0" :class="{ 'cursor-grab touch-none select-none': settingsStore.dragMode }">
-      <DragBar :minimized="minimized" />
-      <Title v-model:minimized="minimized" />
-    </div>
-
-    <div id="bm-overlay-body" class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain">
-      <Header
-        v-if="settingsStore.showInformationHeader"
-        :class="{ 'hidden!': minimized }"
-        :icons="icons.informationIcon"
-        headerText="Information" />
-      <UserInfo :class="{ 'hidden!': minimized }" />
-      <Header
-        v-if="showTemplateHeader"
-        :class="{ 'hidden!': minimized }"
-        :icons="icons.templateIcon"
-        headerText="Template" />
-      <div id="bm-contain-automation">
-        <CoordinatesInput :class="{ 'hidden!': minimized }" />
-        <ColorMenu :minimized="minimized" @request-maximize="minimized = false" />
-        <TemplateButtons
-          :minimized="minimized"
-          :icons="icons"
-          @open-settings="showSettingsModal = true" />
-        <MiniProgressTracker :minimized="minimized" />
-        <StatusDisplay :class="{ 'hidden!': minimized }" :version="version" />
+    class="mm-panel z-9000"
+    :class="minimized ? 'w-[72px]' : active === 'Work' ? 'w-mm-panel' : 'w-mm-detail'"
+  >
+    <Title v-model:minimized="minimized" @settings="showSettingsModal = true" />
+    <WorkspaceTabs v-show="!minimized" v-model="active" />
+    <div
+      id="bm-overlay-body"
+      ref="body"
+      class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain"
+      :class="minimized ? 'p-1.5' : 'p-4 max-[355px]:p-3'"
+    >
+      <div
+        v-if="status.error && !minimized"
+        id="bm-error-notice"
+        class="mb-3 flex items-start gap-1 rounded-mm-medium bg-mm-error-bg p-1.5 text-mm-error"
+      >
+        <p role="alert" class="min-w-0 flex-1 p-1.5 text-mm-label wrap-anywhere">
+          {{ status.error }}
+        </p>
+        <IconButton icon="cross" title="Dismiss error" @click="status.clearError()" />
       </div>
+      <section
+        v-show="active === 'Work' || minimized"
+        id="bm-pane-Work"
+        :role="minimized ? undefined : 'tabpanel'"
+        aria-labelledby="bm-tab-Work"
+        class="flex flex-col"
+        :class="minimized ? 'items-center gap-1' : 'gap-3'"
+      >
+        <MiniProgressTracker
+          :minimized="minimized"
+          @templates="switchTab('Templates')"
+          @colors="showColors = true"
+        />
+        <ActionButtons
+          :minimized="minimized"
+          :pinned="pinned"
+          @pin="pinned = !pinned"
+          @open-pixels="openPixelLocations"
+          @colors="showColors = true"
+        />
+      </section>
+      <section
+        v-show="!minimized && active === 'Templates'"
+        id="bm-pane-Templates"
+        role="tabpanel"
+        aria-labelledby="bm-tab-Templates"
+      >
+        <TemplatesPanel :active="active === 'Templates' && !minimized" @work="switchTab('Work')" />
+      </section>
+      <section
+        v-show="!minimized && active === 'Places'"
+        id="bm-pane-Places"
+        role="tabpanel"
+        aria-labelledby="bm-tab-Places"
+      >
+        <PlacesPanel
+          :active="active === 'Places'"
+          :mobile-mode="settingsStore.mobileMode"
+          @work="switchTab('Work')"
+        />
+      </section>
     </div>
-
-    <ActionButtons
-      :minimized="minimized"
-      :icons="icons"
-      :version="version"
-      @open-settings="showSettingsModal = true"
-      @open-favorites="showFavorites = true"
-      @open-pixels="openPixelLocations" />
   </FloatingPanel>
 
-  <FavoritesModal v-model="showFavorites" :mobile-mode="mobileMode" />
-  <SettingsModal v-model="showSettingsModal" :mobile-mode="mobileMode" />
-  <PixelLocationsModal v-model="showLocations" :kind="pixelKind" :mobile-mode="mobileMode" />
+  <ColorFilterModal
+    v-model="showColors"
+    :compact-open="pinned"
+    @toggle-compact-list="pinned = !pinned"
+    @open-settings="showSettingsModal = true"
+  />
+  <CompactColorList v-model="pinned" />
+  <SettingsModal v-model="showSettingsModal" :mobile-mode="settingsStore.mobileMode" />
+  <PixelLocationsModal
+    v-model="showLocations"
+    :kind="pixelKind"
+    :mobile-mode="settingsStore.mobileMode"
+  />
 </template>

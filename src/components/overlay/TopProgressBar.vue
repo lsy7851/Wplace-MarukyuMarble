@@ -22,10 +22,10 @@ const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
     aria-label="Template progress"
     :aria-valuenow="progress.percentage"
     :aria-valuetext="`${progress.totalPainted} of ${progress.totalRequired} pixels`"
-    class="pointer-events-none fixed top-[5px] left-1/2 z-9001 flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 rounded-xl border border-mm-bg-muted bg-linear-to-br from-mm-bg-dark to-mm-bg-medium px-5 py-2 font-sans text-sm font-semibold tabular-nums shadow-lg select-none max-[450px]:gap-x-2 max-[450px]:px-3 max-[450px]:py-1.5 max-[450px]:text-xs">
-    <span class="text-blue-400">{{ formatNumber(progress.totalPainted) }}</span>
-    <span class="text-mm-text-secondary">/</span>
-    <span class="text-mm-text-muted">{{ formatNumber(progress.totalRequired) }}</span>
-    <span class="text-amber-400">• {{ progress.percentage.toFixed(2) }}%</span>
+    class="mm-panel pointer-events-none fixed top-[5px] left-1/2 z-9001 flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 px-4 py-2 text-mm-label tabular-nums select-none max-[450px]:px-3 max-[450px]:py-1.5">
+    <span class="text-mm-info">{{ formatNumber(progress.totalPainted) }}</span>
+    <span class="text-mm-secondary">/</span>
+    <span class="text-mm-secondary">{{ formatNumber(progress.totalRequired) }}</span>
+    <span class="text-mm-text">• {{ progress.percentage.toFixed(2) }}%</span>
   </div>
 </template>
