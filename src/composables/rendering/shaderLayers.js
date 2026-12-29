@@ -132,7 +132,7 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
     entry.timer = setTimeout(() => fallback(new Error('Template decode timeout')), DECODE_TIMEOUT);
     try {
       const single = tile.chunks.length === 1 && tile.chunks[0];
-      const cached = single && cacheEnabled() && db.loadTexture(single.id, single.key);
+      const cached = single && !single.crop && cacheEnabled() && db.loadTexture(single.id, single.key);
       const chunks = await Promise.all(
         tile.chunks.map(async (chunk) => ({
           blob: await readChunk(db, tile, chunk),
@@ -159,7 +159,7 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
               incompatible.add(tile);
               update(visible, before);
             } else {
-              if (single && !data.cached && cacheEnabled()) {
+              if (single && !single.crop && !data.cached && cacheEnabled()) {
                 void db.storeTexture(single.id, single.key, packTexture(data));
               }
               if (entry.finishSample) {

@@ -11,6 +11,7 @@
 
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { measureArea, workAreaView } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
@@ -25,7 +26,9 @@ export const useTemplateStore = defineStore('template', () => {
   const db = useIndexedDB();
   const { refreshTiles } = useTileRefresh();
   const status = useStatusStore();
-  const enabledTemplates = computed(() => templates.value.filter((template) => template.enabled));
+  const enabledTemplates = computed(() =>
+    templates.value.filter((template) => template.enabled).map(workAreaView)
+  );
   // A temporary look at the board does not edit saved activation or replace
   // the tracked set. Keep the last observations available while hidden.
   const overlayHidden = ref(false);
@@ -118,6 +121,27 @@ export const useTemplateStore = defineStore('template', () => {
     libraryChanged();
   }
 
+  async function saveWorkArea(id, rect) {
+    const template = templates.value.find((t) => t.id === id);
+    if (!template) throw new Error('This template no longer exists.');
+    const saved = template.workArea;
+    let workArea = null;
+    if (rect && saved && ['x', 'y', 'width', 'height'].every((key) => rect[key] === saved[key])) {
+      workArea = { ...saved, colorPalette: { ...saved.colorPalette }, enabled: rect.enabled !== false };
+    } else if (rect) {
+      workArea = await measureArea(template, rect, (key) => db.loadTile(id, key));
+    }
+    const changes = { workArea, updatedAt: new Date().toISOString() };
+    await db.updateTemplates([{ id, changes }]);
+    Object.assign(template, changes);
+    // Edits to one area must not discard observations of other templates.
+    for (const [key, layers] of tileProgress.value) {
+      layers.delete(id);
+      if (!layers.size) tileProgress.value.delete(key);
+    }
+    if (template.enabled) refreshTiles({ overlayOnly: true });
+  }
+
   async function renameTemplateById(id, displayName) {
     const template = templates.value.find((t) => t.id === id);
     if (!template) return;
@@ -131,7 +155,8 @@ export const useTemplateStore = defineStore('template', () => {
   // so the most recent successful snapshot is the rollback point on failure.
   const colorWrites = new WeakMap();
   async function updateTemplateColors(targets, edit) {
-    const updates = targets.map((template) => {
+    const updates = targets.map((view) => {
+      const template = view.original ?? view;
       const { disabledColors, enhancedColors, updatedAt } = template;
       let writes = colorWrites.get(template);
       if (!writes) {
@@ -195,6 +220,7 @@ export const useTemplateStore = defineStore('template', () => {
     addTemplates,
     deleteTemplates,
     renameTemplateById,
+    saveWorkArea,
     updateTemplateState,
     setTemplatesEnabled,
     updateTemplateColors,

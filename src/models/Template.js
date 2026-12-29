@@ -27,6 +27,7 @@ export class Template {
     this.imageWidth = config.imageWidth;
     this.imageHeight = config.imageHeight;
     this.thumbnail = config.thumbnail || null;
+    this.workArea = config.workArea ?? null;
     this.pixelCount = config.pixelCount || 0;    // Total pixels
     this.validPixelCount = config.validPixelCount || 0;    // Non-transparent
     this.transparentPixelCount = config.transparentPixelCount || 0;
@@ -63,6 +64,7 @@ export class Template {
       imageWidth: this.imageWidth,
       imageHeight: this.imageHeight,
       thumbnail: this.thumbnail,
+      workArea: this.workArea,
       pixelCount: this.pixelCount,
       validPixelCount: this.validPixelCount,
       transparentPixelCount: this.transparentPixelCount,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { renderChunk } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
@@ -28,7 +29,9 @@ export async function indexTemplateTiles(db, templates, settings) {
     // Copy Vue collections once. A board job must use a single settings revision.
     const filters = { disabledColors: [...disabledColors], enhancedColors: [...enhancedColors] };
     for (const key of keys[i]) {
-      const coords = Template.parseTileKey(key);
+      const part = renderChunk(templates[i], key);
+      if (!part) continue;
+      const { coords } = part;
       const { tileX: x, tileY: y } = coords;
       const name = `${x},${y}`;
       if (!tiles.has(name)) {
@@ -38,7 +41,7 @@ export async function indexTemplateTiles(db, templates, settings) {
       }
       // Preserve the library's paint order, including overlapping templates.
       const tile = tiles.get(name);
-      tile.chunks.push({ id, key, coords, ...filters });
+      tile.chunks.push({ id, ...part, ...filters });
     }
   });
   for (const tile of tiles.values()) tile.effects = tileEffects(tile, settings);

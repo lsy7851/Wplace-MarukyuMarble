@@ -8,6 +8,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { decodeChunk, renderChunk } from '@/utils/workArea.js';
 import { Template } from '@/models/Template';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateStore } from '@/stores/templateStore';
@@ -86,10 +87,10 @@ export function useTemplateRenderer(extensions) {
     const progress = new Map();
     const edges = [];
     const dots = [];
-    for (const { template, tileKey, coords } of matchingTemplates) {
-      const chunk = await db.loadTile(template.id, tileKey);
+    for (const { template, key, coords, crop } of matchingTemplates) {
+      const chunk = await db.loadTile(template.id, key);
       if (!chunk) continue;
-      const bitmap = await createImageBitmap(chunk);
+      const bitmap = await decodeChunk(chunk, crop);
       try {
         const layer = new OffscreenCanvas(bitmap.width, bitmap.height);
         const layerCtx = layer.getContext('2d', { willReadFrequently: true });
@@ -181,7 +182,8 @@ export function useTemplateRenderer(extensions) {
     for (const template of templateStore.renderTemplates) {
       const keys = await db.getTemplateTileKeys(template.id, prefix);
       for (const tileKey of keys) {
-        matching.push({ template, tileKey, coords: Template.parseTileKey(tileKey) });
+        const part = renderChunk(template, tileKey);
+        if (part) matching.push({ template, ...part });
       }
     }
 

@@ -9,6 +9,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { workAreaView } from '@/utils/workArea.js';
 import {
   buildWplaceUrl,
   isValidLatLng,
@@ -69,7 +70,8 @@ export function useNavigation() {
     status.handleDisplayStatus(`Navigating to tile ${tx},${ty} • pixel ${px},${py}.`);
   }
 
-  async function flyToTemplate(template) {
+  async function flyToTemplate(source) {
+    const template = workAreaView(source);
     const [tileX, tileY, pixelX, pixelY] = template.coords;
     coordinates.setInputCoords({ tileX, tileY, pixelX, pixelY });
     await flyToCoordinates(template.coords);
