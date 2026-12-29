@@ -21,6 +21,7 @@ import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 import { Template } from '@/models/Template.js';
 import { numberToEncoded } from '@/utils/encoding.js';
+import TemplateSyncModal from '@/components/modals/TemplateSyncModal.vue';
 import WorkAreaModal from '@/components/modals/WorkAreaModal.vue';
 import ManageTemplatesModal from '@/components/modals/ManageTemplatesModal.vue';
 import ImportTemplatesModal from '@/components/modals/ImportTemplatesModal.vue';
@@ -47,6 +48,7 @@ const creating = ref(false);
 const progress = ref(0);
 const showManageModal = ref(false);
 const areaTemplate = ref(null);
+const showSync = ref(false);
 
 const handleUploadClick = () => {
   fileInputRef.value?.click();
@@ -322,6 +324,9 @@ const handleColorConverter = () => {
         >
           <MarbleIcon name="more" /> Manage
         </BaseButton>
+        <BaseButton id="bm-button-sync" variant="quiet" compact @click="showSync = true">
+          Sync
+        </BaseButton>
         <BaseButton
           id="bm-button-convert"
           variant="quiet"
@@ -333,6 +338,7 @@ const handleColorConverter = () => {
       </div>
     </template>
 
+    <TemplateSyncModal v-model="showSync" />
     <WorkAreaModal v-if="areaTemplate" :template="areaTemplate" @close="areaTemplate = null" />
     <ManageTemplatesModal v-model="showManageModal" @visit="emit('work')" />
     <ImportTemplatesModal v-model="showImport" @imported="emit('work')" />

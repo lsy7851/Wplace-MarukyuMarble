@@ -28,6 +28,15 @@ Settings and favorites use the browser’s extension sync storage.
 
 JSON backups include the full original dots and any saved work areas. Files without `formatVersion` are treated as version 1 (Skirk-compatible), including files with a legacy `schemaVersion`. New exports use `formatVersion: 2`. Older backups need no conversion. Unknown versions are rejected before the library changes.
 
+## Syncing your templates
+
+**Templates → Sync** compares this device with one shared copy. Choose the same method on both devices. Review the proposed changes and choose **Apply sync**. Wait for the browser or folder to finish syncing before repeating on the other device. The extension does not run a background uploader.
+
+- **Browser sync** uses your browser account's extension storage. It reserves at most 60,000 encoded characters for the compressed library so that settings can still fit. If sync is disabled in your browser the snapshot stays on this device. A quota error leaves the local library intact.
+- **Shared file** works in browsers with a writable file picker. Create a new file in a private synced folder, then open that file on the other device. Keep it separate from ordinary JSON exports. The extension only uses the file you choose during that review.
+
+The shared copy contains images, names, coordinates, activation, filters and saved areas. It is not a private vault. Use a trusted account or folder. Local progress observations stay on each device. If both edits differ, both copies are kept. Deleted templates are restored by default. Uncheck **Restore deleted templates on both sides** and confirm to apply the listed deletions. Avoid simultaneous writes from two devices. Keep an independent JSON backup.
+
 ## Moving from Skirk
 
 - **Templates** — Export JSON from Skirk, then choose **Templates → Import JSON** and drop the file or select it. If a site backup exists, **Import local Skirk backup** can copy it directly. Imports add copies, so use one route per library.
