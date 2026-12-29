@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { tab, openManager, openImport } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, tile, upload, downloadFile, importFile } from '../extension.mjs';
@@ -29,8 +30,8 @@ test('a Blue Marble file round trips through the actual browser download with it
   await mockTiles(page, await png(page, 1000, 1000, null));
   await importFile(page, original);
   await page.reload();
-  await page.locator('#bm-button-manage').click();
-  await page.getByText('바다', { exact: true }).waitFor();
+  await openManager(page);
+  await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('바다', { exact: true }).waitFor();
   const file = await downloadFile(page, page.getByTitle('Export this template as JSON'));
   assert.equal(file.name, '바다.json');
   const archive = JSON.parse(file.buffer.toString());
@@ -46,10 +47,11 @@ test('a Blue Marble file round trips through the actual browser download with it
   assert.match(entry.thumbnail, /^data:image\/png;base64,/);
   page.once('dialog', (d) => d.accept());
   await page.getByTitle('Delete this template').click();
-  await page.getByText('바다', { exact: true }).waitFor({ state: 'hidden' });
+  await page.getByRole('dialog', { name: 'Manage Templates' }).waitFor({ state: 'hidden' });
   await importFile(page, archive);
   assert.deepEqual((await tile(page, 3, 4, [[2998, 1]])).samples, [[0, 0, 0, 255]]);
   assert.deepEqual((await tile(page, 4, 4, [[1, 1]])).samples, [[0, 0, 0, 0]]);
+  await tab(page, 'Work');
   await page.locator('#bm-button-color-filter').click();
   const panel = page.locator('#bm-color-filter-overlay');
   assert.equal(
@@ -71,7 +73,7 @@ test('drag and drop handles legacy PNG URLs and merges conflicting sort keys wit
     '0 !': { name: 'Legacy', enabled: false, tiles: { '2,3,0,0': pngUrl } },
     '0 v': source,
   };
-  await page.locator('#bm-button-import').click();
+  await openImport(page);
   const panel = page.getByRole('dialog', { name: 'Import Templates' });
   await panel.locator('#bm-import-drop').evaluate((button, json) => {
     const dataTransfer = new DataTransfer();
@@ -86,9 +88,9 @@ test('drag and drop handles legacy PNG URLs and merges conflicting sort keys wit
   old.templates['7 $Z'].name = 'Old fork';
   await importFile(page, old);
   await page.reload();
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   for (const name of ['fixture', 'Legacy', '바다', 'Old fork'])
-    await page.getByText(name, { exact: true }).waitFor();
+    await page.getByRole('dialog', { name: 'Manage Templates' }).getByText(name, { exact: true }).waitFor();
   assert.equal(await page.getByText('Disabled', { exact: true }).count(), 1);
   const file = await downloadFile(page, page.getByTitle('Export this template as JSON').nth(1));
   const record = JSON.parse(file.buffer.toString()).templates['1 !'];
@@ -105,7 +107,7 @@ test('malformed archives do not commit partial templates and the dialog remains 
     coords: '1,2,3,4',
     tiles: { '0001,0002,003,004': 'YWJj' },
   };
-  await page.locator('#bm-button-import').click();
+  await openImport(page);
   const panel = page.getByRole('dialog', { name: 'Import Templates' });
   const file = panel.locator('#bm-import-file');
   const select = async (text) =>
@@ -120,10 +122,10 @@ test('malformed archives do not commit partial templates and the dialog remains 
   await panel.getByText(/Bad tile.*PNG tile/).waitFor();
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.reload();
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   await page.getByRole('dialog', { name: 'Manage Templates' }).waitFor();
   assert.equal(await page.getByTitle('Export this template as JSON').count(), 0);
-  assert.equal(await page.getByText('바다', { exact: true }).count(), 0);
+  assert.equal(await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('바다', { exact: true }).count(), 0);
 });
 
 test('missing interior tiles reject the entire file and local backup before saving', async (t) => {
@@ -140,7 +142,7 @@ test('missing interior tiles reject the entire file and local backup before savi
   };
   const json = JSON.stringify(data);
   await page.evaluate((text) => localStorage.setItem('bmTemplates', text), json);
-  await page.locator('#bm-button-import').click();
+  await openImport(page);
   const dialog = page.getByRole('dialog', { name: 'Import Templates' });
   await dialog.locator('#bm-import-file').setInputFiles({
     name: 'line.json',
@@ -151,14 +153,14 @@ test('missing interior tiles reject the entire file and local backup before savi
   await error.waitFor();
   await dialog.getByRole('button', { name: 'Close' }).click();
   await dialog.waitFor({ state: 'hidden' });
-  await page.locator('#bm-button-import').click();
+  await openImport(page);
   page.once('dialog', (d) => d.accept());
   await dialog.getByRole('button', { name: 'Import local Skirk backup' }).click();
   await error.waitFor();
   await page.reload();
   assert.equal(await page.evaluate(() => localStorage.getItem('bmTemplates')), json);
-  await page.locator('#bm-button-manage').click();
-  await page.getByText('fixture', { exact: true }).waitFor();
+  await openManager(page);
+  await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('fixture', { exact: true }).waitFor();
   assert.equal(await page.getByTitle('Export this template as JSON').count(), 1);
 });
 
@@ -170,7 +172,7 @@ test('import checks exact tile geometry but accepts reordered, transparent legac
   const middle = (await png(page, 3000, 3, null)).toString('base64');
   const tiles = { '5,4,0,0': right, '3,4,999,0': left, '4,4,0,0': middle };
   record.pixelCount = 1002;
-  await page.locator('#bm-button-import').click();
+  await openImport(page);
   const dialog = page.getByRole('dialog', { name: 'Import Templates' });
   const select = async (chunks) => {
     record.tiles = chunks;
@@ -203,7 +205,7 @@ test('import checks exact tile geometry but accepts reordered, transparent legac
   await select(tiles);
   await dialog.waitFor({ state: 'hidden' });
   await page.reload();
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   const file = await downloadFile(page, page.getByTitle('Export this template as JSON'));
   const restored = JSON.parse(file.buffer.toString()).templates['7 $Z'];
   assert.deepEqual(
@@ -219,16 +221,16 @@ test('local Skirk backups are opt-in, additive and stay intact after single and 
   await upload(page, await png(page, 1, 1, 'black'), [10, 11, 0, 0]);
   const source = await sample(page);
   const json = JSON.stringify(source);
-  const open = page.locator('#bm-button-import');
+  const open = () => openImport(page);
   const dialog = page.getByRole('dialog', { name: 'Import Templates' });
   const copy = dialog.getByRole('button', { name: 'Import local Skirk backup' });
-  await open.click();
+  await open();
   await dialog.waitFor();
   assert.equal(await copy.count(), 0);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await dialog.waitFor({ state: 'hidden' });
   await page.evaluate((text) => localStorage.setItem('bmTemplates', text), json);
-  await open.click();
+  await open();
   page.once('dialog', (d) => d.dismiss());
   await copy.click();
   assert.ok(await dialog.isVisible());
@@ -244,7 +246,7 @@ test('local Skirk backups are opt-in, additive and stay intact after single and 
     localStorage.setItem('bmTemplates_part_0', text.slice(0, 180));
     localStorage.setItem('bmTemplates_part_1', text.slice(180));
   }, other);
-  await open.click();
+  await open();
   page.once('dialog', (d) => d.accept());
   await copy.click();
   await dialog.waitFor({ state: 'hidden' });
@@ -253,9 +255,9 @@ test('local Skirk backups are opt-in, additive and stay intact after single and 
     await page.evaluate(() => localStorage.bmTemplates_part_0 + localStorage.bmTemplates_part_1),
     other
   );
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   for (const name of ['fixture', '바다', 'Fragmented'])
-    await page.getByText(name, { exact: true }).waitFor();
+    await page.getByRole('dialog', { name: 'Manage Templates' }).getByText(name, { exact: true }).waitFor();
   assert.equal(await page.getByTitle('Delete this template').count(), 3);
 });
 
@@ -266,7 +268,7 @@ test('missing or unreadable Skirk backup parts do not overwrite the active libra
     localStorage.setItem('bmTemplates_chunkCount', '2');
     localStorage.setItem('bmTemplates_part_0', '{}');
   });
-  await page.locator('#bm-button-import').click();
+  await openImport(page);
   const dialog = page.getByRole('dialog', { name: 'Import Templates' });
   const copy = dialog.getByRole('button', { name: 'Import local Skirk backup' });
   await copy.click();
@@ -279,7 +281,7 @@ test('missing or unreadable Skirk backup parts do not overwrite the active libra
   await dialog.getByText(/Could not read/).waitFor();
   await dialog.getByRole('button', { name: 'Close' }).click();
   await page.reload();
-  await page.locator('#bm-button-manage').click();
-  await page.getByText('fixture', { exact: true }).waitFor();
+  await openManager(page);
+  await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('fixture', { exact: true }).waitFor();
   assert.equal(await page.getByTitle('Delete this template').count(), 1);
 });

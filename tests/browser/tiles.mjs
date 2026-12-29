@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openManager } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
@@ -14,8 +15,8 @@ test('a template crossing a tile boundary survives a reload', async t => {
   });
   assert.equal((await tile(page, 103, 201)).width, 1000);
   await page.reload();
-  await page.locator('#bm-button-manage').click();
-  await page.getByText('fixture', { exact: true }).waitFor();
+  await openManager(page);
+  await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('fixture', { exact: true }).waitFor();
   assert.deepEqual(await tile(page, 102, 201, [[1, 1], [4, 1]]), {
     width: 3000, samples: [black, white],
   });

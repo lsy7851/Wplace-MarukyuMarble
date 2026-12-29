@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
+import { tab } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extension } from '../extension.mjs';
+import { extension, png } from '../extension.mjs';
 
 const key = 'bm-location-favorites';
 const saved = (page) =>
@@ -9,12 +10,7 @@ const saved = (page) =>
 const dialog = (page, name) => page.getByRole('dialog', { name, exact: true });
 const button = (node, name) => node.getByRole('button', { name, exact: true });
 
-async function open(page) {
-  await button(page, 'Favorites').click();
-  const panel = dialog(page, 'Favorites');
-  await panel.waitFor();
-  return panel;
-}
+const open = (page) => tab(page, 'Places');
 
 async function map(page, lat, lng, zoom) {
   await page.evaluate(
@@ -118,6 +114,8 @@ test('a selected pixel uses the last detected tile, independently of editable co
       (path) => fetch('https://backend.wplace.live/s0/pixel/' + path).then((r) => r.json()),
       url
     );
+  await tab(page, 'Templates');
+  await page.locator('#bm-input-file-template').setInputFiles({ name: 'anchor.png', mimeType: 'image/png', buffer: await png(page, 1, 1, 'black') });
   for (const input of await page.locator('#bm-contain-inputs input').all()) await input.fill('1');
   const favorites = await open(page);
   const capture = button(favorites, 'Save selected pixel');
@@ -292,7 +290,7 @@ test('an incomplete sync does not permit writes and can be reopened when the mis
   const panel = await open(page);
   await panel.getByRole('alert').waitFor();
   assert.equal(await button(panel, 'Link or coordinates').count(), 0);
-  await button(panel, 'Close').click();
+  await tab(page, 'Work');
   await panel.waitFor({ state: 'hidden' });
   await page.evaluate(({ key, second }) => chrome.storage.sync.set({ [key + ':1']: [second] }), {
     key,

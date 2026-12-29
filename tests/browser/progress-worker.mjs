@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openTools } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, mockTiles, png, tile, upload } from '../extension.mjs';
@@ -179,6 +180,7 @@ test('editing the library cancels a pending count and pause or map removal relea
   await progress('2 / 2 pixels');
   await page.evaluate(() => window.progressWorker.release());
   assert.equal(await page.evaluate(() => window.progressWorker.stopped), 1);
+  await openTools(page);
   const pause = page.locator('#bm-button-pause-tiles');
   await pause.click();
   assert.equal(await page.evaluate(() => window.progressWorker.stopped), 2);

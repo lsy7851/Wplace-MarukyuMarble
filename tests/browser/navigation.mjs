@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openCoordinates } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension } from '../extension.mjs';
 
 async function enter(page, coords) {
+  await openCoordinates(page);
   for (const [index, value] of coords.entries()) {
-    await page.locator('#bm-contain-inputs input').nth(index).fill(String(value));
+    await page.locator('#bm-dest-contain-inputs input').nth(index).fill(String(value));
   }
 }
 
@@ -23,10 +25,11 @@ test('FlyTo follows the entered coordinates, Detect copies only valid Wplace pix
     await fetch('https://backend.wplace.live/s0/pixel/1/1?x=2.5&y=3');
     await fetch('https://backend.wplace.live/s0/pixel/1/1?x=2&y=1000');
   });
-  await page.locator('#bm-button-coords').click();
+  await openCoordinates(page);
+  await page.locator('#bm-dest-button-coords').click();
   const getInputs = () =>
     page
-      .locator('#bm-contain-inputs input')
+      .locator('#bm-dest-contain-inputs input')
       .evaluateAll((inputs) => inputs.map((input) => input.value));
   assert.deepEqual(await getInputs(), ['0', '2047', '999', '0']);
   await enter(page, [1024, 1024, 0, 0]);
@@ -35,12 +38,12 @@ test('FlyTo follows the entered coordinates, Detect copies only valid Wplace pix
   await page.waitForFunction(() => window.flights.length === 1);
   assert.deepEqual(await page.evaluate(() => window.flights), [{ center: [0, 0], zoom: 16 }]);
   for (const invalid of ['', '0.5', '-1', '1000']) {
-    await page.locator('#bm-input-px').fill(invalid);
+    await page.locator('#bm-dest-input-px').fill(invalid);
     await fly.click();
-    assert.match(await page.locator('#bm-output-status').inputValue(), /whole tile/);
+    assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /whole tile/);
   }
   assert.equal(await page.evaluate(() => window.flights.length), 1);
-  await page.locator('#bm-button-coords').click();
+  await page.locator('#bm-dest-button-coords').click();
   assert.deepEqual(await getInputs(), ['0', '2047', '999', '0']);
 });
 
@@ -68,21 +71,13 @@ test('map readiness errors do not leave a listener consuming a later request', a
   await enter(page, [1024, 1024, 0, 0]);
   const fly = page.locator('#bm-button-flyto');
   await fly.click();
-  const waitForStatus = (message) =>
-    page.waitForFunction(
-      (text) =>
-        document
-          .querySelector('marukyu-marble-ui')
-          .shadowRoot.querySelector('#bm-output-status')
-          .value.includes(text),
-      message
-    );
-  await waitForStatus('Map not ready');
+  const error = page.locator('#bm-error-notice [role="alert"]');
+  await error.filter({ hasText: 'Map not ready' }).waitFor();
   await page.evaluate(() => {
     window.flights = [];
     window.mmmap = { flyTo: (opts) => window.flights.push(opts) };
   });
   await fly.click();
-  await waitForStatus('Navigating to tile 1024,1024');
+  await error.waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => window.flights.length), 1);
 });

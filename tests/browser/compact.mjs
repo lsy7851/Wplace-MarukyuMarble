@@ -91,7 +91,7 @@ test('the compact list only changes state after storage succeeds and allows retr
   await page.evaluate(() => window.rejectCollapse());
   await compact.locator('[aria-expanded]:enabled').waitFor();
   assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-  assert.match(await page.locator('#bm-output-status').inputValue(), /Could not save color filter/);
+  assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /Could not save color filter/);
   await toggle.click();
   await compact.locator('[aria-expanded="false"]').waitFor();
   assert.deepEqual(await page.evaluate(() => chrome.storage.sync.get('mmCompactCollapsed')), {

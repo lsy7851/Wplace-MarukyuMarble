@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
+import { openUsedColors } from '../workspace.mjs';
 import assert from 'node:assert/strict';
 import { extension, png, upload, tile, mockTiles } from '../extension.mjs';
 
@@ -31,6 +32,7 @@ test('X-click exclusively enhances a native color and releases on keyup or blur'
       window.selections.push(event.target.closest('button').id);
     });
   });
+  await openUsedColors(page);
   const menu = page.locator('#bm-color-list');
   const checked = () =>
     menu
@@ -90,6 +92,7 @@ test('X-click keeps the active paint color even when the host selects before cli
   });
   const active = page.locator('.game-color-swatch[aria-pressed="true"]');
   const white = page.locator('.game-color-swatch span');
+  await openUsedColors(page);
   const highlight = page.getByRole('checkbox', { name: 'Enhance White' });
   await page.keyboard.down('x');
   await white.click();
@@ -194,6 +197,7 @@ test('a floating Wplace paint panel works without bottom helper classes or index
   await page.keyboard.down('x');
   await black.click();
   await page.keyboard.up('x');
+  await openUsedColors(page);
   assert.ok(await page.getByRole('checkbox', { name: 'Enhance Black' }).isChecked());
   const pick = page.getByRole('button', { name: 'Select Medium Gray in Wplace' });
   await pick.click();

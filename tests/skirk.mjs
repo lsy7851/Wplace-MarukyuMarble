@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openManager } from './workspace.mjs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -28,7 +29,7 @@ async function withSkirk(page) {
 }
 
 async function exportSingle(page) {
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   const file = await downloadFile(page, page.getByTitle('Export this template as JSON'));
   return JSON.parse(file.buffer.toString());
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openManager } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, upload, downloadFile, importFile } from '../extension.mjs';
@@ -6,7 +7,7 @@ import { extension, png, upload, downloadFile, importFile } from '../extension.m
 test('managing a template supports preview, rename cancellation, keyboard save and navigation', async (t) => {
   const page = await extension(t);
   await upload(page, await png(page, 2, 2, null, [[0, 0, 'black']]), [1024, 1024, 0, 0]);
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   const panel = page.getByRole('dialog', { name: 'Manage Templates' });
   const preview = panel.getByAltText('fixture preview');
   await preview.evaluate((img) => img.decode());
@@ -36,7 +37,7 @@ test('managing a template supports preview, rename cancellation, keyboard save a
     window.flights = [];
     window.mmmap = { flyTo: (options) => window.flights.push(options) };
   });
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   await panel.getByAltText('바다 preview').waitFor();
   await panel.getByTitle('Fly to template coordinates').click();
   await panel.waitFor({ state: 'hidden' });
@@ -61,7 +62,7 @@ test('a small screen can export, clear and restore a library with mixed visibili
     'long-long-long-template-name.png'
   );
   await upload(page, await png(page, 2, 1, 'white'), [1, 2, 999, 0], 'second.png');
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   const panel = page.getByRole('dialog', { name: 'Manage Templates' });
   await panel.getByText('Enabled', { exact: true }).last().click();
   await panel.getByText('Disabled', { exact: true }).waitFor();
@@ -87,7 +88,7 @@ test('a small screen can export, clear and restore a library with mixed visibili
   });
   await importFile(page, archive);
   await page.reload();
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   await panel.getByText('Disabled', { exact: true }).waitFor();
   assert.equal(await panel.getByRole('article').count(), 2);
   const article = panel.getByRole('article').last();

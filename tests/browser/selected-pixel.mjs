@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openCoordinates } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension } from '../extension.mjs';
@@ -17,7 +18,8 @@ test('the native Wplace panel receives one matching coordinate label and owns it
   const label = page.locator('#bm-display-coords');
   await page.route('**/pixel/**', (route) => route.fulfill({ headers, json: {} }));
   await pixel(page, '1037/704?x=445&y=590');
-  await page.locator('#bm-button-coords').click();
+  await openCoordinates(page);
+  await page.locator('#bm-dest-button-coords').click();
   assert.equal(await label.count(), 0);
   await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), panel);
   await label.waitFor();
@@ -34,7 +36,7 @@ test('the native Wplace panel receives one matching coordinate label and owns it
   await pixel(page, '4/8?x=0&y=0');
   await label.waitFor();
   assert.equal(await label.textContent(), '(Tl X: 4, Tl Y: 8, Px X: 0, Px Y: 0)');
-  assert.equal(await page.locator('#bm-input-tx').inputValue(), '1037');
+  assert.equal(await page.locator('#bm-dest-input-tx').inputValue(), '1037');
   await page.locator('.selected-pixel').evaluate((node) => node.remove());
   await label.waitFor({ state: 'detached' });
 });
@@ -53,7 +55,8 @@ test('out-of-order pixel responses cannot replace the last selected tile', async
   await page.locator('#bm-display-coords').waitFor();
   release();
   await slow;
-  await page.locator('#bm-button-coords').click();
-  assert.equal(await page.locator('#bm-input-tx').inputValue(), '1037');
+  await openCoordinates(page);
+  await page.locator('#bm-dest-button-coords').click();
+  assert.equal(await page.locator('#bm-dest-input-tx').inputValue(), '1037');
   assert.match(await page.locator('#bm-display-coords').textContent(), /Tl X: 1037/);
 });

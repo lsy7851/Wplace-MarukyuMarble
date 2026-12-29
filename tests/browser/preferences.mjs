@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { tab, openCoordinates, openTools } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, mockTiles, png, tile } from '../extension.mjs';
@@ -19,7 +20,9 @@ test('drag mode controls the full overlay while inputs and the drag bar keep the
     return (await left()) - before;
   };
   assert.ok((await drag('#bm-title-container h1')) > 80);
-  assert.equal(await drag('#bm-input-tx'), 0);
+  await openCoordinates(page);
+  assert.equal(await drag('#bm-dest-input-tx'), 0);
+  await tab(page, 'Work');
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByText('Drag Bar Only', { exact: true }).click();
@@ -33,6 +36,7 @@ test('drag mode controls the full overlay while inputs and the drag bar keep the
 
 test('a declined discard keeps the dialog and preview open and confirming restores visibility', async (t) => {
   const page = await extension(t);
+  await openTools(page);
   const name = page.locator('#bm-user-name');
   await name.waitFor();
   await page.locator('#bm-button-settings-direct').click();
@@ -53,11 +57,19 @@ test('debug output is opt-in and visibility and diagnostics survive a reload', a
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, 'white'));
   const logs = [];
+  const actions = [];
   page.on('console', (message) => {
+    if (message.type() === 'debug' && message.text().includes('[Marukyu Marble] Error Map'))
+      actions.push(message.text());
     if (message.text().includes('[Marukyu Marble] Tile')) logs.push(message.text());
   });
   await tile(page, 2, 3);
   assert.equal(logs.length, 0);
+  const toggle = page.locator('#bm-button-error-map');
+  await toggle.click();
+  await page.locator('#bm-button-error-map[aria-pressed="true"]').waitFor();
+  assert.deepEqual(actions, []);
+  assert.equal(await page.locator('#bm-overlay textarea, #bm-error-notice').count(), 0);
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('checkbox', { name: 'Username' }).uncheck();
@@ -68,6 +80,11 @@ test('debug output is opt-in and visibility and diagnostics survive a reload', a
   await page.locator('#bm-overlay').waitFor();
   await tile(page, 2, 3);
   assert.equal(await page.locator('#bm-user-name').count(), 0);
+  const message = page.waitForEvent('console', (entry) => entry.text().includes('Error Map disabled'));
+  await toggle.click();
+  await message;
+  assert.deepEqual(actions, ['[Marukyu Marble] Error Map disabled']);
+  assert.equal(await page.locator('#bm-overlay textarea, #bm-error-notice').count(), 0);
   assert.match(logs.at(-1) ?? '', /Tile processed in [\d.]+ ms \(\d+ bytes\)/);
 });
 
@@ -82,7 +99,7 @@ test('the overlay has shadow styles even when the page cannot fetch extension CS
       getComputedStyle(document.body).position,
     ];
   });
-  assert.deepEqual(result, ['fixed', 'flex', 320, 'static']);
+  assert.deepEqual(result, ['fixed', 'flex', 328, 'static']);
   assert.equal(
     await page.locator('#bm-input-tx').evaluate((field) => getComputedStyle(field).appearance),
     'textfield'

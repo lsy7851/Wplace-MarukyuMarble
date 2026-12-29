@@ -16,6 +16,8 @@ function ready() {
 }
 async function upload() {
   const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+  ui.querySelector('#bm-tab-Templates').click();
+  await Promise.resolve();
   const canvas = document.createElement('canvas');
   canvas.width = 2;
   canvas.height = 1;
@@ -64,7 +66,7 @@ test(
         getComputedStyle(root.querySelector('#bm-input-tx')).appearance,
       ].join(',');
     });
-    assert.equal(style, 'fixed,320,textfield');
+    assert.equal(style, 'fixed,328,textfield');
     await evaluate(() => localStorage.setItem('previous-case', '1'));
     await evaluate(() => chrome.storage.sync.set({ mmSmokeTest: 'saved' }));
     const png = await evaluate(upload);
@@ -179,6 +181,12 @@ test('Firefox keeps page and extension styles separate', { timeout: 45000 }, asy
     })
   );
   assert.equal(await evaluate(hostButtonStyle), 'dashed rgb(200, 5, 80)');
+  await evaluate(async () => {
+    const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+    root.querySelector('#bm-tab-Places').click();
+    await Promise.resolve();
+    root.querySelector('#bm-go-coordinates').click();
+  });
   const before = await evaluate(panelMetrics);
   await evaluate(addHostStyles);
   assert.deepEqual(JSON.parse(await evaluate(panelMetrics)), JSON.parse(before));
@@ -191,7 +199,7 @@ test('Firefox keeps page and extension styles separate', { timeout: 45000 }, asy
     const close = root.querySelector('[role="dialog"] [aria-label="Close"]');
     if (!close) return false;
     const rect = close.getBoundingClientRect();
-    return root.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === close;
+    return close.contains(root.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
   });
 });
 
@@ -208,7 +216,7 @@ test(
       window.mmmap = { getCenter: () => ({ lat: 0, lng: 126.91 }), getZoom: () => 16.375 };
       document
         .querySelector('marukyu-marble-ui')
-        .shadowRoot.querySelector('#bm-button-favorites')
+        .shadowRoot.querySelector('#bm-tab-Places')
         .click();
     });
     await until(
@@ -219,9 +227,7 @@ test(
     );
     await evaluate(() => {
       const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
-      [...ui.querySelectorAll('[role="dialog"] button')]
-        .find((b) => b.textContent.trim() === 'Save current view')
-        .click();
+      ui.querySelector('[aria-label="Save current view"]').click();
     });
     await until(
       () => !!document.querySelector('marukyu-marble-ui').shadowRoot.querySelector('#location-name')
@@ -250,7 +256,7 @@ test(
       };
       document
         .querySelector('marukyu-marble-ui')
-        .shadowRoot.querySelector('#bm-button-favorites')
+        .shadowRoot.querySelector('#bm-tab-Places')
         .click();
     });
     await until(

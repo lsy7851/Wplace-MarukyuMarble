@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openManager } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, importFile, mockTiles, tile, downloadFile } from '../extension.mjs';
@@ -57,12 +58,13 @@ test('global filtering changes one color on active layers without copying unrela
   await page.locator('#bm-button-color-filter').click();
   const panel = page.locator('#bm-color-filter-overlay');
   const black = panel.getByRole('button', { name: 'Show Black', exact: true });
-  assert.equal(await black.getAttribute('aria-pressed'), 'true');
+  assert.equal(await black.getAttribute('aria-pressed'), 'mixed');
+  assert.ok(await panel.getByRole('checkbox', {name:'Enhance Black'}).evaluate(el => el.indeterminate));
   await black.click();
   assert.equal(await black.getAttribute('aria-pressed'), 'false');
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.reload();
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   const file = await downloadFile(page, page.getByText('Export All', { exact: true }));
   const [a, b, c] = Object.values(JSON.parse(file.buffer.toString()).templates);
   assert.deepEqual(a.disabledColors, ['0,0,0']);

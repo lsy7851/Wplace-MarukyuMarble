@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openManager, openTools, tab } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, importFile, mockTiles, png, tile, upload } from '../extension.mjs';
@@ -32,6 +33,21 @@ function progress(page, text) {
 function refreshes(page) {
   return page.evaluate(() => window.mmmap.refreshes);
 }
+
+test('temporary visibility hides independent layers without changing activation or progress', async (t) => {
+  const {page}=await setup(t);
+  await tile(page,1024,1024);
+  await upload(page,await png(page,2,1,'white'),coords);
+  await waitForCount(page,1);
+  await progress(page,'2 / 2 pixels');
+  await page.getByRole('button',{name:'Temporarily hide active templates'}).click();
+  await waitForCount(page,0);
+  await progress(page,'2 / 2 pixels');
+  await page.getByRole('button',{name:'Show active templates'}).click();
+  await waitForCount(page,1);
+  await progress(page,'2 / 2 pixels');
+  assert.deepEqual(await refreshes(page),[]);
+});
 
 test('static layers return the original response and count overlapping dots independently', async (t) => {
   const { page, changeBoard } = await setup(t);
@@ -96,7 +112,7 @@ test('hiding, showing and deleting templates use the latest board without reload
   await upload(page, await png(page, 1, 1, 'black'), coords);
   await waitForCount(page, 1);
   await tile(page, 1024, 1024);
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   const dialog = page.getByRole('dialog', { name: 'Manage Templates' });
   await dialog.getByText('Enabled', { exact: true }).click();
   await waitForCount(page, 0);
@@ -104,7 +120,11 @@ test('hiding, showing and deleting templates use the latest board without reload
   await tile(page, 1024, 1024);
   await dialog.getByText('Disabled', { exact: true }).click();
   await waitForCount(page, 1);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await tab(page, 'Work');
   await progress(page, '1 / 1 pixels');
+  await openManager(page);
   page.once('dialog', (dialog) => dialog.accept());
   await dialog.getByText('Delete All').click();
   await waitForCount(page, 0);
@@ -117,6 +137,7 @@ test('pause freezes both layers and the board, raw captures bypass it, and resum
   await waitForCount(page, 1);
   await tile(page, 1024, 1024);
   await progress(page, '1 / 1 pixels');
+  await openTools(page);
   const toggle = page.locator('#bm-button-pause-tiles');
   await toggle.click();
   changeBoard(await png(page, 1000, 1000, 'black'));
@@ -187,7 +208,7 @@ test('independent-only leaves the board raw if a canvas cannot be installed', as
   await upload(page, await png(page, 1, 1, 'black'), coords);
   await page.waitForFunction(() => window.mmmap.refreshes.length > 0);
   await waitForCount(page, 0);
-  assert.match(await page.locator('#bm-output-status').inputValue(), /canvases are unavailable/);
+  assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /canvases are unavailable/);
   assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 1000, samples: [white] });
   await applyRendering(page, 'composite');
   assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 3000, samples: [black] });
@@ -370,6 +391,7 @@ test('applying the limit and fixed modes switches only affected tiles and respec
   await waitForCount(page, 1);
   assert.deepEqual(await read(), [1000, 3000]);
   assert.deepEqual(await targets(), [right]);
+  await openTools(page);
   const pause = page.locator('#bm-button-pause-tiles');
   await pause.click();
   await applyRendering(page, 'composite');

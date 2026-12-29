@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { tab, openManager, openUsedColors } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, mockTiles, upload, tile } from '../extension.mjs';
@@ -57,13 +58,13 @@ test('v1 metadata migrates once with its original tile and a deleted record stay
     });
   }, base64);
   await page.reload();
-  await page.locator('#bm-button-manage').click();
-  await page.getByText('Legacy', { exact: true }).waitFor();
+  await openManager(page);
+  await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('Legacy', { exact: true }).waitFor();
   assert.deepEqual((await tile(page, 1, 2, [[1, 1]])).samples, [[0, 0, 0, 255]]);
   assert.deepEqual(await counts(page), [1, 1]);
   page.once('dialog', (d) => d.accept());
   await page.getByTitle('Delete this template').click();
-  await page.getByText('Legacy', { exact: true }).waitFor({ state: 'hidden' });
+  await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('Legacy', { exact: true }).waitFor({ state: 'hidden' });
   assert.deepEqual(await counts(page), [0, 0]);
   await page.reload();
   assert.equal((await tile(page, 1, 2)).width, 1000);
@@ -87,11 +88,11 @@ test('large palettes bypass sync item limits and bulk changes persist', async (t
   await upload(page, await png(page, 2, 1, 'black'), [2, 3, 999, 1], 'second.png');
   assert.deepEqual(await counts(page), [2, 4]);
   assert.deepEqual(await page.evaluate(() => chrome.storage.sync.get('templates')), {});
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   await page.getByText('Disable All', { exact: true }).click();
   await page.getByText('Disabled', { exact: true }).nth(1).waitFor();
   await page.reload();
-  await page.locator('#bm-button-manage').click();
+  await openManager(page);
   await page.getByText('Disabled', { exact: true }).nth(1).waitFor();
   await page.getByText('Enable All', { exact: true }).click();
   await page.getByText('Enabled', { exact: true }).nth(1).waitFor();
@@ -109,20 +110,17 @@ test('a failed second chunk rolls back both the first tile and metadata', async 
     };
   });
   const buffer = await png(page, 2, 1, 'black');
+  await tab(page, 'Templates');
   await page
     .locator('#bm-input-file-template')
     .setInputFiles({ name: 'fail.png', buffer, mimeType: 'image/png' });
   for (const [i, n] of [1, 2, 999, 0].entries())
     await page.locator('#bm-contain-inputs input').nth(i).fill(String(n));
   await page.locator('#bm-button-create').click();
-  await page.waitForFunction(() =>
-    document
-      .querySelector('marukyu-marble-ui')
-      .shadowRoot.querySelector('#bm-output-status')
-      .value.includes('fixture quota failure')
-  );
+  await page.locator('#bm-error-notice [role="alert"]').filter({ hasText: 'fixture quota failure' }).waitFor();
   assert.deepEqual(await counts(page), [0, 0]);
   await page.locator('#bm-button-create').click();
+  await openUsedColors(page);
   await page.getByText('Black', { exact: true }).waitFor();
   assert.deepEqual(await counts(page), [1, 2]);
 });
@@ -138,6 +136,7 @@ test('reset clears extension data and leaves other origin and userscript data in
     await chrome.storage.local.set({ sample: true });
   });
   page.once('dialog', (d) => d.dismiss());
+  await page.locator('#bm-button-settings-direct').click();
   await page.locator('#bm-button-clear-storage').click();
   assert.deepEqual(await counts(page), [1, 1]);
   page.once('dialog', (d) => d.accept());
@@ -172,12 +171,7 @@ test('failed filter changes restore the last committed colors without affecting 
     };
   });
   await toggle.click();
-  await page.waitForFunction(() =>
-    document
-      .querySelector('marukyu-marble-ui')
-      .shadowRoot.querySelector('#bm-output-status')
-      .value.includes('Could not save color filters')
-  );
+  await page.locator('#bm-error-notice [role="alert"]').filter({ hasText: 'Could not save color filters' }).waitFor();
   assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await counts(page), [1, 1]);
 });

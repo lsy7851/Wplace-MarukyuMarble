@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { openTools, openUsedColors } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, mockTiles, png, tile, upload } from '../extension.mjs';
@@ -179,6 +180,7 @@ test('cropped updates match a fresh decode through long crosshairs, missing mark
   await mockTiles(page, () => board);
   await page.evaluate(installCanvasMap);
   await upload(page, template, coords);
+  await openUsedColors(page);
   await page.locator('#bm-color-list').getByRole('checkbox').first().check();
   await page.waitForFunction(() => window.mmmap.canvases().length === 1);
   const capture = async (index) => {
@@ -305,6 +307,7 @@ test('a late result cannot revive old marks and pause freezes all visible effect
   const page = await configured(t);
   await page.evaluate(installCanvasMap);
   await upload(page, await png(page, 3, 1, 'black'), coords);
+  await openUsedColors(page);
   await page.locator('#bm-color-list').getByRole('checkbox').check();
   let board = await png(page, 1000, 1000, null, [
     [2, 3, 'white'],
@@ -338,6 +341,7 @@ test('a late result cannot revive old marks and pause freezes all visible effect
   const snapshot = await capture();
   assert.equal(snapshot.length, 1);
   assert.ok(snapshot.every((row) => row[0] === false));
+  await openTools(page);
   const pause = page.locator('#bm-button-pause-tiles');
   await pause.click();
   board = await png(page, 1000, 1000, 'black');
