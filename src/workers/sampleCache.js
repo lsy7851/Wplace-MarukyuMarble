@@ -3,6 +3,19 @@
 const MAX_ENTRIES = 128;
 const BYTES_PER_CANVAS = 4 * 1024 * 1024;
 
+// A sample can have several views of the same storage. Transfer each buffer
+// just once, both on the way out of a worker and when forwarding it.
+export function sampleBuffers(entries) {
+  const buffers = new Set();
+  for (const { sample } of entries.values()) {
+    const { image, states, bands } = sample;
+    for (const view of [image.data, image.indices, states, bands]) {
+      if (view) buffers.add(view.buffer);
+    }
+  }
+  return [...buffers];
+}
+
 // Both workers draw from one viewport allowance. Divide bytes by tile count
 // and entry slots by chunk count so many tiny templates still fit together.
 export function sampleBudget(tiles, peers, maxCanvases) {
@@ -57,6 +70,32 @@ export function createSampleCache(maxCanvases) {
     return visible.has(`${coords.tileX},${coords.tileY}`);
   }
 
+  // Move a single idle coordinate, or drain the helper before it stops.
+  // Plain RGBA can be an ImageData. Send its typed array explicitly so the
+  // browser transfers its storage instead of serializing another image.
+  function take(tile) {
+    const moved = new Map();
+    for (const [name, entry] of samples) {
+      if (tile !== undefined && entry.tile !== tile) continue;
+      remove(name);
+      const { width, height, data, indices } = entry.sample.image;
+      entry.sample.image = { width, height, data, indices };
+      moved.set(name, entry);
+    }
+    return moved;
+  }
+
+  // Preserve the existing counters, grid, history and paint revision as
+  // a unit. The viewport or our budget may have changed during the move.
+  function adopt(moved) {
+    for (const [name, entry] of moved) {
+      if (!visible.has(entry.tile) || samples.has(name)) continue;
+      if (samples.size >= entries || bytes + entry.bytes > limit) continue;
+      samples.set(name, entry);
+      bytes += entry.bytes;
+    }
+  }
+
   // Reserve all histories together after proving the chunks are disjoint.
   // An eviction during an asynchronous decode invalidates the entire plan.
   function track(plans) {
@@ -98,5 +137,5 @@ export function createSampleCache(maxCanvases) {
     return true;
   }
 
-  return { resize, get, put, canCache, track };
+  return { resize, get, put, canCache, track, take, adopt };
 }

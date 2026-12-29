@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
+import { sampleBuffers } from '../../src/workers/sampleCache.js';
 
 const { outputFiles } = await build({
   entryPoints: ['src/workers/pixelProgress.js'],
@@ -99,6 +100,15 @@ function worker() {
   return {
     reads,
     viewport: (names, budget) => self.onmessage({ data: { type: 'viewport', names, budget } }),
+    async take(tile) {
+      await self.onmessage({ data: { type: 'take', id: 100, tile } });
+      assert.equal(reply.type, 'samples');
+      return reply.entries;
+    },
+    adopt(entries) {
+      const data = structuredClone({ type: 'adopt', entries }, { transfer: sampleBuffers(entries) });
+      return self.onmessage({ data });
+    },
     async measure(data) {
       reply = undefined;
       await self.onmessage({ data: { cacheEnabled: true, ...data } });
@@ -107,6 +117,45 @@ function worker() {
     },
   };
 }
+
+test('moving a visible sample twice preserves exact single-dot and subtile repairs', async () => {
+  const tile = board();
+  const corner = [34, 35];
+  for (const shader of [false, true]) {
+    for (const side of [9, 42]) {
+      const chunks = [chunk('one', 32, 32, side, side)];
+      const effects = { ...errors, shader };
+      for (const count of [1, 2]) {
+        if (count === 2) chunks.push(chunk('two', 180, 90, 17, 33));
+        const a = worker();
+        const b = worker();
+        await a.viewport(['0,0']);
+        await b.viewport(['0,0']);
+        const data = { board: tile, chunks, effects };
+        paint(tile, ...corner, red);
+        await a.measure({ ...data, id: 1 });
+        let id = 1;
+        for (const [sender, receiver, color] of [[a, b, black], [b, a, red]]) {
+          const entries = await sender.take(id === 1 ? undefined : '0,0');
+          assert.equal(entries.size, count);
+          await receiver.adopt(entries);
+          assert.ok(sampleBuffers(entries).every((buffer) => buffer.byteLength === 0));
+          paint(tile, ...corner, color);
+          const next = await receiver.measure({ ...data, previous: id, id: ++id });
+          const expected = await worker().measure({ ...data, cacheEnabled: false, id });
+          assert.deepEqual(next.progress, expected.progress);
+          const bytes = next.patches.reduce((n, p) => n + p.image.data.byteLength, 0);
+          const updated = count === 1 ? 1 : Math.min(side, 32) ** 2;
+          assert.equal(bytes, updated * (shader ? 1 : 40));
+        }
+        // Even a transferred history needs a matching, painted revision.
+        const stale = await a.measure({ ...data, previous: 1, id: 4 });
+        assert.ok(stale.patches.length);
+        assert.equal(stale.patches[0].image.width, shader ? (count === 2 ? 1000 : side) : 3 * side);
+      }
+    }
+  }
+});
 
 test('100×200 templates read exactly 20,000 cells across four tiles and retain one-dot repairs', async () => {
   for (const [left, top] of [

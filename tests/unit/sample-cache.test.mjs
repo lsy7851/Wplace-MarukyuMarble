@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSampleCache, sampleBudget } from '../../src/workers/sampleCache.js';
+import { createSampleCache, sampleBudget, sampleBuffers } from '../../src/workers/sampleCache.js';
 import { CANVAS_TILE_LIMIT } from '../../src/utils/renderingOptions.js';
 
 const coords = (tileX) => ({ tileX, tileY: 0 });
@@ -147,4 +147,54 @@ test('reserve subtile histories atomically, including rechecks after an eviction
   assert.equal(cache.track(plans), false);
   assert.equal(cache.get('a'), undefined);
   assert.ok(cache.put('released', coords(0), image(bytes / 2 - 1)));
+});
+
+test('handoff moves storage once and charges existing histories against the new budget', () => {
+  const a = createSampleCache(2);
+  const b = createSampleCache(2);
+  a.resize(viewport(2));
+  const data = new Uint8ClampedArray(20);
+  const sample = {
+    image: { width: 4, height: 4, data: data.subarray(0, 4), indices: new Uint8Array(data.buffer, 4) },
+    counterBytes: 10,
+    revision: 17,
+  };
+  a.put('dots', coords(0), sample);
+  sample.states[3] = 6;
+  sample.bands[1] = 7;
+  a.put('other', coords(1), image(1));
+  const outgoing = a.take('0,0');
+  assert.equal(a.get('dots'), undefined);
+  assert.ok(a.get('other'));
+  assert.equal(sampleBuffers(outgoing).length, 3);
+  const incoming = structuredClone(outgoing, { transfer: sampleBuffers(outgoing) });
+  assert.deepEqual([data.byteLength, sample.states.byteLength, sample.bands.byteLength], [0, 0, 0]);
+  b.resize(viewport(1), { entries: 2, bytes: 33 });
+  b.adopt(incoming);
+  assert.equal(b.get('dots'), undefined);
+  b.resize(viewport(1), { entries: 2, bytes: 34 });
+  b.adopt(incoming);
+  const restored = b.get('dots');
+  assert.deepEqual([restored.revision, restored.states[3], restored.bands[1]], [17, 6, 7]);
+  assert.equal(b.put('overflow', coords(0), image(1)), undefined);
+  b.take();
+  assert.ok(b.put('reused', coords(0), image(34)));
+});
+
+test('adoption ignores departed tiles and duplicates without evicting active samples', () => {
+  const a = createSampleCache(2);
+  const b = createSampleCache(2);
+  a.resize(viewport(2));
+  for (const [name, tile] of [['gone', 1], ['same', 0], ['new', 0], ['excess', 0]]) {
+    a.put(name, coords(tile), image(1));
+  }
+  b.resize(viewport(1), { entries: 2, bytes: 100 });
+  const newer = image(3);
+  b.put('same', coords(0), newer);
+  b.adopt(a.take());
+  assert.equal(b.get('same'), newer);
+  assert.ok(b.get('new'));
+  assert.equal(b.get('gone'), undefined);
+  assert.equal(b.get('excess'), undefined);
+  assert.equal(a.take().size, 0);
 });

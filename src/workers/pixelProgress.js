@@ -11,7 +11,7 @@ import { crosshairPadding } from '@/composables/rendering/useEnhancedRendering.j
 import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
 import { bandBytes, countBands } from '@/workers/progressBands.js';
 import { measureSubtiles, trackSubtiles } from '@/workers/subtileProgress.js';
-import { createSampleCache } from '@/workers/sampleCache.js';
+import { createSampleCache, sampleBuffers } from '@/workers/sampleCache.js';
 import { changedDots, compactDots, expandDots, indexColors } from '@/workers/templateDots.js';
 
 if (typeof OffscreenCanvas !== 'function' || typeof createImageBitmap !== 'function') {
@@ -117,8 +117,17 @@ self.onmessage = async ({ data }) => {
     samples.resize(data.names, data.budget);
     return;
   }
+  if (data.type === 'adopt') {
+    samples.adopt(data.entries);
+    return;
+  }
   const { id } = data;
   try {
+    if (data.type === 'take') {
+      const entries = samples.take(data.tile);
+      self.postMessage({ type: 'samples', id, entries }, sampleBuffers(entries));
+      return;
+    }
     const { progress, patches } = await measure(data);
     const transfers = patches?.map(({ image }) => image.data.buffer) ?? [];
     self.postMessage({ id, progress, patches }, transfers);
