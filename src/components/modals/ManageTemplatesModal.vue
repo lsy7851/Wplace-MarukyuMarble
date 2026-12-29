@@ -117,7 +117,7 @@ function formatPixelCount(template) {
       </p>
       <div
         v-else-if="!templateStore.templates.length"
-        class="px-3 py-8 text-center text-mm-secondary"
+        class="px-2 py-3 text-center text-mm-secondary"
       >
         <p>No templates yet</p>
         <p class="mt-2 text-sm">Upload an image or import a JSON file to get started.</p>
@@ -126,7 +126,7 @@ function formatPixelCount(template) {
       <article
         v-for="template in templateStore.templates"
         :key="template.id"
-        class="flex min-w-0 flex-col gap-3 rounded-xl border border-mm-line bg-mm-subtle p-3 mm-landscape:gap-1 mm-landscape:p-1.5"
+        class="flex min-w-0 flex-col gap-2 rounded-xl border border-mm-line bg-mm-subtle p-2 mm-landscape:gap-1 mm-landscape:p-1.5"
       >
         <div class="flex min-w-0 items-center gap-3">
           <div

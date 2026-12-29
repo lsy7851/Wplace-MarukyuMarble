@@ -89,8 +89,8 @@
   --color-mm-halo-outer: #091426;
   --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Pretendard, "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
-  --text-mm-metric: 28px;
-  --text-mm-metric--line-height: 32px;
+  --text-mm-metric: 22px;
+  --text-mm-metric--line-height: 26px;
   --text-mm-metric--font-weight: 700;
   --text-mm-title: 18px;
   --text-mm-title--line-height: 24px;

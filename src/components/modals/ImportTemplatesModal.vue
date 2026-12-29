@@ -92,7 +92,7 @@ async function importTemplates(action) {
       type="button"
       :disabled="busy"
       :class="dragging ? 'border-mm-action bg-mm-action/10' : 'border-mm-line bg-mm-subtle'"
-      class="flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-3 py-8 text-sm text-mm-text hover:border-mm-action disabled:cursor-progress mm-landscape:py-3"
+      class="flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-2 py-5 text-sm text-mm-text hover:border-mm-action disabled:cursor-progress mm-landscape:py-3"
       @click="input.click()"
       @dragover.prevent="dragging = true"
       @dragleave="dragging = false"

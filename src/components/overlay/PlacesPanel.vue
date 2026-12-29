@@ -148,7 +148,7 @@ function clearFavorites() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3" :inert="!!draft">
+  <div class="flex flex-col gap-2" :inert="!!draft">
     <p v-if="!draft && (store.error || error)" role="alert" class="wrap-anywhere text-mm-error">
       {{ store.error || error }}
     </p>

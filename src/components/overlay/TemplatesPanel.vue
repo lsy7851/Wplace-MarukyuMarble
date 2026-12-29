@@ -184,7 +184,7 @@ const handleColorConverter = () => {
 </script>
 
 <template>
-  <div id="bm-contain-buttons-template" class="flex flex-col gap-3">
+  <div id="bm-contain-buttons-template" class="flex flex-col gap-2">
     <input
       id="bm-input-file-template"
       ref="fileInputRef"
@@ -195,7 +195,7 @@ const handleColorConverter = () => {
     />
     <div
       v-show="selectedFile"
-      class="flex flex-col gap-3 rounded-mm-medium border border-mm-line p-3"
+      class="flex flex-col gap-2 rounded-mm-medium border border-mm-line p-2"
     >
       <button
         type="button"
@@ -305,7 +305,7 @@ const handleColorConverter = () => {
           </BaseButton>
         </div>
       </div>
-      <p v-else class="rounded-mm-medium bg-mm-subtle p-4 text-center text-mm-secondary">
+      <p v-else class="rounded-mm-medium bg-mm-subtle p-2.5 text-center text-mm-secondary">
         {{ templateStore.isLoading ? 'Loading templates…' : 'No templates yet' }}
       </p>
       <div v-if="total" class="flex items-center justify-between gap-2">

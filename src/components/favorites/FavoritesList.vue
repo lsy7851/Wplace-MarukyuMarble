@@ -81,7 +81,7 @@ defineExpose({ focusFavorite });
         >
           <p
             v-if="!store.filteredFavorites.length"
-            class="p-4 text-center text-sm text-mm-secondary"
+            class="p-2 text-center text-sm text-mm-secondary"
           >
             No favorites match your filter
           </p>

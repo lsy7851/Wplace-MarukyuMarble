@@ -10,7 +10,7 @@
     <div
       data-drag-handle
       :inert="savingExclusions"
-      class="flex shrink-0 cursor-grab touch-none flex-wrap items-center gap-1 border-b border-mm-line py-2 pr-2 pl-4 select-none mm-landscape:py-1"
+      class="flex shrink-0 cursor-grab touch-none flex-wrap items-center gap-1 border-b border-mm-line py-1.5 pr-2 pl-2.5 select-none mm-landscape:py-1"
     >
       <h2 class="mr-auto text-mm-title max-[390px]:text-mm-heading">Colors</h2>
       <IconButton
@@ -29,10 +29,10 @@
       <IconButton title="Close" icon="cross" @click="handleClose" />
     </div>
     <div
-      class="mm-scrollbar flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain p-4 max-[390px]:p-3 [&>*]:shrink-0"
+      class="mm-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-2.5 [&>*]:shrink-0"
       :inert="savingExclusions"
     >
-      <section class="flex flex-col gap-2 rounded-mm-medium bg-mm-subtle p-3">
+      <section class="flex flex-col gap-1.5 rounded-mm-medium bg-mm-subtle p-2">
         <div class="flex items-center justify-between gap-2">
           <h3 class="truncate text-mm-label" :title="tracked[0]?.displayName">
             {{
@@ -165,7 +165,7 @@
           @enhance-only="enhanceOnly(color.colorKey)"
           @toggle-excluded="toggleColorExcluded(color.colorKey)"
         />
-        <p v-if="!filteredColors.length" class="mm-caption col-span-full py-4 text-center">
+        <p v-if="!filteredColors.length" class="mm-caption col-span-full py-2 text-center">
           No matching colors
         </p>
       </div>
@@ -178,7 +178,7 @@
       Could not save progress exclusions. Try again or close to discard your changes.
     </p>
     <div
-      class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mm-line p-3 mm-landscape:py-1"
+      class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mm-line p-2 mm-landscape:py-1"
     >
       <span v-if="pendingExclusions && !exclusionError" class="mm-caption mr-auto"
         >Unsaved exclusions</span

@@ -42,7 +42,7 @@ const progressDescription = computed(() => {
     >
       <span class="h-1 w-9 rounded-full bg-mm-line"></span>
     </div>
-    <div class="flex items-center gap-1" :class="minimized ? 'justify-center' : 'px-3 pt-1 pb-2'">
+    <div class="flex items-center gap-1" :class="minimized ? 'justify-center' : 'px-2 py-1'">
       <div
         id="bm-title-container"
         class="flex min-w-0 items-center gap-2"

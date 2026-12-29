@@ -55,7 +55,7 @@ async function showAll() {
 <template>
   <div
     v-if="!count && !minimized"
-    class="flex flex-col items-center gap-3 rounded-mm-medium bg-mm-subtle p-4 text-center"
+    class="flex flex-col items-center gap-2 rounded-mm-medium bg-mm-subtle p-2.5 text-center"
   >
     <span
       class="grid size-10 place-items-center rounded-mm-medium bg-mm-selected text-mm-on-selected"
@@ -104,18 +104,18 @@ async function showAll() {
     <span v-else class="text-center">{{ progress.excludedCount ? 'Excluded' : 'Empty' }}</span>
   </div>
 
-  <div v-else-if="!minimized" class="flex flex-col gap-2.5">
+  <div v-else-if="!minimized" class="flex flex-col gap-2">
     <div
       :id="settings.miniTrackerEnabled ? 'bm-mini-tracker' : undefined"
-      class="flex flex-col gap-3"
+      class="flex flex-col gap-1.5"
     >
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
         <button
           type="button"
           title="Choose templates"
           aria-label="Choose templates"
           @click="$emit('templates')"
-          class="mm-quiet grid size-[max(40px,var(--mm-compact))] shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-subtle text-mm-secondary"
+          class="mm-quiet grid size-[max(36px,var(--mm-compact))] shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-subtle text-mm-secondary"
         >
           <img
             v-if="preview"
@@ -152,8 +152,8 @@ async function showAll() {
       </div>
       <template v-if="settings.miniTrackerEnabled">
         <template v-if="progress.totalRequired">
-          <div class="flex flex-col gap-2 rounded-mm-medium bg-mm-subtle p-3 tabular-nums">
-            <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
+          <div class="flex flex-col gap-1 rounded-mm-medium bg-mm-subtle px-2 py-1.5 tabular-nums">
+            <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2">
               <strong class="text-mm-metric">{{ progress.percentage }}%</strong>
               <p class="mm-caption col-span-2 row-start-2">
                 {{ formatNumber(progress.totalPainted) }} /
@@ -184,7 +184,7 @@ async function showAll() {
             </p>
           </div>
         </template>
-        <p v-else class="rounded-mm-medium bg-mm-subtle p-3 text-mm-secondary">
+        <p v-else class="rounded-mm-medium bg-mm-subtle p-2 text-mm-secondary">
           {{ progress.excludedCount ? 'All colors excluded from progress' : 'No paintable pixels' }}
         </p>
         <button

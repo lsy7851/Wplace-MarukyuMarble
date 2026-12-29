@@ -89,7 +89,7 @@ async function handleErrorMapToggle() {
   <div
     id="bm-contain-buttons-action"
     class="flex w-full flex-col"
-    :class="minimized ? 'items-center gap-1' : 'gap-3'"
+    :class="minimized ? 'items-center gap-1' : 'gap-2'"
   >
     <div :class="minimized ? 'flex flex-col gap-1' : 'grid grid-cols-3 gap-1.5'">
       <BaseButton
@@ -101,7 +101,7 @@ async function handleErrorMapToggle() {
         :key="item.kind"
         compact
         :variant="minimized ? 'quiet' : 'secondary'"
-        :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-1! px-0! py-2'"
+        :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-0.5! px-0! py-1'"
         :title="'View ' + item.name + ' Pixel Coordinates'"
         :aria-label="item.name + ' pixels, ' + formatNumber(item.count) + ' found'"
         @click="$emit('open-pixels', item.kind)"
@@ -121,7 +121,7 @@ async function handleErrorMapToggle() {
         id="bm-button-error-map"
         compact
         :variant="minimized ? 'quiet' : 'secondary'"
-        :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-1! px-0! py-2'"
+        :class="minimized ? 'size-(--mm-compact) px-0!' : 'flex-col gap-0.5! px-0! py-1'"
         :active="settings.errorMapEnabled"
         title="Toggle Error Map"
         aria-label="Error map"

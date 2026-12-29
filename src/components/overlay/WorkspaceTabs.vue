@@ -24,7 +24,7 @@ function navigate(event, index) {
 </script>
 
 <template>
-  <nav role="tablist" aria-label="Workspace" class="flex shrink-0 border-b border-mm-line px-3">
+  <nav role="tablist" aria-label="Workspace" class="flex shrink-0 border-b border-mm-line px-2">
     <button
       v-for="(tab, index) in tabs"
       :id="'bm-tab-' + tab"

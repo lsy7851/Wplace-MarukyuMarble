@@ -110,12 +110,12 @@ async function switchTab(tab) {
       id="bm-overlay-body"
       ref="body"
       class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain"
-      :class="minimized ? 'p-1.5' : 'p-4 max-[355px]:p-3'"
+      :class="minimized ? 'p-1.5' : 'p-2'"
     >
       <div
         v-if="status.error && !minimized"
         id="bm-error-notice"
-        class="mb-3 flex items-start gap-1 rounded-mm-medium bg-mm-error-bg p-1.5 text-mm-error"
+        class="mb-2 flex items-start gap-1 rounded-mm-medium bg-mm-error-bg p-1.5 text-mm-error"
       >
         <p role="alert" class="min-w-0 flex-1 p-1.5 text-mm-label wrap-anywhere">
           {{ status.error }}
@@ -128,7 +128,7 @@ async function switchTab(tab) {
         :role="minimized ? undefined : 'tabpanel'"
         aria-labelledby="bm-tab-Work"
         class="flex flex-col"
-        :class="minimized ? 'items-center gap-1' : 'gap-3'"
+        :class="minimized ? 'items-center gap-1' : 'gap-2'"
       >
         <MiniProgressTracker
           :minimized="minimized"

@@ -82,13 +82,13 @@ async function navigate(row) {
     </template>
 
     <div class="text-sm text-mm-secondary">
-      <p v-if="!tracked.length" class="py-4 text-center">
+      <p v-if="!tracked.length" class="py-2 text-center">
         Create or enable a template to inspect pixels.
       </p>
-      <p v-else-if="!progress.size" class="py-4 text-center">
+      <p v-else-if="!progress.size" class="py-2 text-center">
         Move the map to an enabled template to load its tiles.
       </p>
-      <p v-else-if="!locations.length" class="py-4 text-center">
+      <p v-else-if="!locations.length" class="py-2 text-center">
         No {{ kind }} pixels found in the loaded tiles.
       </p>
       <div v-else class="flex flex-col gap-2">
@@ -97,7 +97,7 @@ async function navigate(row) {
           :key="`${row.tileX},${row.tileY}:${row.key}`"
           :disabled="navigating"
           :title="`Go to pixel ${row.pixelX}, ${row.pixelY}`"
-          class="flex cursor-pointer items-center gap-3 rounded-lg border border-mm-line bg-mm-subtle p-3 text-left hover:bg-mm-line disabled:cursor-wait"
+          class="flex cursor-pointer items-center gap-2 rounded-lg border border-mm-line bg-mm-subtle p-2 text-left hover:bg-mm-line disabled:cursor-wait"
           @click="navigate(row)">
           <ColorSwatch :rgb="row.rgb" />
           <span class="min-w-0 flex-1">

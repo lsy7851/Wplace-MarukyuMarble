@@ -8,7 +8,7 @@
     @close="handleCancel"
   >
     <div
-      class="flex flex-col gap-4 divide-y divide-mm-line text-mm-body [&>section]:pb-4"
+      class="flex flex-col gap-2.5 divide-y divide-mm-line text-mm-body [&>section]:pb-2.5"
       :inert="saving"
     >
       <section class="flex flex-col items-start">
@@ -84,7 +84,7 @@
           >
         </div>
       </section>
-      <section class="flex flex-col gap-3">
+      <section class="flex flex-col gap-2">
         <h3 class="text-mm-heading">Crosshairs</h3>
         <div
           role="group"
@@ -221,7 +221,7 @@
           Enter a whole number from {{ CANVAS_TILE_LIMIT.min }} to {{ CANVAS_TILE_LIMIT.max }}.
         </p>
 
-        <h4 class="mt-4 mb-1 text-mm-label">Tile Cache</h4>
+        <h4 class="mt-2.5 mb-1 text-mm-label">Tile Cache</h4>
         <p class="mm-caption mb-2">
           Reuse processed tiles when revisiting areas. Canvas changes are detected automatically.
         </p>

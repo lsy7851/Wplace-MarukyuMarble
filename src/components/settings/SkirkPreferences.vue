@@ -50,7 +50,7 @@ async function importSelected() {
 <template>
   <details
     v-if="groups.length"
-    class="mb-4 rounded-xl border border-mm-line bg-mm-subtle p-4 text-sm text-mm-text"
+    class="mb-2 rounded-xl border border-mm-line bg-mm-subtle p-2 text-sm text-mm-text"
   >
     <summary class="cursor-pointer font-semibold">Skirk Marble settings</summary>
     <p class="my-2 text-xs text-mm-secondary">
