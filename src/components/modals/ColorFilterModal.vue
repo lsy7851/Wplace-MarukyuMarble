@@ -62,6 +62,30 @@
           All colors excluded from progress
         </p>
       </section>
+      <section class="flex flex-col items-start gap-0.5 border-b border-mm-line pb-2">
+        <h3 class="text-mm-label">Progress and crosshairs</h3>
+        <p class="mm-caption">
+          Visibility and crosshairs change immediately. Save exclusions with Update Stats or Apply
+          Colors.
+        </p>
+        <Checkbox
+          id="bm-include-wrong-progress"
+          v-model="includeWrongPixels"
+          :disabled="savingIncludeWrong"
+        >
+          Include wrong pixels in progress
+        </Checkbox>
+        <Checkbox id="bm-enhance-wrong" v-model="enhanceWrongColors" :disabled="savingEnhanceWrong">
+          Show crosshairs on wrong pixels
+        </Checkbox>
+        <BaseButton variant="secondary" compact @click="disableAllEnhanced"
+          >Disable all Enhanced</BaseButton
+        >
+        <p class="mm-caption mt-1">
+          Palette counts are {{ settingsStore.showLeftOnColor ? 'on' : 'off' }}. Change them in
+          Settings.
+        </p>
+      </section>
       <div class="grid grid-cols-2 gap-2">
         <BaseButton
           variant="toggle"
@@ -145,30 +169,6 @@
           No matching colors
         </p>
       </div>
-      <section class="flex flex-col items-start gap-1 border-t border-mm-line pt-3">
-        <h3 class="text-mm-label">Progress and crosshairs</h3>
-        <p class="mm-caption">
-          Visibility and crosshairs change immediately. Save exclusions with Update Stats or Apply
-          Colors.
-        </p>
-        <Checkbox
-          id="bm-include-wrong-progress"
-          v-model="includeWrongPixels"
-          :disabled="savingIncludeWrong"
-        >
-          Include wrong pixels in progress
-        </Checkbox>
-        <Checkbox id="bm-enhance-wrong" v-model="enhanceWrongColors" :disabled="savingEnhanceWrong">
-          Show crosshairs on wrong pixels
-        </Checkbox>
-        <BaseButton variant="secondary" compact @click="disableAllEnhanced"
-          >Disable all Enhanced</BaseButton
-        >
-        <p class="mm-caption mt-1">
-          Palette counts are {{ settingsStore.showLeftOnColor ? 'on' : 'off' }}. Change them in
-          Settings.
-        </p>
-      </section>
     </div>
     <p
       v-if="exclusionError"

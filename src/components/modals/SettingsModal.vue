@@ -32,7 +32,10 @@
         <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled"
           >Show progress at the top of the map</Checkbox
         >
-        <Checkbox id="bm-collapse-min" v-model="tempSettings.collapseMinEnabled"
+        <Checkbox
+          v-if="tempSettings.miniTrackerEnabled"
+          id="bm-collapse-min"
+          v-model="tempSettings.collapseMinEnabled"
           >Hide progress numbers when minimized</Checkbox
         >
       </section>
@@ -40,7 +43,7 @@
         <h3 class="mb-2 text-mm-heading">Layout</h3>
         <Checkbox id="bm-mobile-mode" v-model="tempSettings.mobileMode">Mobile mode</Checkbox>
         <p class="mm-caption mb-2 pl-[26px]">Use larger touch targets and narrower dialogs.</p>
-        <div class="grid grid-cols-2 gap-x-2 text-mm-label">
+        <div class="flex flex-col items-start">
           <Checkbox
             v-for="item in visibilityItems"
             :key="item.key"
@@ -344,7 +347,7 @@ const statusStore = useStatusStore();
 const handleClearStorage = async () => {
   if (
     !confirm(
-      'Clear all Marukyu Marble data? This deletes your templates, synced settings, color filters and favorites. This cannot be undone.'
+      'Clear all Marukyu Marble data? This deletes your templates, browser sync copy, settings, color filters and favorites. Shared files are kept. This cannot be undone.'
     )
   )
     return;
@@ -366,13 +369,8 @@ const handleClearStorage = async () => {
 const originalSettings = ref({});
 
 const visibilityItems = [
-  { key: 'showInformationHeader', label: 'Information Header' },
-  { key: 'showTemplateHeader', label: 'Template Header' },
-  { key: 'showUsername', label: 'Username' },
-  { key: 'showDroplets', label: 'Droplets' },
-  { key: 'showNextLevel', label: 'Next Level' },
-  { key: 'showFullCharge', label: 'Full Charge' },
-  { key: 'showColorMenu', label: 'Color Menu' },
+  { key: 'showAccountDetails', label: 'Show account details under More' },
+  { key: 'showColorMenu', label: 'Show used colors on the Work tab' },
 ];
 
 function updateVisibility(key, visible) {

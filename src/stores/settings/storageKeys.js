@@ -26,6 +26,7 @@ export const STORAGE_KEYS = {
   DRAG_MODE: `${KEY_PREFIX}DragMode`,
 
   // Visibility settings
+  SHOW_ACCOUNT_DETAILS: `${KEY_PREFIX}ShowAccountDetails`,
   SHOW_INFORMATION_HEADER: `${KEY_PREFIX}ShowInformationHeader`,
   SHOW_TEMPLATE_HEADER: `${KEY_PREFIX}ShowTemplateHeader`,
   SHOW_USERNAME: `${KEY_PREFIX}ShowUsername`,
@@ -102,6 +103,7 @@ export const DEFAULTS = {
   dragMode: true,
 
   // Visibility
+  showAccountDetails: true,
   showInformationHeader: true,
   showTemplateHeader: true,
   showUsername: true,

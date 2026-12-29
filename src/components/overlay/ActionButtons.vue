@@ -217,7 +217,7 @@ async function handleErrorMapToggle() {
       >
         <MarbleIcon name="anchor" /> {{ pinned ? 'Unpin color list' : 'Pin color list' }}
       </BaseButton>
-      <UserInfo />
+      <UserInfo v-if="settings.showAccountDetails" />
     </div>
     <ColorMenu
       v-show="!minimized"

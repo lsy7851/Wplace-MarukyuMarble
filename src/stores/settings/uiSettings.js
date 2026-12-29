@@ -17,6 +17,9 @@ export function createUiSettings(saveSetting) {
   const dragMode = ref(DEFAULTS.dragMode);
 
   // Visibility settings
+  const showAccountDetails = ref(DEFAULTS.showAccountDetails);
+  // Continue honoring individual visibility preferences from older installs,
+  // especially a hidden username. The current UI only edits the group.
   const showInformationHeader = ref(DEFAULTS.showInformationHeader);
   const showTemplateHeader = ref(DEFAULTS.showTemplateHeader);
   const showUsername = ref(DEFAULTS.showUsername);
@@ -50,6 +53,9 @@ export function createUiSettings(saveSetting) {
     }
     if (result[STORAGE_KEYS.DRAG_MODE] !== undefined) {
       dragMode.value = result[STORAGE_KEYS.DRAG_MODE];
+    }
+    if (typeof result[STORAGE_KEYS.SHOW_ACCOUNT_DETAILS] === 'boolean') {
+      showAccountDetails.value = result[STORAGE_KEYS.SHOW_ACCOUNT_DETAILS];
     }
     if (result[STORAGE_KEYS.SHOW_INFORMATION_HEADER] !== undefined) {
       showInformationHeader.value = result[STORAGE_KEYS.SHOW_INFORMATION_HEADER];
@@ -99,6 +105,7 @@ export function createUiSettings(saveSetting) {
       [STORAGE_KEYS.COLLAPSE_MIN_ENABLED]: settings.collapseMinEnabled,
       [STORAGE_KEYS.MOBILE_MODE]: settings.mobileMode,
       [STORAGE_KEYS.DRAG_MODE]: settings.dragMode,
+      [STORAGE_KEYS.SHOW_ACCOUNT_DETAILS]: settings.showAccountDetails,
       [STORAGE_KEYS.SHOW_INFORMATION_HEADER]: settings.showInformationHeader,
       [STORAGE_KEYS.SHOW_TEMPLATE_HEADER]: settings.showTemplateHeader,
       [STORAGE_KEYS.SHOW_USERNAME]: settings.showUsername,
@@ -121,6 +128,7 @@ export function createUiSettings(saveSetting) {
     collapseMinEnabled.value = DEFAULTS.collapseMinEnabled;
     mobileMode.value = DEFAULTS.mobileMode;
     dragMode.value = DEFAULTS.dragMode;
+    showAccountDetails.value = DEFAULTS.showAccountDetails;
     showInformationHeader.value = DEFAULTS.showInformationHeader;
     showTemplateHeader.value = DEFAULTS.showTemplateHeader;
     showUsername.value = DEFAULTS.showUsername;
@@ -143,6 +151,7 @@ export function createUiSettings(saveSetting) {
       collapseMinEnabled: collapseMinEnabled.value,
       mobileMode: mobileMode.value,
       dragMode: dragMode.value,
+      showAccountDetails: showAccountDetails.value,
       showInformationHeader: showInformationHeader.value,
       showTemplateHeader: showTemplateHeader.value,
       showUsername: showUsername.value,
@@ -179,11 +188,6 @@ export function createUiSettings(saveSetting) {
     await saveSetting(STORAGE_KEYS.DRAG_MODE, enabled);
   }
 
-  async function updateShowUsername(enabled) {
-    showUsername.value = enabled;
-    await saveSetting(STORAGE_KEYS.SHOW_USERNAME, enabled);
-  }
-
   async function updateNavigationMethod(method) {
     navigationMethod.value = method;
     await saveSetting(STORAGE_KEYS.NAVIGATION_METHOD, method);
@@ -211,6 +215,7 @@ export function createUiSettings(saveSetting) {
     collapseMinEnabled,
     mobileMode,
     dragMode,
+    showAccountDetails,
     showInformationHeader,
     showTemplateHeader,
     showUsername,
@@ -236,7 +241,6 @@ export function createUiSettings(saveSetting) {
     updateCollapseMinEnabled,
     updateMobileMode,
     updateDragMode,
-    updateShowUsername,
     updateNavigationMethod,
     updateTemplateColorSort,
     updateCompactSort,
