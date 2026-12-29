@@ -844,10 +844,21 @@ for (const renderer of ['canvas', 'webgl', 'composite']) {
           gl.readPixels(c.width / 2 + x, c.height / 2 - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
           return p[0] > 245 && p[1] < 10 && p[2] < 10;
         }
-        return red(-95, 1) && red(1, -95) && red(97, 1) && red(1, 97)
-          && !red(-96, 1) && !red(98, 1) && !red(1, 1) && red(-2, 1) === above;
+        return (
+          red(-95, 1) &&
+          red(1, -95) &&
+          red(97, 1) &&
+          red(1, 97) &&
+          !red(-96, 1) &&
+          !red(98, 1) &&
+          !red(1, 1) &&
+          red(-2, 1) === above
+        );
       }, above);
-      assert.equal(await page.evaluate(() => window.canvasIds().length), renderer === 'canvas' ? 1 : 0);
+      assert.equal(
+        await page.evaluate(() => window.canvasIds().length),
+        renderer === 'canvas' ? 1 : 0
+      );
     }
     await page.locator('#bm-color-list').getByRole('checkbox').uncheck();
     await page.waitForFunction(() => !window.mmmap.getLayer('mm-template-crosshairs'));
@@ -856,36 +867,105 @@ for (const renderer of ['canvas', 'webgl', 'composite']) {
   });
 }
 
-testBoth('diagonal and circular crosshairs change shape both inside and outside the original chunk', async (t, renderer) => {
+testBoth(
+  'diagonal and circular crosshairs change shape both inside and outside the original chunk',
+  async (t, renderer) => {
+    const page = await extension(t);
+    await mockTiles(page, await png(page, 1000, 1000, null));
+    await installMap(page, renderer);
+    await upload(page, await png(page, 10, 10, null, [[0, 0, 'black']]), [1024, 1024, 0, 0]);
+    await openUsedColors(page);
+    await page.locator('#bm-color-list').getByRole('checkbox').check();
+    await waitForLayers(page, 1, renderer);
+    for (const shape of ['X shape', 'Circle', 'Cross']) {
+      await page.locator('#bm-button-settings-direct').click();
+      const dialog = page.getByRole('dialog', { name: 'Settings' });
+      await dialog
+        .getByRole('group', { name: 'Crosshair shape' })
+        .getByRole('button', { name: shape, exact: true })
+        .click();
+      await dialog.locator('#bm-crosshair-size').check();
+      await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('12');
+      await dialog.getByText('Apply Settings').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction((shape) => {
+        const c = window.mmmap.getCanvas(),
+          gl = c.getContext('webgl2'),
+          p = new Uint8Array(4);
+        function red(x, y) {
+          gl.readPixels(
+            c.width / 2 + 1 + x,
+            c.height / 2 - 2 - y,
+            1,
+            1,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            p
+          );
+          return p[0] > 245 && p[1] < 10 && p[2] < 10;
+        }
+        return (
+          !red(0, 0) &&
+          [-1, 1].every(
+            (s) =>
+              red(12 * s, 12 * s) === (shape === 'X shape') &&
+              red(12 * s, 0) === (shape !== 'X shape') &&
+              red(8 * s, 9 * s) === (shape === 'Circle') &&
+              red(5 * s, 0) === (shape === 'Cross')
+          )
+        );
+      }, shape);
+    }
+    assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+    await page.evaluate(() => window.mmmap.remove());
+  }
+);
+
+test('a rejected crosshair layer keeps visible arms on cropped canvas sources', async (t) => {
   const page = await extension(t);
-  await mockTiles(page, await png(page, 1000, 1000, null));
-  await installMap(page, renderer);
-  await upload(page, await png(page, 10, 10, null, [[0, 0, 'black']]), [1024, 1024, 0, 0]);
+  await mockTiles(page, await png(page, 1000, 1000, null, [[999, 0, 'white']]));
+  await installMap(page, 'canvas');
+  await page.evaluate(() => {
+    const map = window.mmmap;
+    const addLayer = map.addLayer.bind(map);
+    map.addLayer = (layer, before) => {
+      if (layer.id === 'mm-template-crosshairs') throw new Error('No custom layers');
+      return addLayer(layer, before);
+    };
+  });
+  await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 0, 0]);
   await openUsedColors(page);
   await page.locator('#bm-color-list').getByRole('checkbox').check();
-  await waitForLayers(page,1,renderer);
-  for (const shape of ['X shape','Circle','Cross']) {
-    await page.locator('#bm-button-settings-direct').click();
-    const dialog = page.getByRole('dialog', {name:'Settings'});
-    await dialog.getByRole('group',{name:'Crosshair shape'}).getByRole('button',{name:shape,exact:true}).click();
-    await dialog.locator('#bm-crosshair-size').check();
-    await dialog.getByRole('slider',{name:'Crosshair radius'}).fill('12');
-    await dialog.getByText('Apply Settings').click();
-    await dialog.waitFor({state:'hidden'});
-    await page.waitForFunction((shape) => {
-      const c = window.mmmap.getCanvas(), gl = c.getContext('webgl2'), p = new Uint8Array(4);
-      function red(x,y) {
-        gl.readPixels(c.width/2+1+x,c.height/2-2-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
-        return p[0]>245 && p[1]<10 && p[2]<10;
-      }
-      return !red(0,0) && [-1,1].every((s) =>
-        red(12*s,12*s)===(shape==='X shape') &&
-        red(12*s,0)===(shape!=='X shape') &&
-        red(8*s,9*s)===(shape==='Circle') &&
-        red(5*s,0)===(shape==='Cross')
-      );
-    },shape);
-  }
+  await page.locator('#bm-button-settings-direct').click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.locator('#bm-crosshair-size').check();
+  await dialog.locator('#bm-crosshair-over-art').check();
+  await dialog.getByText('Apply Settings').click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => {
+    const map = window.mmmap;
+    const c = map.getCanvas(),
+      gl = c.getContext('webgl2'),
+      p = new Uint8Array(4);
+    function red(x, y) {
+      gl.readPixels(c.width / 2 + x, c.height / 2 - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      return p[0] > 245 && p[1] < 10 && p[2] < 10;
+    }
+    return red(-14, 1) && red(1, -14) && red(17, 1) && red(1, 17) && !red(1, 1);
+  });
+  const sizes = await page.evaluate(() =>
+    window
+      .canvasIds()
+      .filter((id) => id.startsWith('mm-template-marks-'))
+      .map((id) => {
+        const canvas = window.mmmap.getSource(id).getCanvas();
+        return [canvas.width, canvas.height];
+      })
+  );
+  assert.equal(sizes.length, 3);
+  assert.ok(sizes.every(([w, h]) => w <= 18 && h <= 18));
+  await page.locator('#bm-color-list').getByRole('checkbox').uncheck();
+  await page.waitForFunction(() => window.canvasIds().length === 1);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });

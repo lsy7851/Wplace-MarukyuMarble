@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { createCrosshairRaster } from '@/composables/rendering/crosshairRaster.js';
 import { linkProgram } from '@/composables/rendering/shaderProgram.js';
 import { rasterOrigin, tileMatrix } from '@/composables/rendering/templateShader.js';
 
@@ -20,9 +21,10 @@ uniform vec4 arm;
 out vec4 color;
 void main() { color = vec4(arm.rgb * arm.a, arm.a); }`;
 
-export function createCrosshairLayer(map) {
+function createSparseLayer(map, fallback) {
   let program, vao, buffer, clip, arm, color;
   let entries = [],
+    attached = false,
     changed = true;
   function reset() {
     program = vao = buffer = undefined;
@@ -33,7 +35,8 @@ export function createCrosshairLayer(map) {
     type: 'custom',
     renderingMode: '2d',
     onRemove(_map, gl) {
-      if (program) {
+      attached = false;
+      if (program && gl) {
         gl.deleteBuffer(buffer);
         gl.deleteVertexArray(vao);
         gl.deleteProgram(program);
@@ -42,7 +45,9 @@ export function createCrosshairLayer(map) {
     },
     render(gl, options) {
       const matrix = options?.defaultProjectionData?.mainMatrix;
-      if (!matrix || !gl.createVertexArray || gl.isContextLost() || !entries.length) return;
+      if (gl.isContextLost() || !entries.length) return;
+      // MapLibre cannot safely replace layers during the render callback.
+      if (!matrix || !gl.createVertexArray) return queueMicrotask(fallback);
       const oldVAO = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
       const oldBuffer = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
       try {
@@ -79,6 +84,8 @@ export function createCrosshairLayer(map) {
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, entry.runs.length / 4);
           offset += entry.runs.byteLength;
         }
+      } catch {
+        queueMicrotask(fallback);
       } finally {
         gl.bindVertexArray(oldVAO);
         gl.bindBuffer(gl.ARRAY_BUFFER, oldBuffer);
@@ -92,16 +99,54 @@ export function createCrosshairLayer(map) {
   }
 
   function update(next, rgba, before) {
+    const recolor = color !== rgba;
     color = rgba;
     if (next !== entries) {
       changed = true;
       entries = next;
     }
     if (!entries.length) {
-      if (owned()) map.removeLayer(ID);
-    } else if (!map.getLayer(ID)) {
-      map.addLayer(layer, before);
-    } else if (changed) map.triggerRepaint();
+      // On map removal the style is gone before the remove event is sent.
+      if (attached && map.getStyle() && owned()) map.removeLayer(ID);
+      attached = false;
+      return;
+    }
+    if (!map.getLayer(ID)) map.addLayer(layer, before);
+    if (!owned()) throw new Error('Map rejected the crosshair layer');
+    attached = true;
+    if (changed || recolor) map.triggerRepaint();
   }
   return { update, reset, clear: () => update([]) };
+}
+
+export function createCrosshairLayer(map) {
+  const sparse =
+    map.triggerRepaint && map.getCanvas && map.getCenter ? createSparseLayer(map, fallback) : null;
+  let active = sparse ?? createCrosshairRaster(map);
+  let current;
+
+  function fallback() {
+    if (!sparse || active !== sparse || !current) return;
+    sparse.clear();
+    active = createCrosshairRaster(map);
+    update(...current);
+  }
+
+  function clear() {
+    current = undefined;
+    active?.clear();
+  }
+
+  function update(...args) {
+    current = args;
+    try {
+      active?.update(...args);
+    } catch {
+      if (active === sparse) return fallback();
+      // An unsupported overlay must not interrupt drawing the underlying map.
+      clear();
+      active = null;
+    }
+  }
+  return { update, reset: () => active?.reset(), clear };
 }

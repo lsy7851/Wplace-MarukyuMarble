@@ -336,8 +336,10 @@ export function useMapLibreRenderer() {
       return false;
     }
     if (routes.shouldComposite(name, tiles.get(name), settings.templateRenderMode)) {
-      if (input instanceof Blob && settings.crosshairEnhancedSize)
-        boards.rememberComposite(input, coords);
+      // The user may extend an arm after adjacent tiles have already loaded.
+      // Keep their compressed originals in the same bounded history as other
+      // boards. No extra fetch or duplicate decode is needed when switching.
+      if (input instanceof Blob) boards.rememberComposite(input, coords);
       return false;
     }
     boards.observe(input, coords, routes.isReplacing(name));

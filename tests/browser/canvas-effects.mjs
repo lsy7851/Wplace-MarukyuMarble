@@ -39,8 +39,15 @@ async function composite(page, board, width, height) {
       bitmap.close();
       const map = window.mmmap;
       for (const { source } of map.getStyle().layers) {
-        const canvas = map.getSource(source)?.canvas;
-        if (canvas) ctx.drawImage(canvas, 0, 0);
+        const raster = map.getSource(source);
+        if (!raster?.canvas) continue;
+        // Include cropped continuations. Convert the source's north-west
+        // corner to subpixels relative to the fixture's (1024, 1024) origin.
+        const [lng, lat] = raster.coordinates[0];
+        const scale = 2048 * 3000;
+        const x = Math.round(lng * scale / 360);
+        const y = Math.round(-Math.asinh(Math.tan(lat * Math.PI / 180)) * scale / (2 * Math.PI));
+        ctx.drawImage(raster.canvas, x, y);
       }
       return [...ctx.getImageData(0, 0, width, height).data];
     },
@@ -113,6 +120,9 @@ test('overlaps, hidden colors, wrong and missing crosshairs and error priorities
     ],
   });
   await page.waitForFunction(() => window.progressWorker.results.length === 1);
+  await page.waitForFunction(() =>
+    window.mmmap.canvases().some(({ canvas }) => canvas.width < 3000 && canvas.height < 3000)
+  );
   const observed = await composite(page, board, width, height);
   const expected = legacy.samples.flat();
   for (let i = 0; i < observed.length; i++) {

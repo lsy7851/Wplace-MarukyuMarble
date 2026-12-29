@@ -35,7 +35,6 @@ export function createCrosshairExtensions(db, settings, boards, paused) {
   }
 
   function attach(host) {
-    if (!host?.triggerRepaint || !host.getCanvas || !host.getCenter) return;
     map = host;
     layer = createCrosshairLayer(map);
   }
@@ -173,7 +172,7 @@ export function createCrosshairExtensions(db, settings, boards, paused) {
     }
   }
 
-  // Hosts without a MapLibre custom-layer API can still composite all known
+  // Hosts without the MapLibre layer API can still composite all known
   // continuations directly into a requested board, underneath its own dots.
   function inline(coords, edges = []) {
     if ((layer && anchor) || !settings.crosshairEnhancedSize) return [];
