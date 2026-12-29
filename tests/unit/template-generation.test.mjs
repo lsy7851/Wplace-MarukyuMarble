@@ -74,7 +74,7 @@ function fixture(t, overrides = {}) {
     reads.push(key);
     return { step: 3, image: { width: 1, height: 1, data: Uint8ClampedArray.of(key, 0, 0, 255) } };
   };
-  const regions = [1, 2, 3, 4].map((key) => ({ key }));
+  const regions = Array.from({ length: overrides.tiles ?? 4 }, (_, i) => ({ key: i+1 }));
   const tiles = module.exports.generateTiles(regions, read, overrides.pixels ?? 4_000_000, regions.length);
   return { workers, tiles, reads };
 }
@@ -135,7 +135,7 @@ test('a failed local retry stops its sibling without reading or committing furth
   assert.deepEqual(reads, [1, 2, 1]);
 });
 
-for (const [reason, options] of [['small uploads', { pixels: 64 }], ['blocked workers', { blocked: true }]]) {
+for (const [reason, options] of [['small single-tile uploads', { pixels: 64, tiles: 1 }], ['blocked workers', { blocked: true }]]) {
   test(reason + ' use the local encoder without reading ahead', async (t) => {
     const { tiles, workers, reads } = fixture(t, options);
     const results = [];
@@ -143,7 +143,18 @@ for (const [reason, options] of [['small uploads', { pixels: 64 }], ['blocked wo
       results.push(await blob.text());
       assert.equal(reads.length, results.length);
     }
-    assert.deepEqual(results, ['1', '2', '3', '4']);
+    assert.deepEqual(results, options.tiles === 1 ? ['1'] : ['1', '2', '3', '4']);
     assert.equal(workers.length, 0);
   });
 }
+
+test('a small template across four tiles uses one worker and stops on early exit', async (t) => {
+  const { workers, tiles, reads } = fixture(t, { pixels: 20_000 });
+  const first = tiles.next();
+  assert.equal(workers.length, 1);
+  workers[0].reply();
+  assert.equal((await first).value.key, 1);
+  await tiles.return();
+  assert.ok(workers[0].stopped);
+  assert.deepEqual(reads, [1]);
+});

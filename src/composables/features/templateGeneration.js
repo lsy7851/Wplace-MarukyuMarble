@@ -5,9 +5,11 @@ import { encodeTemplateTile } from '@/workers/encodeTemplateTile.js';
 const TIMEOUT_MS = 10_000;
 
 function workerCount(pixels, tiles) {
-  // Starting a worker costs more than drawing a small upload. Each full
-  // output buffer takes 34.3 MiB before accounting for the canvas and PNG.
-  if (typeof Worker !== 'function' || pixels < 250_000) return 0;
+  // A small single PNG can be made locally. Even a small image spanning
+  // several tiles otherwise waits a main-thread encoding turn per PNG.
+  if (typeof Worker !== 'function' || (tiles === 1 && pixels < 250_000)) return 0;
+  // A full 3000x3000 surface alone occupies 34.3 MiB. Bound parallelism
+  // when the browser reports limited memory or CPU resources.
   if (tiles === 1 || pixels < 1_000_000) return 1;
   if (navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 4) return 1;
   return 2;

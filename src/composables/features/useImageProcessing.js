@@ -75,7 +75,7 @@ export function useImageProcessing() {
         return {
           image: { data, width: w, height: h },
           step: Template.SHREAD_SIZE,
-          prepareTexture: textures?.size < MAX_TEXTURES,
+          prepareTexture: !!textures && textures.size < MAX_TEXTURES,
         };
       }
 
@@ -83,7 +83,10 @@ export function useImageProcessing() {
       for await (const tile of generateTiles(regions, read, stats.pixelCount, count)) {
         chunks.set(tile.key, tile.blob);
         mergeTileStats(stats, tile.stats);
-        if (tile.texture && textures.size < MAX_TEXTURES) textures.set(tile.key, tile.texture);
+        // Both workers can finish near the limit. Admit textures in tile order.
+        if (tile.texture && textures && textures.size < MAX_TEXTURES) {
+          textures.set(tile.key, tile.texture);
+        }
         onProgress?.(Math.round((100 * chunks.size) / count));
       }
       return { tiles: chunks, textures, ...stats };

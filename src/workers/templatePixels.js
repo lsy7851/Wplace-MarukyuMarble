@@ -9,9 +9,9 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
-// Write into a fresh, transparent image. Count packed RGB keys locally so
-// repeated pixels never allocate strings or touch another tile's statistics.
-export function drawTemplatePixels({ width, height, data }, dots, step) {
+// The scratch image holds whole rows of dots. Flush it synchronously before
+// reuse. Color counts and checkerboard parity always refer to the full tile.
+export function drawTemplatePixels({ width, height, data }, dots, step, write) {
   const input = new Uint32Array(data.buffer, data.byteOffset, width * height);
   const output = new Uint32Array(dots.data.buffer, dots.data.byteOffset, dots.width * dots.height);
   const colors = new Map();
@@ -19,7 +19,7 @@ export function drawTemplatePixels({ width, height, data }, dots, step) {
   let exact = true;
   let transparentPixelCount = 0;
   for (let y = 0; y < height; y++) {
-    const top = y * step;
+    const top = (y * step) % dots.height;
     const row = (top + center) * dots.width + center;
     for (let x = 0; x < width; x++) {
       const index = y * width + x;
@@ -37,7 +37,7 @@ export function drawTemplatePixels({ width, height, data }, dots, step) {
       if (rgb === 0xdeface) {
         exact = false;
         for (let dy = 0; dy < step; dy++) {
-          for (let dx = (left + top + dy) & 1; dx < step; dx += 2) {
+          for (let dx = (left + y * step + dy) & 1; dx < step; dx += 2) {
             dots.data[((top + dy) * dots.width + left + dx) * 4 + 3] = 32;
           }
         }
@@ -46,6 +46,10 @@ export function drawTemplatePixels({ width, height, data }, dots, step) {
       colors.set(rgb, (colors.get(rgb) ?? 0) + 1);
       // Copy all four bytes without assuming a particular CPU byte order.
       output[row + left] = input[index];
+    }
+    if (top + step === dots.height || y + 1 === height) {
+      write?.(dots, y * step - top);
+      if (y + 1 < height) output.fill(0);
     }
   }
   return { colors, transparentPixelCount, validPixelCount: width * height - transparentPixelCount, exact };

@@ -59,3 +59,21 @@ test('merging independent tiles preserves palette order, shared RGB counts and m
   assert.equal(stats.validPixelCount, 302);
   assert.deepEqual(second.at(88, 28), entries[299]);
 });
+
+test('short scratch strips clear previous paint and retain checkerboard parity across flushes', () => {
+  const pixels = [[33, 22, 11, 255], [222, 250, 206, 255], [0, 0, 0, 0], [222, 250, 206, 255], [7, 8, 9, 128]];
+  const source = { width: 1, height: 5, data: Uint8ClampedArray.from(pixels.flat()) };
+  const whole = { width: 3, height: 15, data: new Uint8ClampedArray(3 * 15 * 4) };
+  const expected = drawTemplatePixels(source, whole, 3);
+  const strip = { width: 3, height: 9, data: new Uint8ClampedArray(3 * 9 * 4) };
+  const result = new Uint8ClampedArray(whole.data.length);
+  const offsets = [];
+  const actual = drawTemplatePixels(source, strip, 3, ({ data }, y) => {
+    offsets.push(y);
+    const offset = y * 3 * 4;
+    result.set(data.subarray(0, result.length - offset), offset);
+  });
+  assert.deepEqual(offsets, [0, 9]);
+  assert.deepEqual(actual, expected);
+  assert.deepEqual(result, whole.data);
+});
