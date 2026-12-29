@@ -60,3 +60,28 @@ test('out-of-order pixel responses cannot replace the last selected tile', async
   assert.equal(await page.locator('#bm-dest-input-tx').inputValue(), '1037');
   assert.match(await page.locator('#bm-display-coords').textContent(), /Tl X: 1037/);
 });
+
+test('coordinate details survive updated copy controls and ignore hidden or stale pixels', async (t) => {
+  const page = await extension(t, {
+    html: `
+    <div class="selected-pixel" hidden><button>1445, 590</button></div>
+    <div class="rounded-box">
+      <div class="selected-pixel"><button>1445, <b>590</b></button></div>
+    </div>`,
+  });
+  await page.route('**/pixel/**', (route) => route.fulfill({ headers, json: {} }));
+  await pixel(page, '1037/704?x=445&y=590');
+  const label = page.locator('.rounded-box > #bm-display-coords');
+  await label.waitFor();
+  await page.locator('.rounded-box').evaluate((el) => {
+    el.innerHTML =
+      '<div class="selected-pixel"><a role="button" aria-label="Copy 1445, 590">Copy</a></div>';
+  });
+  await label.waitFor();
+  assert.equal(await page.locator('#bm-display-coords').count(), 1);
+  await page
+    .locator('.selected-pixel a')
+    .evaluate((el) => el.setAttribute('aria-label', '1446, 590'));
+  await label.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#bm-display-coords').count(), 0);
+});

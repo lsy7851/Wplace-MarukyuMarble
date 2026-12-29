@@ -11,60 +11,98 @@
  */
 
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { useMutationObserver } from '@vueuse/core';
+import { useElementBounding, useEventListener, useMutationObserver } from '@vueuse/core';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
-import { swatchSelector, swatchColor } from '@/utils/wplacePalette.js';
+import {
+  paintPanels,
+  findPaintPanel,
+  isVisibleControl,
+  swatchSelector,
+  swatchColor,
+} from '@/utils/wplacePalette.js';
 import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
 
 const settings = useSettingsStore();
 const { pixelStats } = useProgressTracking();
 const { dock } = usePaletteLayout();
 const header = shallowRef(null);
+const panels = shallowRef([]);
 const buttons = shallowRef([]);
 const raised = ref(false);
 
-function findDock() {
-  const panel = document.querySelector('.game-paint-panel');
-  if (panel?.querySelector(swatchSelector)) {
-    const surface = panel.querySelector('.game-panel-surface') ?? panel;
-    const header =
-      surface.querySelector('h2')?.parentElement ?? surface.querySelector('header') ?? surface;
-    return { panel, header };
-  }
-  const black = document.getElementById('color-1');
-  for (let el = black?.parentElement; el && el !== document.body; el = el.parentElement) {
-    if (![...el.classList].some((name) => name.startsWith('bottom-')) && !el.style.bottom) continue;
-    const title = el.querySelector('h2');
-    if (title) return { panel: el, header: title.parentElement };
-  }
-  return null;
+const hovered = shallowRef(null);
+const bounds = useElementBounding(hovered);
+const moveLabel = computed(() => (raised.value ? 'Move palette down' : 'Move palette up'));
+
+// Svelte can reuse a button while replacing all its children. In that case
+// Vue must mount a new teleport, even though its target is the same node.
+const mounts = new WeakMap();
+function mountKey(target, child) {
+  if (!mounts.has(target) || !target.querySelector(child)) mounts.set(target, Symbol());
+  return mounts.get(target);
 }
 
 function syncPalette() {
-  const panel = findDock();
-  dock.value = panel?.panel ?? null;
-  header.value = panel?.header ?? null;
-  buttons.value = settings.showLeftOnColor
-    ? Array.from(document.querySelectorAll(swatchSelector)).flatMap((button) => {
-        const color = swatchColor(button);
-        if (!color || color === colorPalette[0]) return [];
-        const key = getColorKey(color.rgb);
-        const relative =
-          button.matches(':has(> .bm-left-badge[data-mm-relative])') ||
-          getComputedStyle(button).position === 'static';
-        return [{ button, key, relative }];
-      })
-    : [];
+  panels.value = paintPanels();
+  const panel = findPaintPanel(panels.value);
+  dock.value = panel;
+  const surface = panel?.querySelector('.game-panel-surface') ?? panel;
+  const target =
+    surface?.querySelector('h2, [role="heading"]')?.parentElement ??
+    surface?.querySelector('header') ??
+    surface;
+  header.value = target ? { target, id: mountKey(target, ':scope > #bm-button-move') } : null;
+
+  buttons.value =
+    panel && settings.showLeftOnColor
+      ? Array.from(panel.querySelectorAll(swatchSelector)).flatMap((button) => {
+          if (!isVisibleControl(button)) return [];
+          const color = swatchColor(button);
+          if (!color || color === colorPalette[0]) return [];
+          const id = mountKey(button, ':scope > .bm-left-badge');
+          const key = getColorKey(color.rgb);
+          const relative =
+            button.matches(':has(> .bm-left-badge[data-mm-relative])') ||
+            getComputedStyle(button).position === 'static';
+          return [{ button, id, key, relative }];
+        })
+      : [];
+  if (!buttons.value.some(({ button }) => button === hovered.value)) hovered.value = null;
+}
+
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 });
+function shortCount(count) {
+  if (count < 10000) return String(count);
+  if (count >= 1e6 && count < 1e7) return Math.round(count / 1e5) / 10 + 'M';
+  return compact.format(count);
 }
 
 const badges = computed(() =>
   buttons.value.flatMap((entry) => {
     const remaining = pixelStats.value[entry.key]?.needsCrosshair;
-    return remaining > 0 ? [{ ...entry, remaining }] : [];
+    return remaining > 0 ? [{ ...entry, remaining, label: shortCount(remaining) }] : [];
   })
 );
+
+// Keep the full number clear of the host's clipped/scrolling palette. Do not
+// replace the native title, accessible color name or pointer target.
+const detail = computed(() =>
+  badges.value.find(({ button, remaining }) => button === hovered.value && remaining >= 10000)
+);
+const detailPosition = computed(() => ({
+  left:
+    Math.max(60, Math.min(window.innerWidth - 60, bounds.left.value + bounds.width.value / 2)) +
+    'px',
+  top: (bounds.top.value > 36 ? bounds.top.value - 32 : bounds.bottom.value + 6) + 'px',
+}));
+useEventListener(dock, ['pointerover', 'focusin'], (event) => {
+  hovered.value = event.target.closest('button');
+});
+useEventListener(dock, ['pointerout', 'focusout'], (event) => {
+  if (!hovered.value?.contains(event.relatedTarget)) hovered.value = null;
+});
 
 watch([dock, raised], ([panel, moveUp], _, onCleanup) => {
   if (!panel || !moveUp) return;
@@ -72,14 +110,6 @@ watch([dock, raised], ([panel, moveUp], _, onCleanup) => {
   onCleanup(() => panel.classList.remove('mm-palette-raised'));
 });
 watch(() => settings.showLeftOnColor, syncPalette);
-// An expanded palette can reuse the same swatch nodes in a different order.
-useMutationObserver(
-  dock,
-  (records) => {
-    if (records.some((record) => record.target.matches(swatchSelector))) scheduleSync();
-  },
-  { attributes: true, attributeFilter: ['style', 'id'], subtree: true }
-);
 onMounted(syncPalette);
 
 let frame;
@@ -91,7 +121,26 @@ function scheduleSync() {
   });
 }
 
-const watched = swatchSelector + ', h2, .game-paint-panel, .game-panel-surface, .game-color-swatch';
+// Keep frequently changing attributes (including map styles) out of the
+// document-wide observer. Expansion can recolor existing swatch buttons.
+useMutationObserver(panels, scheduleSync, {
+  attributes: true,
+  attributeFilter: [
+    'style',
+    'class',
+    'id',
+    'hidden',
+    'inert',
+    'aria-hidden',
+    'aria-label',
+    'title',
+  ],
+  subtree: true,
+});
+
+const watched =
+  swatchSelector +
+  ', h2, header, .game-paint-panel, .paint-panel, .paint-palette, .game-panel-surface';
 function touchesPalette(node) {
   return (
     node.nodeType === Node.ELEMENT_NODE && (node.matches(watched) || node.querySelector(watched))
@@ -102,10 +151,23 @@ useMutationObserver(
   document.body,
   (records) => {
     if (frame) return;
-    const changed = records.some((record) =>
-      [...record.addedNodes, ...record.removedNodes].some(touchesPalette)
-    );
-    if (changed) scheduleSync();
+    for (const { target, addedNodes, removedNodes } of records) {
+      if (target.closest?.('.bm-left-badge, #bm-button-move')) continue;
+      const removedControl = [...removedNodes].some((node) =>
+        node.matches?.('.bm-left-badge, #bm-button-move')
+      );
+      const changed = [...addedNodes, ...removedNodes].some(
+        (node) =>
+          touchesPalette(node) ||
+          (node.nodeType === Node.ELEMENT_NODE &&
+            !node.matches('.bm-left-badge') &&
+            target.matches?.(swatchSelector))
+      );
+      if (removedControl || changed) {
+        scheduleSync();
+        return;
+      }
+    }
   },
   { childList: true, subtree: true }
 );
@@ -113,21 +175,26 @@ onScopeDispose(() => cancelAnimationFrame(frame));
 </script>
 
 <template>
-  <Teleport v-if="header" :to="header">
+  <Teleport v-if="header" :key="header.id" :to="header.target">
     <button
       id="bm-button-move"
       type="button"
-      class="btn btn-soft"
-      :aria-label="raised ? 'Move palette down' : 'Move palette up'"
+      :title="moveLabel"
+      :aria-label="moveLabel"
       @click.stop="raised = !raised"
     >
-      Move {{ raised ? '↓' : '↑' }}
+      {{ raised ? '↓' : '↑' }}
     </button>
   </Teleport>
 
-  <Teleport v-for="(entry, index) in badges" :key="entry.button.id || index" :to="entry.button">
-    <span class="bm-left-badge" :data-mm-relative="entry.relative ? '' : null" aria-hidden="true">{{
-      entry.remaining.toLocaleString()
-    }}</span>
+  <Teleport v-for="entry in badges" :key="entry.id" :to="entry.button">
+    <span class="bm-left-badge" :data-mm-relative="entry.relative ? '' : null" aria-hidden="true">
+      <span>{{ entry.label }}</span>
+    </span>
+  </Teleport>
+  <Teleport v-if="detail" to="body">
+    <span id="mm-palette-detail" :style="detailPosition" aria-hidden="true">
+      {{ detail.remaining.toLocaleString() }}
+    </span>
   </Teleport>
 </template>

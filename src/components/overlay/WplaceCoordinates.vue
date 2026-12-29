@@ -13,10 +13,12 @@
 import { computed, shallowRef, watch, onScopeDispose } from 'vue';
 import { useMutationObserver } from '@vueuse/core';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
+import { isVisibleControl } from '@/utils/wplacePalette.js';
 import { WPLACE_CONSTANTS } from '@/utils/coordinates.js';
 
 const coords = useCoordinateStore();
 const container = shallowRef(null);
+const mount = shallowRef(Symbol());
 
 // Wplace labels pixels relative to a group of four tiles on each axis.
 const displayed = computed(() => {
@@ -27,12 +29,19 @@ const displayed = computed(() => {
 });
 
 function matchPanel() {
-  const labels = document.querySelectorAll('.selected-pixel button span');
+  // Pixel and Legacy may wrap either part of the pair separately. Check the
+  // whole control, including accessible labels on icon-only copy buttons.
+  const labels = document.querySelectorAll('.selected-pixel :is(button, [role="button"])');
   const match = [...labels].find((label) => {
-    const pair = label.textContent.match(/\b(\d{1,4}),\s*(\d{1,4})\b/);
-    return pair && pair[1] + ',' + pair[2] === displayed.value;
+    if (!isVisibleControl(label)) return false;
+    return [label.textContent, label.getAttribute('aria-label')].some((text) => {
+      const pair = text?.match(/\b(\d{1,4})\s*,\s*(\d{1,4})\b/);
+      return pair && pair[1] + ',' + pair[2] === displayed.value;
+    });
   });
-  container.value = match?.closest('.selected-pixel')?.parentElement ?? null;
+  const target = match?.closest('.selected-pixel')?.parentElement ?? null;
+  if (target && !target.querySelector(':scope > #bm-display-coords')) mount.value = Symbol();
+  container.value = target;
 }
 
 watch(displayed, matchPanel, { immediate: true });
@@ -45,6 +54,7 @@ useMutationObserver(
     if (frame || !displayed.value) return;
     const changed = mutations.some(
       (record) =>
+        [...record.removedNodes].some((node) => node.id === 'bm-display-coords') ||
         record.target.parentElement?.closest('.selected-pixel') ||
         record.target.matches?.('.selected-pixel') ||
         [...record.addedNodes, ...record.removedNodes].some(
@@ -57,13 +67,19 @@ useMutationObserver(
       matchPanel();
     });
   },
-  { childList: true, characterData: true, subtree: true }
+  {
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['aria-label', 'hidden', 'aria-hidden'],
+    subtree: true,
+  }
 );
 onScopeDispose(() => cancelAnimationFrame(frame));
 </script>
 
 <template>
-  <Teleport v-if="container && coords.hasCoords" :to="container">
+  <Teleport v-if="container && coords.hasCoords" :key="mount" :to="container">
     <small id="bm-display-coords"
       >(Tl X: {{ coords.tileX }}, Tl Y: {{ coords.tileY }}, Px X: {{ coords.pixelX }}, Px Y:
       {{ coords.pixelY }})</small
