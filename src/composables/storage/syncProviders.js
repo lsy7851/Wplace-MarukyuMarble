@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { fingerprint } from '@/utils/templateSync.js';
 
 const HEAD = 'mmTemplateSync';
@@ -28,7 +27,7 @@ async function transform(blob, codec, max) {
 // Reserve space for settings and favorites. Write one complete generation
 // in one API call. Sync can deliver individual keys out of order, so verify
 // the payload before attempting decompression or reading any deletions.
-export function browserSync(storage = chromeStorageCompat.sync) {
+export function browserSync(storage) {
   async function read() {
     const values = await storage.get([HEAD, ...KEYS]);
     const head = values[HEAD];

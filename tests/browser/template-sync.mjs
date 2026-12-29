@@ -36,7 +36,14 @@ async function anotherDevice(page) {
 test('browser sync transfers original tiles after review and never duplicates an unchanged library', async (t) => {
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, null));
-  await upload(page, await png(page, 2, 1, 'black'), [123, 124, 0, 0]);
+  await upload(page, await png(page, 3, 1, 'black'), [123, 124, 0, 0]);
+  const templates = await tab(page, 'Templates');
+  const areaButton = templates.getByRole('button', { name: 'Work area for fixture' });
+  const area = page.getByRole('dialog', { name: 'Work area', exact: true });
+  await areaButton.click();
+  await area.getByLabel('Width').fill('2');
+  await area.getByText('Use area').click();
+  await area.waitFor({ state: 'hidden' });
   const first = await openSync(page);
   await first.getByText('Send', { exact: true }).waitFor();
   await apply(first);
@@ -50,17 +57,23 @@ test('browser sync transfers original tiles after review and never duplicates an
       await tile(page, 123, 124, [
         [1, 1],
         [4, 1],
+        [7, 1],
       ])
     ).samples,
     [
       [0, 0, 0, 255],
       [0, 0, 0, 255],
+      [0, 0, 0, 0],
     ]
   );
   const same = await openSync(page);
   await same.getByText('No differences found.').waitFor();
   await apply(same);
   assert.equal(await page.getByRole('checkbox', { name: 'fixture' }).count(), 1);
+  await areaButton.click();
+  await area.getByText('Show full template').click();
+  await area.waitFor({ state: 'hidden' });
+  assert.deepEqual((await tile(page, 123, 124, [[7, 1]])).samples, [[0, 0, 0, 255]]);
 });
 
 test('shared files are opt-in, detect stale writes, and restore a deleted template without affecting unrelated work', async (t) => {

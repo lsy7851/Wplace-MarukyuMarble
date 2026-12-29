@@ -7,11 +7,10 @@ import Checkbox from '@/components/common/Checkbox.vue';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateSync } from '@/composables/features/useTemplateSync.js';
-import { browserSync, chooseSyncFile } from '@/composables/storage/syncProviders.js';
 
 const open = defineModel({ type: Boolean, default: false });
 const settings = useSettingsStore();
-const { review } = useTemplateSync();
+const { selectProvider, review } = useTemplateSync();
 const files = !!(window.showOpenFilePicker && window.showSaveFilePicker);
 const browser = !!(window.CompressionStream && window.DecompressionStream);
 const busy = ref(false);
@@ -47,8 +46,7 @@ async function inspect(mode) {
   busy.value = true;
   error.value = '';
   try {
-    if (mode)
-      provider.value = mode === 'browser' ? browserSync() : await chooseSyncFile(mode === 'create');
+    if (mode) provider.value = await selectProvider(mode);
     preview.value = await review(provider.value);
   } catch (e) {
     if (e.name !== 'AbortError') error.value = e.message;

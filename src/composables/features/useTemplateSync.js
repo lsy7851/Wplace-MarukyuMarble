@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import { chromeStorageCompat } from '@/utils/storageCompat.js';
+import { browserSync, chooseSyncFile } from '@/composables/storage/syncProviders.js';
 import { Template } from '@/models/Template.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { libraryRevision, useIndexedDB } from '@/composables/storage/useIndexedDB.js';
@@ -128,5 +130,11 @@ export function useTemplateSync() {
     return { plan, apply, previous: previous?.at, local: local.length, shared: rows.length };
   }
 
-  return { review };
+  function selectProvider(mode) {
+    return mode === 'browser'
+      ? browserSync(chromeStorageCompat.sync)
+      : chooseSyncFile(mode === 'create');
+  }
+
+  return { selectProvider, review };
 }
