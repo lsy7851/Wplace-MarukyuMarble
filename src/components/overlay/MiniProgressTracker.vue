@@ -36,6 +36,7 @@ const title = computed(() =>
   tracked.value.length === 1 ? tracked.value[0].displayName : `${count.value} active templates`
 );
 const preview = computed(() => tracked.value.length === 1 && tracked.value[0].thumbnail);
+const scoped = computed(() => tracked.value.some((template) => template.workArea?.enabled));
 const complete = computed(() => progress.value.totalRequired > 0 && !progress.value.remaining);
 const moving = ref(false);
 
@@ -128,6 +129,10 @@ async function showAll() {
           <h2 class="truncate text-mm-heading" :title="title">{{ title }}</h2>
           <p class="mm-caption mt-0.5">
             <span v-if="templates.overlayHidden" class="text-mm-warning">Hidden on map</span>
+            <template v-else-if="scoped && tracked.length === 1"
+              >Work area · {{ tracked[0].imageWidth }} × {{ tracked[0].imageHeight }} px</template
+            >
+            <template v-else-if="scoped">Includes work areas</template>
             <template v-else-if="focused && count > 1">1 of {{ count }} active in view</template>
             <template v-else-if="count > 1">Combined progress</template>
             <template v-else

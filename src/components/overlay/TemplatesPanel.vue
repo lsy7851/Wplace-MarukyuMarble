@@ -21,6 +21,7 @@ import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 import { Template } from '@/models/Template.js';
 import { numberToEncoded } from '@/utils/encoding.js';
+import WorkAreaModal from '@/components/modals/WorkAreaModal.vue';
 import ManageTemplatesModal from '@/components/modals/ManageTemplatesModal.vue';
 import ImportTemplatesModal from '@/components/modals/ImportTemplatesModal.vue';
 import CoordinatesInput from '@/components/overlay/CoordinatesInput.vue';
@@ -45,6 +46,7 @@ const selectedFile = ref(null);
 const creating = ref(false);
 const progress = ref(0);
 const showManageModal = ref(false);
+const areaTemplate = ref(null);
 
 const handleUploadClick = () => {
   fileInputRef.value?.click();
@@ -271,10 +273,25 @@ const handleColorConverter = () => {
                 <span class="block truncate text-mm-label" :title="template.displayName">{{
                   template.displayName
                 }}</span>
-                <span class="mm-caption block truncate">{{ describe(template) }}</span>
+                <span class="mm-caption block truncate"
+                  ><template v-if="template.workArea?.enabled">Area · </template
+                  >{{ describe(template) }}</span
+                >
               </span>
             </span>
           </Checkbox>
+          <BaseButton
+            v-if="template.imageWidth && template.imageHeight"
+            variant="quiet"
+            compact
+            :active="!!template.workArea?.enabled"
+            :disabled="busy"
+            title="Work area"
+            :aria-label="'Work area for ' + template.displayName"
+            @click="areaTemplate = template"
+          >
+            <MarbleIcon name="fit" />
+          </BaseButton>
           <BaseButton
             variant="quiet"
             compact
@@ -316,6 +333,7 @@ const handleColorConverter = () => {
       </div>
     </template>
 
+    <WorkAreaModal v-if="areaTemplate" :template="areaTemplate" @close="areaTemplate = null" />
     <ManageTemplatesModal v-model="showManageModal" @visit="emit('work')" />
     <ImportTemplatesModal v-model="showImport" @imported="emit('work')" />
   </div>
