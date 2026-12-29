@@ -14,15 +14,17 @@ import { computed, ref } from 'vue';
 import { filterColors, useColorFilter } from '@/composables/features/useColorFilter.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 
-// Props
-const props = defineProps({
-  minimized: Boolean,
-});
+import ColorSwatch from '@/components/common/ColorSwatch.vue';
+import MarbleIcon from '@/components/common/MarbleIcon.vue';
+import IconButton from '@/components/common/IconButton.vue';
+import Checkbox from '@/components/common/Checkbox.vue';
 
-const emit = defineEmits([ 'request-maximize' ]);
-
-// Use color filter composable
+const expanded = ref(false);
 const colorFilter = useColorFilter();
+const hidden = computed(() =>
+  colorFilter.usedColors.value.filter((c) => c.isDisabled || c.mixedVisibility)
+);
+const highlighted = computed(() => colorFilter.usedColors.value.filter((c) => c.isEnhanced));
 
 // Settings store
 const settingsStore = useSettingsStore();
@@ -33,17 +35,9 @@ const sortMode = computed({
   get: () => settingsStore.templateColorSort,
   set: settingsStore.updateTemplateColorSort,
 });
-const filteredColors = computed(() => filterColors(colorFilter.usedColors.value, searchQuery.value, sortMode.value));
-
-const showColorMenu = computed(() => settingsStore.showColorMenu);
-
-// Mobile mode from store
-const mobileMode = computed(() => settingsStore.mobileMode);
-
-// Handle button click when minimized
-function onMinimizedButtonClick() {
-  emit('request-maximize');
-}
+const filteredColors = computed(() =>
+  filterColors(colorFilter.usedColors.value, searchQuery.value, sortMode.value)
+);
 
 const colorListRef = ref(null);
 const resizeHeight = ref(null);
@@ -72,70 +66,74 @@ function onResizeMove(event) {
 }
 
 function onResizeEnd(event) {
-  if (event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId) && resizeHeight.value !== null) {
+  if (
+    event.isPrimary &&
+    event.currentTarget.hasPointerCapture(event.pointerId) &&
+    resizeHeight.value !== null
+  ) {
     settingsStore.updateColorMenuHeight(resizeHeight.value);
     resizeHeight.value = null;
   }
 }
 
-// Toggle all visible colors
-function toggleAllColors() {
-  colorFilter.setColorsEnabled(filteredColors.value, filteredColors.value.every(color => color.isDisabled));
-}
-
-// Handle color item click (toggle enabled/disabled)
-function onColorClick(colorKey, event) {
-  // Don't toggle if clicking on checkbox
-  if (event.target.type === 'checkbox') return;
-  colorFilter.toggleColorEnabled(colorKey);
-}
-
-// Handle enhanced checkbox change
-function onEnhancedChange(colorKey) {
-  colorFilter.toggleColorEnhanced(colorKey);
-}
+const allHidden = computed(() => filteredColors.value.every((color) => color.isDisabled));
 </script>
 
 <template>
-  <!-- Minimized state: show only icon button -->
-  <button
-    v-if="minimized && showColorMenu"
-    id="bm-color-filter-btn-minimized"
-    class="w-14 h-9.5 text-[20px] flex items-center justify-center bg-linear-to-br from-mm-blue to-mm-blue-dark border-none rounded-lg cursor-pointer transition-all duration-200 ease-in-out mx-auto mt-1 hover:from-mm-blue-light hover:to-mm-blue"
-    title="Expand color menu"
-    @click="onMinimizedButtonClick">
-    🎨
-  </button>
-
-  <!-- Normal state: show full menu -->
-  <div
-    v-if="!minimized && showColorMenu"
-    id="bm-color-menu"
-    class="bg-white/5 border border-white/10 mt-2 mm-short:mt-1 mm-short:py-2"
-    :class="mobileMode ? 'p-[8px] rounded-[6px]' : 'p-3 rounded-lg'">
-    <!-- Toolbar: Search, Sort, Toggle All -->
-    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center" :class="mobileMode ? 'gap-1 mb-1' : 'gap-1.5 mb-1.5'">
-      <div>
+  <div id="bm-color-menu" class="border-t border-mm-line pt-2">
+    <div v-if="hidden.length || highlighted.length" class="mb-1 flex flex-wrap gap-2">
+      <button
+        v-if="hidden.length"
+        type="button"
+        class="mm-quiet flex min-h-(--mm-compact) items-center gap-1 bg-mm-subtle px-2 text-mm-caption"
+        title="Show hidden colors"
+        @click="colorFilter.setColorsEnabled(hidden, true)"
+      >
+        <MarbleIcon name="hide" /> {{ hidden.length }} hidden <MarbleIcon name="cross" />
+      </button>
+      <button
+        v-if="highlighted.length"
+        type="button"
+        class="mm-quiet flex min-h-(--mm-compact) items-center gap-1 bg-mm-selected px-2 text-mm-caption text-mm-on-selected!"
+        title="Clear all highlights"
+        @click="colorFilter.disableAllEnhanced()"
+      >
+        <MarbleIcon name="target" /> {{ highlighted.length }} enhanced <MarbleIcon name="cross" />
+      </button>
+    </div>
+    <button
+      type="button"
+      class="mm-quiet flex min-h-(--mm-compact) w-full items-center gap-2 px-1 text-mm-label"
+      id="bm-toggle-color-list"
+      :aria-expanded="expanded"
+      aria-controls="bm-color-list"
+      @click="expanded = !expanded"
+    >
+      <MarbleIcon name="right" :class="{ 'rotate-90': expanded }" /> Used colors
+      <span class="mm-caption ml-auto">{{ colorFilter.usedColors.value.length }}</span>
+    </button>
+    <div v-if="expanded" class="mt-2">
+      <div class="mb-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5">
         <input
           id="bm-color-search"
           v-model="searchQuery"
           autocomplete="off"
-          class="w-full min-w-0 border border-white/20 rounded bg-white/10 text-white"
-          :class="mobileMode ? 'py-[6px] px-[8px] text-[10px] min-h-[32px]' : 'py-1 px-2 text-[11px]'"
-          placeholder="🔍 Search colors..."
+          class="mm-field min-w-0 px-2"
+          aria-label="Search used colors"
+          placeholder="Search"
           type="text"
           @keydown.stop
           @keyup.stop
-          @keypress.stop />
-      </div>
-      <div>
+          @keypress.stop
+        />
         <select
           id="bm-color-sort"
           v-model="sortMode"
-          class="w-full min-w-0 border border-white/20 rounded bg-white/10 text-white [&>option]:bg-[#2a2a2a] [&>option]:text-white"
-          :class="mobileMode ? 'py-[6px] px-[4px] text-[10px] min-h-[32px]' : 'py-1 px-1.5 text-[11px]'">
+          aria-label="Sort used colors"
+          class="mm-field min-w-0 px-1"
+        >
           <option value="default">Default</option>
-          <option value="premium">Premium 💧</option>
+          <option value="premium">Premium</option>
           <option value="wrong-desc">Most Wrong</option>
           <option value="missing-desc">Most Missing</option>
           <option value="missing-asc">Less Missing</option>
@@ -145,88 +143,73 @@ function onEnhancedChange(colorKey) {
           <option value="name-asc">Name A-Z</option>
           <option value="name-desc">Name Z-A</option>
         </select>
-      </div>
-      <div>
-        <button
+        <IconButton
           id="bm-color-toggle-all"
-          class="border border-white/20 rounded bg-white/10 text-white cursor-pointer whitespace-nowrap hover:bg-white/20"
-          :class="mobileMode ? 'py-[6px] px-[10px] text-[10px] min-h-[32px]' : 'py-1 px-2 text-[11px]'"
-          title="Enable/Disable All Colors"
-          @click="toggleAllColors">
-          ⚡
-        </button>
+          :disabled="!filteredColors.length"
+          :icon="allHidden ? 'eye' : 'hide'"
+          :title="(allHidden ? 'Show ' : 'Hide ') + filteredColors.length + ' matching colors'"
+          @click="colorFilter.setColorsEnabled(filteredColors, allHidden)"
+        />
       </div>
-    </div>
-
-    <!-- Color List -->
-    <div
-      id="bm-color-list" data-no-drag
-      ref="colorListRef"
-      :style="{ maxHeight: listHeight }"
-      class="flex flex-col overflow-y-auto [@media(750px<height<=800px)]:max-h-25 [@media(max-height:750px)]:max-h-16 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.3)_transparent]"
-      :class="mobileMode ? 'gap-[2px] max-h-[120px]' : 'gap-0.75 max-h-35'">
       <div
-        v-for="color in filteredColors"
-        :key="color.colorKey"
-        class="flex shrink-0 items-center border border-white/10 bg-white/5 leading-[1.3] transition-all duration-200 cursor-pointer hover:bg-white/10"
-        :class="[
-          mobileMode
-            ? 'py-[4px] px-[6px] gap-[4px] text-[10px] min-h-[24px] rounded-[3px]'
-            : 'py-1.5 px-2 gap-1.5 text-[11px] min-h-7 rounded',
-          color.isDisabled && 'opacity-50',
-        ]"
-        @click="onColorClick(color.colorKey, $event)">
-
-        <!-- Enhanced checkbox -->
-        <input
-          :aria-label="`Enhance ${color.colorInfo.name}`"
-          :checked="color.isEnhanced"
-          class="cursor-pointer accent-yellow-400 shrink-0"
-          :class="mobileMode ? 'size-[14px]' : 'size-4'"
-          title="Enhanced mode (priority rendering)"
-          type="checkbox"
-          @change.stop="onEnhancedChange(color.colorKey)" />
-
-        <!-- Color swatch -->
+        id="bm-color-list"
+        data-no-drag
+        ref="colorListRef"
+        :style="{ maxHeight: listHeight }"
+        class="mm-scrollbar flex max-h-44 flex-col divide-y divide-mm-line overflow-y-auto overscroll-contain"
+      >
         <div
-          :style="{ background: `rgb(${color.colorInfo.rgb.join(',')})` }"
-          class="rounded-sm border border-white/20 shrink-0"
-          :class="mobileMode ? 'size-[14px]' : 'size-4'">
+          v-for="color in filteredColors"
+          :key="color.colorKey"
+          class="flex shrink-0 items-center gap-2 py-1"
+        >
+          <Checkbox
+            :checked="color.isEnhanced"
+            :indeterminate="color.mixedEnhancement"
+            :input-label="'Enhance ' + color.colorInfo.name"
+            title="Enhanced mode (priority rendering)"
+            @change="colorFilter.toggleColorEnhanced(color.colorKey)"
+          />
+          <button
+            type="button"
+            class="mm-quiet flex min-h-(--mm-compact) min-w-0 flex-1 items-center gap-2 px-1 text-left"
+            :aria-pressed="color.mixedVisibility ? 'mixed' : !color.isDisabled"
+            :aria-label="'Toggle ' + color.colorInfo.name"
+            @click="colorFilter.toggleColorEnabled(color.colorKey)"
+          >
+            <ColorSwatch :rgb="color.colorInfo.rgb" />
+            <span class="min-w-0">
+              <span
+                class="block truncate text-mm-label text-mm-text"
+                :class="{ 'line-through': color.isDisabled }"
+                >{{ color.colorInfo.name }}</span
+              >
+              <span class="mm-caption block"
+                >{{ formatNumber(color.stats.painted) }} /
+                {{ formatNumber(color.stats.totalRequired) }} ({{ color.stats.percentage }}%)</span
+              >
+            </span>
+            <b class="ml-auto text-mm-label tabular-nums">{{
+              formatNumber(color.stats.needsCrosshair)
+            }}</b>
+          </button>
+          <PalettePicker :color="color" />
         </div>
-
-        <!-- Color info -->
-        <div
-          class="min-w-0 flex flex-1 flex-wrap items-center"
-          :class="mobileMode ? 'gap-[3px] text-[9px] [&>span:last-child]:text-[8px]' : 'gap-1'">
-          <span class="text-white font-medium" :class="{ 'text-[10px]': mobileMode }">{{ color.colorInfo.name }}</span>
-          <span class="text-[#888]">
-            {{ formatNumber(color.stats.painted) }} / {{ formatNumber(color.stats.totalRequired) }}
-          </span>
-          <span class="text-[#888]">({{ color.stats.percentage }}%)</span>
-          <span class="text-mm-orange-light font-bold">{{ formatNumber(color.stats.needsCrosshair) }}</span>
-          <PalettePicker :color="color" class="ml-auto" />
-        </div>
+        <p v-if="!filteredColors.length" class="mm-caption py-2 text-center">
+          {{ searchQuery ? 'No colors match your search' : 'No template colors available' }}
+        </p>
       </div>
-
-      <!-- No colors message -->
-      <p
-        v-if="filteredColors.length === 0"
-        class="text-[#888] text-center"
-        :class="mobileMode ? 'my-[4px] text-[9px]' : 'my-2 text-[10px]'">
-        {{ searchQuery ? 'No colors match your search' : 'No template colors available' }}
-      </p>
-    </div>
-
-    <!-- Resize Handle -->
-    <div
-      id="bm-color-menu-resize-handle" data-no-drag
-      class="bg-white/5 touch-none select-none cursor-ns-resize rounded-b-md flex items-center justify-center transition-colors duration-200 hover:bg-white/10"
-      :class="mobileMode ? 'h-[12px] mt-[2px]' : 'h-2 mt-1'"
-      @pointerdown.prevent="onResizeStart"
-      @pointermove="onResizeMove"
-      @pointerup="onResizeEnd"
-      @lostpointercapture="$event.isPrimary && (resizeHeight = null)">
-      <div class="bg-white/30 rounded-sm" :class="mobileMode ? 'w-[40px] h-[4px]' : 'w-7.5 h-0.75'"></div>
+      <div
+        id="bm-color-menu-resize-handle"
+        data-no-drag
+        class="mt-1 flex h-4 cursor-ns-resize touch-none items-center justify-center rounded-mm-small select-none hover:bg-mm-hover"
+        @pointerdown.prevent="onResizeStart"
+        @pointermove="onResizeMove"
+        @pointerup="onResizeEnd"
+        @lostpointercapture="$event.isPrimary && (resizeHeight = null)"
+      >
+        <div class="h-1 w-9 rounded-full bg-mm-line"></div>
+      </div>
     </div>
   </div>
 </template>
