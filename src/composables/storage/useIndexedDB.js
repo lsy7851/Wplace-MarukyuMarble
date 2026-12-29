@@ -18,6 +18,7 @@ const TILES = 'template-tiles';
 const TEMPLATES = 'templates';
 const STATE = 'library-state';
 const TEXTURES = 'indexed-textures';
+const SYNC = 'mmTemplateSync';
 let connection;
 
 function getDB() {
@@ -99,10 +100,32 @@ async function loadTemplates() {
   return db.getAllFromIndex(TEMPLATES, 'by-order');
 }
 
-async function addTemplates(entries) {
+export function libraryRevision(records) {
+  return JSON.stringify(records.map((t) => [t.id, t.sortID, t.updatedAt]));
+}
+
+async function syncBaseline(id) {
+  return (await getDB()).get(STATE, [SYNC, id]);
+}
+
+async function addTemplates(entries, sync) {
   return write([TEMPLATES, TILES, STATE], async (tx) => {
     const records = tx.objectStore(TEMPLATES);
     const tiles = tx.objectStore(TILES);
+    if (sync) {
+      const state = tx.objectStore(STATE);
+      const key = [SYNC, sync.libraryId];
+      const current = await records.index('by-order').getAll();
+      if (libraryRevision(current) !== sync.revision || (await state.get(key))?.id !== sync.previous) {
+        throw new Error('Your templates changed. Review them again before syncing.');
+      }
+      await removeTextures(tx, sync.remove);
+      for (const id of sync.remove) {
+        await records.delete(id);
+        await tiles.delete(tileRange(id));
+      }
+      await state.put(sync.baseline, key);
+    }
     const last = await records.index('by-order').openKeyCursor(null, 'prev');
     let next = (last?.key ?? -1) + 1;
     const saved = [];
@@ -169,6 +192,7 @@ async function clearLibrary() {
     await tx.objectStore(TILES).clear();
     await tx.objectStore(STATE).delete(IDBKeyRange.bound([TEXTURES], [TEXTURES, []]));
     await tx.objectStore(STATE).delete(TEXTURES);
+    await tx.objectStore(STATE).delete(IDBKeyRange.bound([SYNC], [SYNC, []]));
     await tx.objectStore(STATE).put(true, 'migrated');
   });
 }
@@ -248,6 +272,7 @@ async function getTemplateTileKeys(id, prefix) {
 export function useIndexedDB() {
   return {
     loadTemplates,
+    syncBaseline,
     addTemplates,
     updateTemplates,
     deleteTemplates,

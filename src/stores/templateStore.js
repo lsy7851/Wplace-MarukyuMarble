@@ -93,6 +93,13 @@ export const useTemplateStore = defineStore('template', () => {
     libraryChanged();
   }
 
+  async function applySync(entries, sync) {
+    await db.addTemplates(entries, sync);
+    if (!entries.length && !sync.remove.length) return;
+    templates.value = (await db.loadTemplates()).map(Template.fromJSON);
+    libraryChanged();
+  }
+
   async function addTemplate(template, tiles, replaceId, textures) {
     await addTemplates([{ template, tiles, replaceId, textures }]);
   }
@@ -218,6 +225,7 @@ export const useTemplateStore = defineStore('template', () => {
     loadTemplates,
     addTemplate,
     addTemplates,
+    applySync,
     deleteTemplates,
     renameTemplateById,
     saveWorkArea,
