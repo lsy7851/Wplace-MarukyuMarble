@@ -4,7 +4,7 @@ Both independent renderers draw templates, crosshairs and error indicators above
 `pixel-art-layer` and below the host's hover and hotspot indicators. They leave the
 board PNG unchanged. Progress uses the original board pixels in either renderer.
 
-For the cost of importing a new PNG, see the [template generation baseline](./TEMPLATE_GENERATION.md).
+For the cost of importing a new PNG, see the [template generation measurements](./TEMPLATE_GENERATION.md).
 
 ## Template rendering settings
 
