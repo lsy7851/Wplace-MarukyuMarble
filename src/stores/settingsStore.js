@@ -22,12 +22,15 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
-import { useColorFilterStore } from './colorFilterStore.js';
-import { STORAGE_KEYS } from './settings/storageKeys.js';
-import { createCrosshairSettings } from './settings/crosshairSettings.js';
-import { createUiSettings } from './settings/uiSettings.js';
-import { createPerformanceSettings } from './settings/performanceSettings.js';
-import { createErrorMapSettings } from './settings/errorMapSettings.js';
+import { useColorFilterStore } from '@/stores/colorFilterStore.js';
+import { STORAGE_KEYS } from '@/stores/settings/storageKeys.js';
+import { createCrosshairSettings } from '@/stores/settings/crosshairSettings.js';
+import { createUiSettings } from '@/stores/settings/uiSettings.js';
+import { createPerformanceSettings } from '@/stores/settings/performanceSettings.js';
+import { createErrorMapSettings } from '@/stores/settings/errorMapSettings.js';
+
+export { CROSSHAIR_COLORS } from '@/stores/settings/storageKeys.js';
+export { readSkirkPreferences } from '@/stores/settings/skirkPreferences.js';
 
 export const useSettingsStore = defineStore('settings', () => {
   // Initialization flag

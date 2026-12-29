@@ -1,219 +1,153 @@
 <template>
   <BaseModal
     :model-value="isOpen"
-    :close-on-backdrop="false"
     :close-on-esc="!saving"
     :show-close="!saving"
     :mobile-mode="mobileMode"
     title="Settings"
-    @close="handleCancel">
-    <!-- Scrollable Content -->
-    <div class="pr-1" :inert="saving">
-      <SkirkPreferences :disabled="hasChanges" @imported="onPreferencesImported" />
-      <!-- Instructions -->
-      <p class="m-0 mb-5 text-sm text-mm-text-secondary text-center font-medium leading-[1.4]">
-        Select the crosshair color that appears on highlighted template pixels:
-      </p>
-
-      <!-- Current Color Preview -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-5 text-center">
-        <div class="text-sm mb-3 text-mm-text-muted font-semibold">Current Color:</div>
-        <div class="flex justify-center">
-          <CrosshairPreview
-            :border="tempSettings.crosshairBorder"
-            :color="tempSettings.crosshairColor"
-            :enhanced-size="tempSettings.crosshairEnhancedSize" />
-        </div>
-      </div>
-
-      <!-- Crosshair Color Selection -->
-      <CrosshairColorSection v-model="tempSettings.crosshairColor" />
-
-      <!-- Crosshair Alpha -->
-      <CrosshairAlphaSection v-model="tempSettings.crosshairColor" />
-
-      <!-- Border Options -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">Corner Borders:</div>
-        <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-          Add subtle borders around corner pixels of the crosshair
-        </div>
-        <Checkbox id="bm-crosshair-border" v-model="tempSettings.crosshairBorder">
-          <span class="text-mm-text-muted font-semibold text-[13px]">{{
-              tempSettings.crosshairBorder ? 'Enabled' : 'Disabled'
-            }}</span>
-        </Checkbox>
-      </div>
-
-      <!-- Overlay Elements Visibility -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">Overlay Elements Visibility:</div>
-        <div class="grid grid-cols-2 gap-2">
+    @close="handleCancel"
+  >
+    <div
+      class="flex flex-col gap-4 divide-y divide-mm-line text-mm-body [&>section]:pb-4"
+      :inert="saving"
+    >
+      <section class="flex flex-col items-start">
+        <h3 class="mb-2 text-mm-heading">Work</h3>
+        <Checkbox id="bm-show-left-on-color" v-model="tempSettings.showLeftOnColor"
+          >Show remaining pixels on the Wplace palette</Checkbox
+        >
+        <p class="mm-caption mb-2 pl-[26px]">
+          Hold X and click a Wplace color to highlight only that color.
+        </p>
+        <Checkbox id="bm-smart-detection" v-model="tempSettings.smartDetectionEnabled"
+          >Focus on a single visible template</Checkbox
+        >
+        <p class="mm-caption mb-2 pl-[26px]">
+          Progress, colors and pixel locations follow the only active template in view. Otherwise,
+          they cover all active templates.
+        </p>
+        <Checkbox id="bm-mini-tracker-enabled" v-model="tempSettings.miniTrackerEnabled"
+          >Show progress on the Work tab</Checkbox
+        >
+        <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled"
+          >Show progress at the top of the map</Checkbox
+        >
+        <Checkbox id="bm-collapse-min" v-model="tempSettings.collapseMinEnabled"
+          >Hide progress when minimized</Checkbox
+        >
+      </section>
+      <section>
+        <h3 class="mb-2 text-mm-heading">Layout</h3>
+        <Checkbox id="bm-mobile-mode" v-model="tempSettings.mobileMode">Mobile mode</Checkbox>
+        <p class="mm-caption mb-2 pl-[26px]">Use larger touch targets and narrower dialogs.</p>
+        <div class="grid grid-cols-2 gap-x-2 text-mm-label">
           <Checkbox
             v-for="item in visibilityItems"
             :key="item.key"
             :model-value="tempSettings[item.key]"
-            @update:model-value="updateVisibility(item.key, $event)">
-            <span class="text-mm-text-secondary text-[10px]">{{ item.label }}</span>
+            @update:model-value="updateVisibility(item.key, $event)"
+          >
+            {{ item.label }}
           </Checkbox>
         </div>
-      </div>
-
-      <!-- Crosshair Size -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">Crosshair Size:</div>
-        <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-          Extend crosshair arms beyond the target pixel
+        <h4 class="mt-3 mb-2 text-mm-label">Drag mode</h4>
+        <div class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1">
+          <BaseButton
+            variant="toggle"
+            :active="tempSettings.dragMode"
+            @click="tempSettings.dragMode = true"
+            >Full Overlay</BaseButton
+          >
+          <BaseButton
+            variant="toggle"
+            :active="!tempSettings.dragMode"
+            @click="tempSettings.dragMode = false"
+            >Drag Bar Only</BaseButton
+          >
         </div>
-        <Checkbox id="bm-crosshair-size" v-model="tempSettings.crosshairEnhancedSize">
-          <span class="text-mm-text-muted font-semibold text-[13px]">{{
-              tempSettings.crosshairEnhancedSize ? 'Enabled' : 'Disabled'
-            }}</span>
-        </Checkbox>
-      </div>
-
-      <!-- Crosshair Radius (conditional) -->
-      <Transition
-        enter-active-class="transition-all duration-300 ease-[ease-out]"
-        leave-active-class="transition-all duration-300 ease-[cubic-bezier(1,0.5,0.8,1)]"
-        enter-from-class="-translate-y-[10px] opacity-0"
-        leave-to-class="-translate-y-[10px] opacity-0">
-        <div v-if="tempSettings.crosshairEnhancedSize" class="bg-mm-blue/5 border border-mm-blue/20 rounded-xl p-4 mb-4">
-          <div class="text-sm font-semibold text-mm-text-muted mb-2">Crosshair Radius:</div>
-          <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-            Control how far the crosshair extends from the center pixel
-          </div>
-          <div class="flex items-center gap-3">
-            <input
-              v-model.number="tempSettings.crosshairRadius"
-              class="mm-slider min-w-0 flex-1 h-1.5 rounded-sm outline-none appearance-none bg-linear-to-r from-mm-bg-muted to-mm-bg-light cursor-pointer"
-              max="32"
-              aria-label="Crosshair radius"
-              min="12"
-              type="range" />
-            <div
-              class="text-sm font-semibold text-mm-text-primary min-w-12.5 text-center bg-mm-bg-border px-3 py-1.5 rounded-md border border-mm-bg-muted">
-              {{ tempSettings.crosshairRadius }}px
-            </div>
-          </div>
+        <h4 class="mt-3 mb-2 text-mm-label">Navigation method</h4>
+        <div class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1">
+          <BaseButton
+            variant="toggle"
+            :active="tempSettings.navigationMethod === 'flyto'"
+            @click="tempSettings.navigationMethod = 'flyto'"
+            >FlyTo</BaseButton
+          >
+          <BaseButton
+            variant="toggle"
+            :active="tempSettings.navigationMethod === 'openurl'"
+            @click="tempSettings.navigationMethod = 'openurl'"
+            >OpenURL</BaseButton
+          >
         </div>
-      </Transition>
-
-      <!-- Mini Progress Tracker -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">Mini Progress Tracker:</div>
-        <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-          Show a compact progress tracker below the Color Filter button.
+      </section>
+      <section class="flex flex-col gap-3">
+        <h3 class="text-mm-heading">Crosshairs</h3>
+        <CrosshairPreview
+          :border="tempSettings.crosshairBorder"
+          :color="tempSettings.crosshairColor"
+          :enhanced-size="tempSettings.crosshairEnhancedSize"
+        />
+        <CrosshairColorSection v-model="tempSettings.crosshairColor" />
+        <CrosshairAlphaSection v-model="tempSettings.crosshairColor" />
+        <div class="flex flex-col items-start">
+          <Checkbox id="bm-crosshair-border" v-model="tempSettings.crosshairBorder"
+            >Show corner borders</Checkbox
+          >
+          <Checkbox id="bm-crosshair-size" v-model="tempSettings.crosshairEnhancedSize"
+            >Extend crosshair arms</Checkbox
+          >
         </div>
-        <Checkbox id="bm-mini-tracker-enabled" v-model="tempSettings.miniTrackerEnabled">
-          <span class="text-mm-text-muted font-semibold text-[13px]">{{
-              tempSettings.miniTrackerEnabled ? 'Enabled' : 'Disabled'
-            }}</span>
-        </Checkbox>
-      </div>
-
-      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
-        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Top Progress Bar</h3>
-        <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled">
-          <span class="text-[13px] text-mm-text-muted">Show progress at the top of the map</span>
-        </Checkbox>
-      </div>
-
-      <!-- Mobile Mode -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">📱 Mobile Mode:</div>
-        <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-          Enable ultra-compact UI for mobile devices. Makes Color Filter extremely compact for better mobile experience.
-        </div>
-        <Checkbox v-model="tempSettings.mobileMode">
-          <span class="text-mm-text-muted font-semibold text-[13px]">{{ tempSettings.mobileMode ? 'Enabled' : 'Disabled' }}</span>
-        </Checkbox>
-      </div>
-
-      <!-- Collapse Mini Template -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">Hide Tracker When Minimized</div>
-        <div class="text-xs text-mm-text-secondary mb-3 leading-[1.4]">
-          Hide the mini tracker when the overlay is minimized.
-        </div>
-        <Checkbox id="bm-collapse-min" v-model="tempSettings.collapseMinEnabled">
-          <span class="text-mm-text-muted font-semibold text-[13px]">{{
-              tempSettings.collapseMinEnabled ? 'Enabled' : 'Disabled'
-            }}</span>
-        </Checkbox>
-      </div>
-
-      <!-- Navigation Method -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <h3 class="text-sm font-semibold text-mm-text-muted mb-2 m-0">Navigation Method</h3>
-        <p class="text-xs text-mm-text-secondary mb-3 leading-[1.4] m-0">
-          Choose how to open favorites and other map locations.
-        </p>
-        <div class="flex gap-2 p-1 bg-mm-bg-darkest rounded-lg border border-mm-bg-muted">
-          <BaseButton variant="toggle" :active="tempSettings.navigationMethod === 'flyto'" @click="tempSettings.navigationMethod = 'flyto'">FlyTo</BaseButton>
-          <BaseButton variant="toggle" :active="tempSettings.navigationMethod === 'openurl'" @click="tempSettings.navigationMethod = 'openurl'">OpenURL</BaseButton>
-        </div>
-      </div>
-
-      <!-- Drag Mode -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <div class="text-sm font-semibold text-mm-text-muted mb-2">Drag Mode:</div>
-        <p class="text-xs text-mm-text-secondary mb-3 leading-[1.4] m-0">
-          Choose how to drag the overlay: full overlay (easier on mobile) or drag bar only (classic mode).
-        </p>
-        <div class="flex gap-2 p-1 bg-mm-bg-darkest rounded-lg border border-mm-bg-muted">
-          <BaseButton variant="toggle" :active="tempSettings.dragMode" @click="tempSettings.dragMode = true">Full Overlay</BaseButton>
-          <BaseButton variant="toggle" :active="!tempSettings.dragMode" @click="tempSettings.dragMode = false">Drag Bar Only</BaseButton>
-        </div>
-      </div>
-
-      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
-        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Wplace Palette</h3>
-        <Checkbox id="bm-show-left-on-color" v-model="tempSettings.showLeftOnColor">
-          <span class="text-[13px] font-semibold text-mm-text-muted">Show remaining pixels on colors</span>
-        </Checkbox>
-        <p class="mt-2 text-xs text-mm-text-secondary">Hold X and click a Wplace color to highlight only that color.</p>
-      </div>
-
-      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
-        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Debug Console Logging</h3>
-        <Checkbox id="bm-debug-logging" v-model="tempSettings.debugLoggingEnabled">
-          <span class="text-[13px] text-mm-text-muted">Log tile processing times in the browser console</span>
-        </Checkbox>
-      </div>
-      <div class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
-        <h3 class="mb-2 text-sm font-semibold text-mm-text-muted">Smart Template Detection</h3>
-        <Checkbox id="bm-smart-detection" v-model="tempSettings.smartDetectionEnabled">
-          <span class="text-[13px] text-mm-text-muted">Focus on a single visible template</span>
-        </Checkbox>
-        <p class="mt-2 text-xs text-mm-text-secondary">Progress, colors, pixel locations and screenshots follow the visible template. Otherwise, progress covers all enabled templates.</p>
-      </div>
-      <section class="mb-4 rounded-xl border border-mm-bg-border bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest p-4">
-        <label for="bm-template-render-mode" class="mb-2 block text-sm font-semibold text-mm-text-muted">
+        <label
+          v-if="tempSettings.crosshairEnhancedSize"
+          class="flex items-center gap-3 text-mm-label tabular-nums"
+        >
+          Radius
+          <input
+            v-model.number="tempSettings.crosshairRadius"
+            class="mm-slider h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-mm-line"
+            max="32"
+            aria-label="Crosshair radius"
+            min="12"
+            type="range"
+          />
+          <span>{{ tempSettings.crosshairRadius }}px</span>
+        </label>
+      </section>
+      <section>
+        <h3 class="mb-2 text-mm-heading">Performance</h3>
+        <label
+          for="bm-template-render-mode"
+          class="mb-2 block text-sm font-semibold text-mm-secondary"
+        >
           Template Rendering
         </label>
         <select
           id="bm-template-render-mode"
           :value="tempSettings.templateRenderMode"
           aria-describedby="bm-template-render-help"
-          class="w-full min-w-0 cursor-pointer rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-2 text-[13px] text-mm-text-primary focus:border-mm-blue"
-          @change="updateRenderMode($event.target.value)">
+          class="mm-field px-2"
+          @change="updateRenderMode($event.target.value)"
+        >
           <option value="auto">Automatic</option>
           <option value="independent">Independent tiles only</option>
           <option value="composite">Composite only</option>
         </select>
-        <p id="bm-template-render-help" class="mt-2 text-xs leading-snug text-mm-text-secondary">
+        <p id="bm-template-render-help" class="mt-2 text-xs leading-snug text-mm-secondary">
           <template v-if="tempSettings.templateRenderMode === 'independent'">
-            Keep every visible template tile separate from the board. Large views can use a lot of memory.
+            Keep every visible template tile separate from the board. Large views can use a lot of
+            memory.
           </template>
           <template v-else-if="tempSettings.templateRenderMode === 'composite'">
-            Draw templates into local copies of the board tiles. Your renderer and tile limit are saved for later.
+            Draw templates into local copies of the board tiles. Your renderer and tile limit are
+            saved for later.
           </template>
           <template v-else>
-            Keep tiles separate up to the limit below. Draw extra tiles into local copies of the board.
+            Keep tiles separate up to the limit below. Draw extra tiles into local copies of the
+            board.
           </template>
         </p>
-        <label for="bm-template-renderer" class="mt-3 mb-2 block text-[13px] text-mm-text-muted">
+        <label for="bm-template-renderer" class="mt-3 mb-2 block text-mm-label text-mm-secondary">
           Independent renderer
         </label>
         <select
@@ -221,11 +155,12 @@
           v-model="tempSettings.templateRenderer"
           :disabled="tempSettings.templateRenderMode === 'composite'"
           aria-describedby="bm-template-renderer-help"
-          class="w-full min-w-0 cursor-pointer rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-2 text-[13px] text-mm-text-primary focus:border-mm-blue disabled:cursor-default disabled:opacity-50">
+          class="mm-field px-2"
+        >
           <option value="canvas">Canvas 2D (A)</option>
           <option value="webgl">WebGL 2 (C)</option>
         </select>
-        <p id="bm-template-renderer-help" class="mt-2 text-xs leading-snug text-mm-text-secondary">
+        <p id="bm-template-renderer-help" class="mt-2 text-xs leading-snug text-mm-secondary">
           <template v-if="tempSettings.templateRenderMode === 'composite'">
             Choose Automatic or Independent tiles only to use this renderer.
           </template>
@@ -237,7 +172,7 @@
           </template>
         </p>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <label for="bm-canvas-tile-limit" class="text-[13px] text-mm-text-muted">
+          <label for="bm-canvas-tile-limit" class="text-mm-label text-mm-secondary">
             Independent tile limit ({{ CANVAS_TILE_LIMIT.min }}–{{ CANVAS_TILE_LIMIT.max }})
           </label>
           <input
@@ -252,36 +187,73 @@
             :disabled="tempSettings.templateRenderMode !== 'auto'"
             :aria-invalid="invalidLimit"
             :aria-describedby="invalidLimit ? 'bm-tile-limit-error' : undefined"
-            class="w-20 rounded-md border border-mm-bg-muted bg-mm-bg-darkest px-2 py-1.5 text-sm text-mm-text-primary focus:border-mm-blue disabled:opacity-50 aria-invalid:border-red-300" />
+            class="mm-field max-w-20 px-2"
+          />
         </div>
-        <p v-if="invalidLimit" id="bm-tile-limit-error" role="alert" class="mt-2 text-xs text-red-300">
+        <p
+          v-if="invalidLimit"
+          id="bm-tile-limit-error"
+          role="alert"
+          class="mt-2 text-xs text-mm-error"
+        >
           Enter a whole number from {{ CANVAS_TILE_LIMIT.min }} to {{ CANVAS_TILE_LIMIT.max }}.
         </p>
-      </section>
 
-      <!-- Smart Tile Cache -->
-      <div class="bg-linear-to-br from-mm-bg-dark to-mm-bg-darkest border border-mm-bg-border rounded-xl p-4 mb-4">
-        <h3 class="text-sm font-semibold text-mm-text-muted mb-2 m-0">Tile Cache</h3>
-        <p class="text-xs text-mm-text-secondary mb-3 leading-[1.4] m-0">
-          Cache processed tiles to reduce lag when revisiting areas. Automatically detects canvas changes.
+        <h4 class="mt-4 mb-1 text-mm-label">Tile Cache</h4>
+        <p class="mm-caption mb-2">
+          Reuse processed tiles when revisiting areas. Canvas changes are detected automatically.
         </p>
-        <div id="bm-cache-stats" class="mb-3 rounded-md bg-mm-bg-darkest px-3 py-2 font-mono text-xs text-mm-text-muted">
-          <div>Cache {{ cacheStats.enabled ? 'enabled' : 'disabled' }} · {{ cacheStats.size }}/{{ cacheStats.maxSize }} tiles</div>
+        <div id="bm-cache-toggle" class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1">
+          <BaseButton
+            variant="toggle"
+            :active="!tempSettings.smartCacheEnabled"
+            @click="tempSettings.smartCacheEnabled = false"
+            >OFF</BaseButton
+          >
+          <BaseButton
+            variant="toggle"
+            :active="tempSettings.smartCacheEnabled"
+            @click="tempSettings.smartCacheEnabled = true"
+            >ON</BaseButton
+          >
+        </div>
+        <div id="bm-cache-stats" class="mm-caption my-2 font-mono">
+          <div>
+            Cache {{ cacheStats.enabled ? 'enabled' : 'disabled' }} · {{ cacheStats.size }}/{{
+              cacheStats.maxSize
+            }}
+            tiles
+          </div>
           <div>Session hits {{ cacheStats.hits }} · misses {{ cacheStats.misses }}</div>
         </div>
-        <div id="bm-cache-toggle" class="flex gap-2 p-1 bg-mm-bg-darkest rounded-lg border border-mm-bg-muted">
-          <BaseButton variant="toggle" :active="!tempSettings.smartCacheEnabled" @click="tempSettings.smartCacheEnabled = false">OFF</BaseButton>
-          <BaseButton variant="toggle" :active="tempSettings.smartCacheEnabled" @click="tempSettings.smartCacheEnabled = true">ON</BaseButton>
-        </div>
-      </div>
+        <Checkbox id="bm-debug-logging" v-model="tempSettings.debugLoggingEnabled"
+          >Log actions and tile processing times in the browser console</Checkbox
+        >
+      </section>
+      <section>
+        <h3 class="mb-2 text-mm-heading">Extension data</h3>
+        <SkirkPreferences :disabled="hasChanges" @imported="onPreferencesImported" />
+        <p class="mm-caption mb-2">
+          Clearing data deletes your templates, favorites, color filters and synced settings.
+        </p>
+        <BaseButton
+          id="bm-button-clear-storage"
+          variant="secondary"
+          class="text-mm-error! hover:bg-mm-error-bg!"
+          @click="handleClearStorage"
+          >Clear extension data</BaseButton
+        >
+        <p class="mm-caption mt-4">Marukyu Marble v{{ version }}</p>
+      </section>
     </div>
-
-    <!-- Footer with action buttons -->
     <template #footer>
-      <div class="flex flex-wrap justify-end gap-3 w-full">
-        <BaseButton variant="secondary" :disabled="saving" @click="handleCancel">Cancel</BaseButton>
-        <BaseButton variant="success" :disabled="!hasChanges || invalidLimit || saving" @click="handleApply">Apply Settings</BaseButton>
-      </div>
+      <BaseButton variant="secondary" :disabled="saving" @click="handleCancel">Cancel</BaseButton>
+      <BaseButton
+        variant="primary"
+        :disabled="!hasChanges || invalidLimit || saving"
+        @click="handleApply"
+        >Apply Settings</BaseButton
+      >
     </template>
   </BaseModal>
 </template>
@@ -298,7 +270,11 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { computed, ref, watch } from 'vue';
-import BaseModal from './BaseModal.vue';
+import BaseModal from '@/components/modals/BaseModal.vue';
+import { chromeStorageCompat } from '@/utils/storageCompat.js';
+import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
+import { useStatusStore } from '@/stores/statusStore.js';
+import { version } from '@@/package.json';
 import CrosshairPreview from '@/components/settings/CrosshairPreview.vue';
 import CrosshairColorSection from '@/components/settings/CrosshairColorSection.vue';
 import CrosshairAlphaSection from '@/components/settings/CrosshairAlphaSection.vue';
@@ -323,7 +299,7 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits([ 'update:modelValue' ]);
+const emit = defineEmits(['update:modelValue']);
 
 // Store
 const settingsStore = useSettingsStore();
@@ -339,6 +315,27 @@ const isOpen = computed({
 // Temporary settings (not saved until Apply is clicked)
 const tempSettings = ref({});
 const saving = ref(false);
+const statusStore = useStatusStore();
+const handleClearStorage = async () => {
+  if (
+    !confirm(
+      'Clear all Marukyu Marble data? This deletes your templates, synced settings, color filters and favorites. This cannot be undone.'
+    )
+  )
+    return;
+  saving.value = true;
+  try {
+    // Wplace and other userscripts share the origin's localStorage and sessionStorage.
+    // Only the dedicated template database and our extension storage belong to us.
+    await useIndexedDB().clearLibrary();
+    await Promise.all([chromeStorageCompat.sync.clear(), chromeStorageCompat.local.clear()]);
+    window.location.reload();
+  } catch (error) {
+    saving.value = false;
+    alert('Could not clear extension data.');
+    statusStore.handleDisplayError('Failed to clear storage: ' + error.message);
+  }
+};
 
 // Original settings when modal opened (for change detection and Cancel restoration)
 const originalSettings = ref({});
@@ -358,21 +355,25 @@ function updateVisibility(key, visible) {
   settingsStore[key] = visible;
 }
 
-watch(isOpen, open => {
+watch(isOpen, (open) => {
   if (open) {
     originalSettings.value = settingsStore.getCurrentSettings();
     tempSettings.value = JSON.parse(JSON.stringify(originalSettings.value));
   }
 });
 
-const changes = computed(() => Object.entries(tempSettings.value).filter(([key, value]) =>
-  JSON.stringify(value) !== JSON.stringify(originalSettings.value[key])));
+const changes = computed(() =>
+  Object.entries(tempSettings.value).filter(
+    ([key, value]) => JSON.stringify(value) !== JSON.stringify(originalSettings.value[key])
+  )
+);
 const hasChanges = computed(() => changes.value.length > 0);
 const invalidLimit = computed(() => !isCanvasTileLimit(tempSettings.value.canvasTileLimit));
 
 function updateRenderMode(mode) {
   // A disabled input must never strand the dialog with an invalid draft.
-  if (invalidLimit.value) tempSettings.value.canvasTileLimit = originalSettings.value.canvasTileLimit;
+  if (invalidLimit.value)
+    tempSettings.value.canvasTileLimit = originalSettings.value.canvasTileLimit;
   tempSettings.value.templateRenderMode = mode;
 }
 

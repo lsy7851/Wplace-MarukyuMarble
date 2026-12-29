@@ -22,9 +22,9 @@ const props = defineProps({
 
 const sizeClass = computed(() => {
   switch (props.size) {
-    case 'sm': return 'w-3.5 h-3.5 rounded-[3px] border border-white/20';
-    case 'lg': return 'size-8 rounded-md border border-white/20';
-    default: return 'w-6 h-6 rounded border-2 border-white/20';
+    case 'sm': return 'w-3.5 h-3.5 rounded-[3px] border border-mm-halo-outer/30';
+    case 'lg': return 'size-8 rounded-md border border-mm-halo-outer/30';
+    default: return 'w-6 h-6 rounded border-2 border-mm-halo-outer/30';
   }
 });
 
@@ -34,7 +34,7 @@ const bgStyle = computed(() => ({
 </script>
 
 <template>
-  <div
-    :class="['shrink-0', sizeClass]"
+  <span
+    :class="['inline-block shrink-0 ring-1 ring-mm-halo-inner/60', sizeClass]"
     :style="bgStyle" />
 </template>

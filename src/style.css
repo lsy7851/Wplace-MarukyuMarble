@@ -25,82 +25,127 @@
     all: initial;
     direction: ltr;
     font-family: var(--font-sans);
+    color-scheme: light dark;
+    color: var(--color-mm-text);
     line-height: 1.5;
     --mm-rem: 1em;
+    --mm-compact: 32px;
+    --mm-control: 36px;
+    --mm-input-font: 14px;
+  }
+
+  #wxt-my-overlay[data-input='touch'] {
+    --mm-compact: 44px;
+    --mm-control: 44px;
+    --mm-input-font: 16px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-mm-focus);
+    outline-offset: 2px;
   }
 }
 
-/* ===== Custom Theme ===== */
+/* Marukyu Marble · blue. Scope all theme values to the extension's shadow tree. */
 @theme {
-  /* Background colors (dark slate palette) */
-  --color-mm-bg-darkest: #0f172a;
-  --color-mm-bg-dark: #1e293b;
-  --color-mm-bg-medium: #293548;
-  --color-mm-bg-border: #334155;
-  --color-mm-bg-muted: #475569;
-  --color-mm-bg-light: #64748b;
-
-  /* Text colors */
-  --color-mm-text-primary: #f1f5f9;
-  --color-mm-text-secondary: #94a3b8;
-  --color-mm-text-muted: #cbd5e1;
-  --color-mm-text-bright: #f8fafc;
-  --color-mm-text-dim: #e2e8f0;
-
-  /* Primary (blue) */
-  --color-mm-blue: #3b82f6;
-  --color-mm-blue-light: #60a5fa;
-  --color-mm-blue-dark: #2563eb;
-  --color-mm-blue-darker: #1d4ed8;
-  --color-mm-blue-btn: #2190ED;
-  --color-mm-blue-btn-hover: #3b9def;
-  --color-mm-blue-btn-active: #50a9f1;
-
-  /* Success (green/emerald) */
-  --color-mm-success: #10b981;
-  --color-mm-success-dark: #059669;
-  --color-mm-success-darker: #047857;
-  --color-mm-success-light: #4CAF50;
-
-  /* Error/Danger (red) */
-  --color-mm-error: #ef4444;
-  --color-mm-error-dark: #dc2626;
-  --color-mm-red: #f44336;
-
-  /* Warning (amber/orange) */
-  --color-mm-warning: #fbbf24;
-  --color-mm-warning-accent: #f59e0b;
-  --color-mm-orange: #ff9800;
-  --color-mm-orange-light: #ff8c42;
-
-  /* Font families */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    sans-serif;
-  --font-mono: 'Roboto Mono', monospace, Arial;
-
-  --animate-mm-gradient: mm-gradient 3s ease infinite;
-  --animate-mm-shimmer: mm-shimmer 2s infinite;
-
-  @keyframes mm-gradient {
-    0%, 100% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-  }
-
-  @keyframes mm-shimmer {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(100%); }
-  }
+  --color-mm-canvas: light-dark(#F3F7FD, #091426);
+  --color-mm-surface: light-dark(#FFFFFF, #13253F);
+  --color-mm-subtle: light-dark(#F3F7FD, #1A304E);
+  --color-mm-hover: light-dark(#E6EFFA, #253D5C);
+  --color-mm-pressed: light-dark(#D4E1F2, #344B6A);
+  --color-mm-line: light-dark(#D4E1F2, #344B6A);
+  --color-mm-edge: light-dark(#607999, #8CA6C4);
+  --color-mm-text: light-dark(#102141, #F7FAFF);
+  --color-mm-secondary: light-dark(#465E7C, #C5D7ED);
+  --color-mm-muted: light-dark(#465E7C, #ACC0DB);
+  --color-mm-accent: #80D4FF;
+  --color-mm-on-accent: #102141;
+  --color-mm-selected: light-dark(#DCEEFF, #173C61);
+  --color-mm-on-selected: light-dark(#0C408E, #AFE5FF);
+  --color-mm-focus: light-dark(#185CC6, #A8C8FF);
+  --color-mm-action: light-dark(#185CC6, #80D4FF);
+  --color-mm-action-hover: light-dark(#114FAF, #AFE5FF);
+  --color-mm-action-press: light-dark(#0C408E, #53BFFF);
+  --color-mm-on-action: light-dark(#FFFFFF, #102141);
+  --color-mm-off-text: light-dark(#465E7C, #ACC0DB);
+  --color-mm-off-fill: light-dark(#E6EFFA, #1A304E);
+  --color-mm-progress-fill: light-dark(#185CC6, #80D4FF);
+  --color-mm-progress-track: light-dark(#E6EFFA, #344B6A);
+  --color-mm-info: light-dark(#185CC6, #A8C8FF);
+  --color-mm-info-bg: light-dark(#EDF4FF, #182F55);
+  --color-mm-success: light-dark(#096B55, #74E4BB);
+  --color-mm-success-bg: light-dark(#E5F6EE, #13392D);
+  --color-mm-warning: light-dark(#8B5108, #FFD17C);
+  --color-mm-warning-bg: light-dark(#FFF4DE, #392D1C);
+  --color-mm-error: light-dark(#B22D30, #FFAAA6);
+  --color-mm-error-bg: light-dark(#FFF0EE, #402427);
+  --color-mm-danger: light-dark(#B22D30, #FFAAA6);
+  --color-mm-danger-hover: light-dark(#921F26, #FFBFBA);
+  --color-mm-danger-press: light-dark(#79161D, #FF9593);
+  --color-mm-on-danger: light-dark(#FFFFFF, #102141);
+  --color-mm-badge: #102141;
+  --color-mm-on-badge: #FFFFFF;
+  --color-mm-halo-inner: #FFFFFF;
+  --color-mm-halo-outer: #091426;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Pretendard, "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --text-mm-metric: 28px;
+  --text-mm-metric--line-height: 32px;
+  --text-mm-metric--font-weight: 700;
+  --text-mm-title: 18px;
+  --text-mm-title--line-height: 24px;
+  --text-mm-title--font-weight: 700;
+  --text-mm-heading: 16px;
+  --text-mm-heading--line-height: 22px;
+  --text-mm-heading--font-weight: 600;
+  --text-mm-body: 14px;
+  --text-mm-body--line-height: 20px;
+  --text-mm-body--font-weight: 400;
+  --text-mm-label: 13px;
+  --text-mm-label--line-height: 18px;
+  --text-mm-label--font-weight: 600;
+  --text-mm-caption: 12px;
+  --text-mm-caption--line-height: 16px;
+  --text-mm-caption--font-weight: 500;
+  --text-mm-coordinate: 12px;
+  --text-mm-coordinate--line-height: 18px;
+  --text-mm-coordinate--font-weight: 500;
+  --text-mm-badge: 11px;
+  --text-mm-badge--line-height: 14px;
+  --text-mm-badge--font-weight: 700;
+  --radius-mm-small: 6px;
+  --radius-mm-medium: 9px;
+  --radius-mm-large: 14px;
+  --spacing-mm-panel: 328px;
+  --spacing-mm-detail: 376px;
+  --spacing-mm-dialog: 468px;
+  --shadow-mm-panel: 0 12px 36px light-dark(rgb(9 20 38 / 15%), rgb(0 0 0 / 34%)),
+    0 2px 6px light-dark(rgb(9 20 38 / 8%), rgb(0 0 0 / 22%));
+  --color-mm-scrim: light-dark(rgb(9 20 38 / 40%), rgb(0 0 0 / 65%));
 }
 
-@custom-variant mm-short (@media (max-height: 890px));
+@utility mm-panel {
+  @apply rounded-mm-large border border-mm-line bg-mm-surface text-mm-text text-mm-body shadow-mm-panel;
+}
+
+@utility mm-caption {
+  @apply text-mm-caption text-mm-secondary tabular-nums;
+}
+
+@utility mm-field {
+  @apply w-full rounded-mm-small border border-mm-edge bg-mm-surface text-mm-text placeholder:text-mm-muted
+    focus:border-mm-focus disabled:bg-mm-off-fill disabled:text-mm-off-text disabled:cursor-not-allowed
+    aria-invalid:border-mm-error;
+  font-size: var(--mm-input-font);
+  min-height: var(--mm-control);
+}
+
+@utility mm-quiet {
+  @apply cursor-pointer rounded-mm-small text-mm-secondary hover:bg-mm-hover hover:text-mm-text
+    active:bg-mm-pressed motion-safe:transition-colors disabled:cursor-not-allowed disabled:text-mm-off-text;
+}
+
 @custom-variant mm-landscape (@media (max-height: 480px));
-
-/* SVG markup is inserted with v-html, so style it from its wrapper. */
-@utility mm-icon {
-  & svg {
-    @apply block size-[16px] stroke-current;
-  }
-}
 
 @utility mm-scrollbar {
   &::-webkit-scrollbar {
@@ -108,33 +153,17 @@
   }
 
   &::-webkit-scrollbar-track {
-    background: var(--color-mm-bg-dark);
+    background: var(--color-mm-subtle);
     border-radius: calc(var(--mm-scroll-size, 6px) / 2);
   }
 
   &::-webkit-scrollbar-thumb {
-    background: var(--color-mm-bg-muted);
+    background: var(--color-mm-line);
     border-radius: calc(var(--mm-scroll-size, 6px) / 2);
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background: var(--color-mm-bg-light);
-  }
-}
-
-@utility mm-location-scrollbar {
-  &::-webkit-scrollbar {
-    width: var(--mm-scroll-size, 6px);
-  }
-
-  &::-webkit-scrollbar-track {
-    @apply bg-mm-bg-muted/30;
-    border-radius: var(--mm-scroll-size, 6px);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    @apply bg-mm-text-secondary/50;
-    border-radius: var(--mm-scroll-size, 6px);
+    background: var(--color-mm-edge);
   }
 }
 
@@ -160,30 +189,17 @@
   }
 
   @variant mm-thumb {
-    @apply size-[18px] rounded-full cursor-pointer border-2 border-mm-text-primary;
-    background: linear-gradient(135deg, var(--color-mm-text-muted), var(--color-mm-text-secondary));
-    box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+    @apply size-[18px] rounded-full cursor-pointer border-2 border-mm-surface bg-mm-action shadow-sm;
   }
 }
 
-@utility mm-alpha-slider {
-  @variant mm-thumb {
-    transition: all 0.2s ease;
-
-    &:hover {
-      background: linear-gradient(135deg, var(--color-mm-text-primary), var(--color-mm-text-muted));
-      transform: scale(1.1);
-    }
+@media (prefers-reduced-motion: no-preference) {
+  .modal-fade-enter-active,
+  .modal-fade-leave-active {
+    transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
   }
-}
-
-/* Shared Vue transition inside the shadow root. */
-.modal-fade-enter-active,
-.modal-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-fade-enter-from,
-.modal-fade-leave-to {
-  opacity: 0;
+  .modal-fade-enter-from,
+  .modal-fade-leave-to {
+    opacity: 0;
+  }
 }

@@ -1,62 +1,35 @@
 <template>
-    <div class="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,110px),1fr))] gap-3 max-[500px]:gap-2">
-      <!-- Predefined color buttons -->
-      <button
-        v-for="color in predefinedColors"
-        :key="color.name"
-        class="color-button relative flex min-h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 font-[inherit] shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:min-h-18.75 max-[500px]:p-2"
-        :class="{ 'border-mm-text-primary shadow-[0_0_0_2px_#3b82f6]': isColorSelected(color) }"
-        :style="{ background: getColorBackground(color) }"
-        @click="selectColor(color)">
-        <div class="text-center text-[13px] font-bold text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)] max-[500px]:text-xs">{{ color.name }}</div>
-        <div class="text-[11px] text-white/80 [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)] max-[500px]:text-[10px]">RGB({{ color.rgb.join(', ') }})</div>
-        <div v-if="isColorSelected(color)" class="absolute right-1.25 top-1.25 text-lg font-bold text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">✓</div>
-      </button>
-
-      <!-- Custom color button with RGB inputs -->
-      <div
-        class="relative flex min-h-22.5 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-white/30 p-2.5 shadow-[0_4px_12px_rgba(0,0,0,0.3)] transition-all duration-200 ease-in-out hover:scale-105 hover:border-white/70 max-[500px]:min-h-18.75 max-[500px]:p-2"
-        :class="isCustomSelected ? 'border-mm-text-primary shadow-[0_0_0_2px_#3b82f6]' : 'animate-mm-gradient'"
-        :style="{ background: customBackground }">
-        <div class="text-center text-[13px] font-bold text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)] max-[500px]:text-xs">Custom</div>
-        <div class="flex w-[70%] flex-col gap-0.5">
-          <input
-            v-model.number="customRgb.r"
-            type="number"
-            min="0"
-            max="255"
-            placeholder="R"
-            :class="rgbInputClasses"
-            @click.stop
-            @keydown.stop
-            @keyup.stop
-            @input="updateCustomColor" />
-          <input
-            v-model.number="customRgb.g"
-            type="number"
-            min="0"
-            max="255"
-            placeholder="G"
-            :class="rgbInputClasses"
-            @click.stop
-            @keydown.stop
-            @keyup.stop
-            @input="updateCustomColor" />
-          <input
-            v-model.number="customRgb.b"
-            type="number"
-            min="0"
-            max="255"
-            placeholder="B"
-            :class="rgbInputClasses"
-            @click.stop
-            @keydown.stop
-            @keyup.stop
-            @input="updateCustomColor" />
-        </div>
-        <div v-if="isCustomSelected" class="absolute right-1.25 top-1.25 text-lg font-bold text-white [text-shadow:1px_1px_2px_rgba(0,0,0,0.8)]">✓</div>
-      </div>
-    </div>
+  <div class="grid grid-cols-4 gap-1.5">
+    <button
+      v-for="color in predefinedColors"
+      :key="color.name"
+      type="button"
+      class="color-button mm-quiet flex min-h-(--mm-control) flex-col items-center gap-1 rounded-mm-small border border-mm-line py-2 text-mm-caption aria-pressed:border-mm-action aria-pressed:bg-mm-selected aria-pressed:text-mm-on-selected"
+      :aria-pressed="isColorSelected(color)"
+      :title="'RGB(' + color.rgb.join(', ') + ')'"
+      @click="selectColor(color)"
+    >
+      <ColorSwatch :rgb="color.rgb" />
+      {{ color.name }}
+    </button>
+  </div>
+  <div class="grid grid-cols-3 items-center gap-2">
+    <label v-for="channel in ['r', 'g', 'b']" :key="channel" class="mm-caption flex flex-col gap-1">
+      {{ channel.toUpperCase() }}
+      <input
+        v-model.number="customRgb[channel]"
+        type="number"
+        min="0"
+        max="255"
+        :placeholder="channel.toUpperCase()"
+        class="mm-field mm-number px-2 tabular-nums"
+        :class="{ 'border-mm-action': isCustomSelected }"
+        @keydown="$event.key !== 'Escape' && $event.stopPropagation()"
+        @keyup.stop
+        @input="updateCustomColor"
+      />
+    </label>
+  </div>
 </template>
 
 <script setup>
@@ -71,7 +44,8 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { ref, computed, watch } from 'vue';
-import { CROSSHAIR_COLORS as predefinedColors } from '@/stores/settings/storageKeys.js';
+import { CROSSHAIR_COLORS as predefinedColors } from '@/stores/settingsStore.js';
+import ColorSwatch from '@/components/common/ColorSwatch.vue';
 
 const props = defineProps({
   modelValue: {
@@ -81,11 +55,6 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['update:modelValue']);
-
-const rgbInputClasses = [
-  'w-full h-[18px] px-[4px] py-[2px] border border-mm-bg-light rounded-[4px] bg-mm-bg-border text-mm-text-primary text-[11px] text-center font-semibold outline-none transition-all duration-200 ease-[ease]',
-  'placeholder:text-mm-bg-light placeholder:opacity-100 focus:border-mm-blue focus:shadow-[0_0_0_2px_rgba(59,130,246,0.2)]',
-];
 
 // Custom RGB values
 const customRgb = ref({
@@ -97,35 +66,18 @@ const customRgb = ref({
 // Check if a color is selected
 function isColorSelected(color) {
   return (
-    JSON.stringify(color.rgb) === JSON.stringify(props.modelValue.rgb) &&
-    !props.modelValue.isCustom
+    JSON.stringify(color.rgb) === JSON.stringify(props.modelValue.rgb) && !props.modelValue.isCustom
   );
 }
 
 // Check if custom is selected
 const isCustomSelected = computed(() => {
-  return props.modelValue.isCustom || !predefinedColors.some(
-    (c) => JSON.stringify(c.rgb) === JSON.stringify(props.modelValue.rgb)
+  return (
+    props.modelValue.isCustom ||
+    !predefinedColors.some((c) => JSON.stringify(c.rgb) === JSON.stringify(props.modelValue.rgb))
   );
 });
 
-// Get color background for button
-function getColorBackground(color) {
-  const { rgb, alpha } = color;
-  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha / 255})`;
-}
-
-// Custom background (gradient or solid color)
-const customBackground = computed(() => {
-  if (isCustomSelected.value && props.modelValue.isCustom) {
-    const { rgb } = props.modelValue;
-    return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 1)`;
-  }
-  // Animated gradient when not selected
-  return 'linear-gradient(135deg, #8B5CF6 0%, #A855F7 25%, #3B82F6 50%, #06B6D4 75%, #8B5CF6 100%)';
-});
-
-// Select a predefined color
 function selectColor(color) {
   emit('update:modelValue', {
     ...color,
