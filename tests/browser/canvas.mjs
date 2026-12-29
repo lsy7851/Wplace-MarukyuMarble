@@ -298,14 +298,17 @@ test('wrapped viewports, visibility, and map replacement release only the extens
   await waitForCount(page, 0);
 });
 
-test('crossing 12 tiles keeps the existing canvases and switches only the overflow coordinate', async (t) => {
+test('crossing the tile limit keeps existing canvases and switches only the overflow coordinate', async (t) => {
   const { page } = await setup(t);
+  // The unit test exercises the default 12/13 boundary. Two slots suffice
+  // to check real 3000px surfaces, cache invalidation and source identity.
+  await applyRendering(page, 'auto', 2);
   const dot = (await png(page, 3, 3, null, [[1, 1, 'black']])).toString('base64');
   const templates = {};
-  // The new tile sorts before the existing twelve. Slicing the visible list
+  // The new tile sorts before the existing two. Slicing the visible list
   // would evict a canvas needlessly on each pass across the boundary.
-  for (let i = 0; i < 13; i++) {
-    const x = 1036 - i;
+  for (let i = 0; i < 3; i++) {
+    const x = 1026 - i;
     templates[`${i + 1} !`] = {
       name: `dot ${i}`,
       coords: [x, 1024, 0, 0],
@@ -313,12 +316,12 @@ test('crossing 12 tiles keeps the existing canvases and switches only the overfl
     };
   }
   await page.evaluate(() => {
-    window.mmmap.east = 2;
+    window.mmmap.east = 0.3;
     window.mmmap.zoom = 11;
     window.mmmap.fire('moveend');
   });
   await importFile(page, { whoami: 'SkirkMarble', templates });
-  await waitForCount(page, 12);
+  await waitForCount(page, 2);
   assert.deepEqual(await refreshes(page), []);
   await page.evaluate(() => {
     window.kept = window.mmmap.canvases();
@@ -327,27 +330,27 @@ test('crossing 12 tiles keeps the existing canvases and switches only the overfl
       window.mmmap.fire('moveend');
       await new Promise(requestAnimationFrame);
     };
-    return window.pan(0.01, 2.2);
+    return window.pan(0.01, 0.4);
   });
-  const last = [{ x: 1036, y: 1024, z: 11 }];
+  const last = [{ x: 1026, y: 1024, z: 11 }];
   const targets = () => page.evaluate(() => window.mmmap.refreshTargets);
   assert.deepEqual(await targets(), [last]);
-  assert.deepEqual(await tile(page, 1036, 1024, [[1, 1]]), { width: 3000, samples: [black] });
+  assert.deepEqual(await tile(page, 1026, 1024, [[1, 1]]), { width: 3000, samples: [black] });
   assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 1000, samples: [white] });
   await page.evaluate(async () => {
-    await window.pan(0.01, 2);
-    await window.pan(0.01, 2.2);
+    await window.pan(0.01, 0.3);
+    await window.pan(0.01, 0.4);
   });
   assert.deepEqual(await targets(), [last]);
   assert.ok(
     await page.evaluate(() => window.kept.every((s) => window.mmmap.canvases().includes(s)))
   );
-  await page.evaluate(() => window.pan(0.2, 2.2));
-  await waitForCount(page, 12);
+  await page.evaluate(() => window.pan(0.2, 0.4));
+  await waitForCount(page, 2);
   assert.deepEqual(await targets(), [last, last]);
-  assert.deepEqual(await tile(page, 1036, 1024, [[1, 1]]), { width: 1000, samples: [white] });
+  assert.deepEqual(await tile(page, 1026, 1024, [[1, 1]]), { width: 1000, samples: [white] });
   // The previous raw cache entry for 1024 must not bypass the compositor now.
-  await page.evaluate(() => window.pan(0.01, 2.2));
+  await page.evaluate(() => window.pan(0.01, 0.4));
   assert.deepEqual(await targets(), [last, last, [{ x: 1024, y: 1024, z: 11 }]]);
   assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 3000, samples: [black] });
 });

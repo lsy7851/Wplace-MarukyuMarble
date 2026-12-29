@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTileRoutes } from '../../src/composables/rendering/tileRoutes.js';
+import { CANVAS_TILE_LIMIT } from '../../src/utils/renderingOptions.js';
 
 function fixture() {
   const refreshed = [];
@@ -29,6 +30,31 @@ test('automatic rendering respects every limit and independent mode has no 20-ti
     assert.deepEqual(update(tiles, limit), tiles.slice(0, limit));
   }
   assert.deepEqual(update(tiles, 20, 'composite'), []);
+});
+
+test('panning across the default 12-tile boundary only refreshes the changing coordinate', () => {
+  const { tiles, routes, update, refreshed, discarded } = fixture();
+  const limit = CANVAS_TILE_LIMIT.default;
+  assert.equal(limit, 12);
+  const visible = tiles.slice(0, limit + 1).reverse();
+  const overflow = visible[0];
+  const leaving = visible.at(-1);
+  const initial = visible.slice(1);
+  const shifted = visible.slice(0, -1);
+  assert.deepEqual(update(initial, limit), initial);
+  assert.deepEqual(refreshed, []);
+  // The newly visible tile comes first in sort order, ahead of every incumbent.
+  assert.deepEqual(update(visible, limit), initial);
+  assert.deepEqual(update(initial, limit), initial);
+  assert.deepEqual(update(visible, limit), initial);
+  assert.deepEqual(refreshed, [[overflow.x]]);
+  // Its baked texture must be replaced before an independent layer is safe.
+  assert.deepEqual(update(shifted, limit), shifted.slice(1));
+  assert.ok(routes.loaded({ coord: { canonical: overflow } }));
+  assert.deepEqual(update(shifted, limit), shifted);
+  assert.deepEqual(update(visible, limit), shifted);
+  assert.deepEqual(refreshed, [[overflow.x], [overflow.x], [leaving.x]]);
+  assert.deepEqual(discarded, [overflow.name, overflow.name, leaving.name]);
 });
 
 test('new raw tiles take free slots before old composites without evicting incumbents', () => {
