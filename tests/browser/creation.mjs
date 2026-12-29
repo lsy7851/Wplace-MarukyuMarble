@@ -180,3 +180,65 @@ test('all accepted raster types decode into locally generated PNG thumbnails', a
     ['bmp', 'gif', 'jpeg', 'webp', 'png']
   );
 });
+
+test('generation workers save the four PNGs but cache only lossless WebGL tiles', async (t) => {
+  const page = await extension(t);
+  await page.evaluate(() => chrome.storage.sync.set({ mmTemplateRenderer: 'webgl' }));
+  await page.reload();
+  await page.locator('#bm-overlay').waitFor();
+  await page.evaluate(() => {
+    const trace = (window.generation = { started: 0, stopped: 0, encoded: 0 });
+    window.Worker = class extends window.Worker {
+      constructor(url, options) {
+        super(url, options);
+        if (options?.name !== 'marukyu-generation') return;
+        trace.started++;
+        this.addEventListener('message', ({ data }) => {
+          if (data?.blob?.type === 'image/png') trace.encoded++;
+        });
+        this.terminate = () => {
+          trace.stopped++;
+          super.terminate();
+        };
+      }
+    };
+  });
+  const file = await png(page, 1000, 1000, null, [
+    [499, 499, 'black'],
+    [500, 499, '#deface'],
+    [499, 500, 'rgba(255,0,0,0.5)'],
+    [500, 500, 'white'],
+  ]);
+  await upload(page, file, [1, 2, 500, 500]);
+  const { started, stopped, encoded } = await page.evaluate(() => window.generation);
+  assert.ok(started >= 1 && started <= 2);
+  assert.equal(stopped, started);
+  assert.equal(encoded, 4);
+  const [art] = await records(page);
+  assert.equal(art.validPixelCount, 4);
+  assert.equal(art.transparentPixelCount, 999996);
+  assert.deepEqual(Object.entries(art.colorPalette), [
+    ['0,0,0', 1],
+    ['255,0,0', 1],
+    ['255,255,255', 1],
+  ]);
+  const stored = await page.evaluate(async () => {
+    const query = (r) => new Promise((resolve, reject) => {
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    const db = await query(indexedDB.open('marukyu-marble'));
+    const tx = db.transaction(['template-tiles', 'library-state']);
+    const [tiles, keys] = await Promise.all([
+      query(tx.objectStore('template-tiles').getAll()),
+      query(tx.objectStore('library-state').getAllKeys()),
+    ]);
+    db.close();
+    return {
+      types: tiles.map(({ blob }) => blob.type),
+      cached: keys.filter((k) => k[0] === 'indexed-textures').map((k) => k[2]),
+    };
+  });
+  assert.deepEqual(stored.types, Array(4).fill('image/png'));
+  assert.deepEqual(stored.cached, ['0001,0002,500,500', '0002,0003,000,000']);
+});
