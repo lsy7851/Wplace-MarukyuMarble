@@ -10,6 +10,7 @@
  */
 
 import { Template } from '@/models/Template.js';
+import { drawTemplatePixels, mergeTileStats } from '@/workers/templatePixels.js';
 import { indexColors } from '@/workers/templateDots.js';
 import { MAX_TEXTURES, MIN_TEXTURE_PIXELS, packTexture } from '@/workers/textureCache.js';
 
@@ -39,54 +40,6 @@ export function makeThumbnail(image) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/png');
-}
-
-function drawChunk(source, target, stats) {
-  const { width, height, data } = source;
-  const step = Template.SHREAD_SIZE;
-  const dots = target.createImageData(width * step, height * step);
-  const center = Math.floor(step / 2);
-  const out = dots.data;
-  let exact = true;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      const a = data[i + 3];
-      // Partial alpha can round during the PNG round trip.
-      if (a !== 255 && a !== 0) exact = false;
-      if (a < 64) {
-        stats.transparentPixelCount++;
-        continue;
-      }
-      stats.validPixelCount++;
-      const r = data[i],
-        g = data[i + 1],
-        b = data[i + 2];
-      const left = x * step;
-      const top = y * step;
-      // Skirk's #deface marker is a translucent checkerboard, never a paint target.
-      if (r === 222 && g === 250 && b === 206) {
-        exact = false;
-        for (let dy = 0; dy < step; dy++) {
-          for (let dx = 0; dx < step; dx++) {
-            if ((left + dx + top + dy) % 2 === 0) {
-              out[((top + dy) * dots.width + left + dx) * 4 + 3] = 32;
-            }
-          }
-        }
-        continue;
-      }
-      const key = `${r},${g},${b}`;
-      stats.colorPalette[key] = (stats.colorPalette[key] || 0) + 1;
-      const j = ((top + center) * dots.width + left + center) * 4;
-      out[j] = r;
-      out[j + 1] = g;
-      out[j + 2] = b;
-      out[j + 3] = a;
-    }
-  }
-  target.putImageData(dots, 0, 0);
-  return exact;
 }
 
 export function useImageProcessing() {
@@ -124,8 +77,11 @@ export function useImageProcessing() {
         output.width = w * step;
         output.height = h * step;
         const image = input.getImageData(0, 0, w, h);
-        const exact = drawChunk(image, target, stats);
-        if (exact && textures && textures.size < MAX_TEXTURES) {
+        const dots = target.createImageData(output.width, output.height);
+        const tileStats = drawTemplatePixels(image, dots, step);
+        target.putImageData(dots, 0, 0);
+        mergeTileStats(stats, tileStats);
+        if (tileStats.exact && textures && textures.size < MAX_TEXTURES) {
           const texture = packTexture(indexColors(image, MIN_TEXTURE_PIXELS));
           if (texture) textures.set(key, texture);
         }
