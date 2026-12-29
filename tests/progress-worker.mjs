@@ -10,23 +10,31 @@ export function trackProgressWorker() {
     patchCounts: [],
     patchBytes: [],
     viewports: [],
+    adoptions: [],
   });
   window.Worker = class extends window.Worker {
     constructor(url, options) {
       super(url, options);
       if (options?.name !== 'marukyu-progress') return;
       trace.started++;
-      this.postMessage = (job) => {
+      this.postMessage = (job, ...args) => {
         if (job.type === 'viewport') trace.viewports.push(job.names);
-        else trace.sent++;
-        return super.postMessage(job);
+        else if (job.chunks) trace.sent++;
+        const result = super.postMessage(job, ...args);
+        if (job.type === 'adopt') {
+          trace.adoptions.push({
+            entries: job.entries.size,
+            detached: args[0]?.every((buffer) => buffer.byteLength === 0),
+          });
+        }
+        return result;
       };
       this.terminate = () => {
         trace.stopped++;
         super.terminate();
       };
       this.addEventListener('message', (event) => {
-        if (trace.holdNext) {
+        if (trace.holdNext && event.data.progress instanceof Map) {
           trace.holdNext = false;
           event.stopImmediatePropagation();
           trace.release = () => {

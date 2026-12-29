@@ -98,10 +98,19 @@ See the [renderer settings](./RENDERING.md#template-rendering-settings) and the
 
 ### Progress worker checks
 
-After building Chrome, run the worker and canvas checks together.
+For cache handoffs, start with the relevant Node files, running one at a
+time. The second command checks real transfers in a single offline browser
+after a Chrome build. It uses a 100 × 200 template across four coordinates.
 
 ```sh
-node --test tests/unit/sample-cache.test.mjs tests/unit/template-dots.test.mjs tests/unit/pixel-progress.test.mjs tests/unit/progress-queue.test.mjs tests/unit/sparse-progress.test.mjs
+node --test --test-concurrency=1 tests/unit/sample-cache.test.mjs tests/unit/progress-queue.test.mjs tests/unit/progress-runner.test.mjs tests/unit/sparse-progress.test.mjs
+node --test --test-name-pattern="a four-way template uses a helper" tests/browser/progress-worker.mjs
+```
+
+For broader rendering changes, run the worker and canvas checks together.
+
+```sh
+node --test tests/unit/sample-cache.test.mjs tests/unit/template-dots.test.mjs tests/unit/pixel-progress.test.mjs tests/unit/progress-queue.test.mjs tests/unit/progress-runner.test.mjs tests/unit/sparse-progress.test.mjs
 node --test --experimental-test-isolation=none tests/browser/progress-worker.mjs tests/browser/canvas-effects.mjs
 ```
 
@@ -111,14 +120,16 @@ It covers equal and uneven four-way splits, lost replies, cache admission and
 crosshairs spanning subtiles. Queue tests use a simulated clock.
 
 The browser fixtures hold the first of four replies while three other tiles
-finish, wait for the helper to stop and verify the next update. They also
+finish. They check single-dot updates after the helper transfers its samples
+and again when a new helper takes over a warm tile. They also
 compare cached Canvas 2D pixels against fresh decodes, check overlapping
 templates, change the library, block workers and simulate a timeout. The
 optional MapLibre checks inspect WebGL texture updates, including partial
 uploads into a shared mask. The Firefox check verifies a reply after reload.
 
 The first matching tile starts one worker bundled into `vue-app.js`. A second
-worker can process a different coordinate and stops after 2.5 idle seconds.
+worker can process a different coordinate. After ten idle seconds it returns
+visible cache entries to the first worker and stops.
 Workers receive compressed PNGs and return counts. For visible tiles with
 diagnostics they also transfer transparent Canvas 2D patches or WebGL 2 mask
 updates. Both share 4 MiB per active independent tile, capped at 80 MiB and

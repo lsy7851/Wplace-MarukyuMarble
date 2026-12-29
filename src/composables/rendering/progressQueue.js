@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-const IDLE_MS = 2500;
+const IDLE_MS = 10_000;
 
 // Coalesce by coordinate, including refreshes that arrive during a decode.
 // Each runner handles at most one job. Prefer the owner of a warm sample.
@@ -28,13 +28,29 @@ export function createProgressQueue(createRunner, observe) {
     distribute();
   }
 
-  function retire() {
+  function stopHelper() {
     clearTimeout(expiry);
     if (!secondary) return;
     secondary.runner.stop();
-    for (const [name, owner] of owners) if (owner === secondary) owners.delete(name);
+    for (const [name, owner] of owners) if (owner === secondary) owners.set(name, primary);
     secondary = undefined;
     distribute();
+  }
+
+  async function retire() {
+    const helper = secondary;
+    helper.retiring = true;
+    const entries = await helper.runner.takeSamples();
+    if (helper !== secondary) return; // Paused or replaced the library.
+    // A pan, discard or cache toggle may have removed tiles in flight.
+    if (entries) {
+      for (const [key, entry] of entries) {
+        if (owners.get(entry.tile) !== helper) entries.delete(key);
+      }
+    }
+    stopHelper();
+    primary.runner.adoptSamples(entries);
+    pump();
   }
 
   async function run(slot, name) {
@@ -42,14 +58,23 @@ export function createProgressQueue(createRunner, observe) {
     waiting.delete(name);
     const job = { name };
     slot.job = job;
-    if (visible.has(name)) {
-      const old = owners.get(name) ?? primary;
-      owners.set(name, slot);
-      if (old !== slot) distribute();
-    }
-
     const current = () => slot.job === job;
     try {
+      if (visible.has(name)) {
+        const owner = owners.get(name);
+        owners.set(name, slot);
+        if ((owner ?? primary) !== slot) {
+          // A new helper may immediately need a tile returned by the old
+          // one. Request it before the viewport evicts the old sample.
+          const transfer = owner?.runner.takeSamples(name);
+          distribute();
+          if (transfer) {
+            const entries = await transfer;
+            if (!current()) return;
+            if (owners.get(name) === slot) slot.runner.adoptSamples(entries);
+          }
+        }
+      }
       await observe(name, slot.runner, current);
     } catch {
       // A failed board or a missing template must not stall the queue.
@@ -64,11 +89,16 @@ export function createProgressQueue(createRunner, observe) {
   }
 
   function pump() {
+    // Only coordinates returning from the helper need to wait for the
+    // handoff. The primary can still work on its own tiles.
     const ready = [...waiting].filter(
-      (name) => name !== primary.job?.name && name !== secondary?.job?.name
+      (name) =>
+        name !== primary.job?.name &&
+        name !== secondary?.job?.name &&
+        !(secondary?.retiring && owners.get(name) === secondary)
     );
     while (ready.length) {
-      const idle = [primary, secondary].filter((slot) => slot && !slot.job);
+      const idle = [primary, secondary].filter((slot) => slot && !slot.job && !slot.retiring);
       if (!idle.length) {
         if (secondary || primary.runner.unavailable) break;
         secondary = { runner: createRunner() };
@@ -100,7 +130,7 @@ export function createProgressQueue(createRunner, observe) {
     primary.job = undefined;
     primary.runner.stop();
     if (secondary) secondary.job = undefined;
-    retire();
+    stopHelper();
   }
 
   function discard(name) {

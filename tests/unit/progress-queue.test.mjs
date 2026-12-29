@@ -16,6 +16,8 @@ function fixture(t) {
       setViewport(tiles) {
         this.tiles = tiles.map((tile) => tile.name);
       },
+      takeSamples() {},
+      adoptSamples() {},
     };
     runners.push(runner);
     return runner;
@@ -65,7 +67,7 @@ test('only distinct concurrent tiles start the helper and repeat requests coales
   assert.equal(calls.length, 5);
 });
 
-test('warm tiles stay with their owner until 2.5 seconds of helper inactivity', async (t) => {
+test('ten idle seconds after the last helper job return its warm tiles to the primary', async (t) => {
   const { calls, runners, send, tick, finish } = fixture(t);
   send('a', 'b');
   await finish(0);
@@ -74,7 +76,7 @@ test('warm tiles stay with their owner until 2.5 seconds of helper inactivity', 
     runners.map((w) => w.tiles),
     [['a', 'c', 'd'], ['b']]
   );
-  tick(2400);
+  tick(9000);
   send('b', 'a');
   assert.equal(calls[2].runner, runners[1]);
   assert.equal(calls[3].runner, runners[0]);
@@ -82,9 +84,10 @@ test('warm tiles stay with their owner until 2.5 seconds of helper inactivity', 
   assert.equal(runners[1].stops, 0);
   await finish(2);
   await finish(3);
-  tick(2499);
+  tick(9999);
   assert.equal(runners[1].stops, 0);
   tick(1);
+  await Promise.resolve();
   assert.equal(runners[1].stops, 1);
   assert.deepEqual(runners[0].tiles, ['a', 'b', 'c', 'd']);
   send('b');
@@ -92,6 +95,80 @@ test('warm tiles stay with their owner until 2.5 seconds of helper inactivity', 
   send('a');
   assert.equal(runners.length, 3);
   assert.equal(calls[5].runner, runners[2]);
+});
+
+test('retirement coalesces new work and moves only samples that stayed visible', async (t) => {
+  const { queue, calls, runners, send, tick, finish, show } = fixture(t);
+  send('a', 'b', 'c');
+  await finish(1);
+  await finish(2);
+  await finish(0);
+  const drain = Promise.withResolvers();
+  runners[1].takeSamples = () => drain.promise;
+  const adopted = [];
+  runners[0].adoptSamples = (entries) => {
+    assert.deepEqual(runners[0].tiles, ['a', 'b', 'c']);
+    adopted.push(...entries.keys());
+  };
+  tick(10000);
+  send('b', 'b', 'a');
+  assert.equal(calls[3].name, 'a');
+  await finish(3);
+  queue.discard('c');
+  show('a', 'b', 'c');
+  assert.equal(calls.length, 4);
+  drain.resolve(new Map([['kept', { tile: 'b' }], ['old', { tile: 'c' }]]));
+  await drain.promise;
+  assert.deepEqual(adopted, ['kept']);
+  assert.equal(calls.length, 5);
+  assert.equal(calls[4].runner, runners[0]);
+  assert.equal(calls[4].name, 'b');
+  assert.equal(runners[1].stops, 1);
+  await finish(4);
+});
+
+test('a resumed burst transfers a warm coordinate before its old viewport shrinks', async (t) => {
+  const { calls, runners, send, tick, finish } = fixture(t);
+  send('a', 'b');
+  await finish(0);
+  await finish(1);
+  tick(10000);
+  await Promise.resolve();
+  const transfer = Promise.withResolvers();
+  const order = [];
+  runners[0].takeSamples = (name) => {
+    order.push([name, runners[0].tiles.includes(name)]);
+    return transfer.promise;
+  };
+  send('a', 'b');
+  assert.equal(calls.length, 3);
+  assert.deepEqual(order, [['b', true]]);
+  assert.deepEqual(runners[0].tiles, ['a', 'c', 'd']);
+  runners[2].adoptSamples = () => order.push('adopted');
+  transfer.resolve(new Map([['sample', { tile: 'b' }]]));
+  await transfer.promise;
+  assert.equal(order[1], 'adopted');
+  assert.equal(calls[3].runner, runners[2]);
+  await finish(2);
+  await finish(3);
+});
+
+test('pausing during a handoff cannot restore old samples or stop a replacement helper', async (t) => {
+  const { queue, runners, send, tick, finish } = fixture(t);
+  send('a', 'b');
+  await finish(0);
+  await finish(1);
+  const drain = Promise.withResolvers();
+  runners[1].takeSamples = () => drain.promise;
+  runners[0].adoptSamples = () => assert.fail('stale cache');
+  tick(10000);
+  queue.pause();
+  send('a', 'b');
+  drain.resolve(new Map([['old', { tile: 'b' }]]));
+  await drain.promise;
+  assert.deepEqual(runners.map((r) => r.stops), [1, 1, 0]);
+  await finish(2);
+  await finish(3);
 });
 
 test('a pan releases ownership, a discarded board cannot run and an error frees its runner', async (t) => {
@@ -135,7 +212,7 @@ test('pause cancels both jobs, pending work and old completions after resume', a
   await finish(2);
   await finish(3);
   queue.pause();
-  tick(2500);
+  tick(10000);
   assert.deepEqual(
     runners.map((w) => w.stops),
     [2, 1, 1]

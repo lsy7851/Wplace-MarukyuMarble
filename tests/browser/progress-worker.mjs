@@ -7,8 +7,15 @@ import { trackProgressWorker, trackTemplateDecodes } from '../progress-worker.mj
 
 const coords = [1024, 1024, 0, 0];
 
-async function fixture(t) {
+async function fixture(t, errors = false) {
   const page = await extension(t);
+  if (errors) {
+    await page.evaluate(() =>
+      chrome.storage.sync.set({ mmErrorMapEnabled: true, mmEnhanceWrongColors: false })
+    );
+    await page.reload();
+    await page.locator('#bm-overlay').waitFor();
+  }
   await page.evaluate(trackProgressWorker);
   await page.evaluate(installCanvasMap);
   let board = await png(page, 1000, 1000, 'white');
@@ -230,7 +237,7 @@ test('a stalled worker times out and subsequent boards continue updating', async
 });
 
 test('a four-way template uses a helper only while distinct boards overlap', async (t) => {
-  const { page, read, setBoard, progress } = await fixture(t);
+  const { page, read, setBoard, progress } = await fixture(t, true);
   await upload(page, await png(page, 100, 200, 'black'), [1023, 1023, 950, 900]);
   await page.waitForFunction(() => window.mmmap.canvases().length === 4);
   setBoard(await png(page, 1000, 1000, 'black'));
@@ -252,21 +259,42 @@ test('a four-way template uses a helper only while distinct boards overlap', asy
   await page.waitForFunction(() => window.progressWorker.results.length === 3);
   assert.equal(await page.evaluate(() => window.progressWorker.started), 2);
   await page.evaluate(() => window.progressWorker.release());
-  const [total, remaining] = await page.evaluate(() =>
-    [20000, 15000].map((n) => n.toLocaleString())
+  const [total, remaining, final] = await page.evaluate(() =>
+    [20000, 19999, 19997].map((n) => n.toLocaleString())
   );
   await progress(`${total} / ${total} pixels`);
-  await page.waitForFunction(() => window.progressWorker.stopped === 1);
+  await page.waitForFunction(() => window.progressWorker.stopped === 1, null, { timeout: 15000 });
   const trace = await page.evaluate(() => window.progressWorker);
   assert.deepEqual(
     trace.results.map(([stats]) => stats.painted),
     [5000, 5000, 5000, 5000]
   );
   assert.equal(trace.viewports.at(-1).length, 4);
+  assert.deepEqual(trace.adoptions, [{ entries: 3, detached: true }]);
 
-  // The primary now owns the helper's former tile and must handle it alone.
-  setBoard(await png(page, 1000, 1000, 'white'));
+  // The primary can repair a former helper tile without decoding its art.
+  const worker = await trackTemplateDecodes(page);
+  setBoard(await png(page, 1000, 1000, 'black', [[950, 0, 'white']]));
   await tile(page, 1023, 1024);
   await progress(`${remaining} / ${total} pixels`);
   assert.equal(await page.evaluate(() => window.progressWorker.started), 2);
+  assert.equal(await page.evaluate(() => window.progressWorker.patchBytes.at(-1)), 40);
+  assert.deepEqual(await worker.evaluate(() => self.widths), [1000]);
+
+  // A second burst reassigns a warm coordinate to a new helper while the
+  // primary's measurement is still pending. Both repairs stay incremental.
+  await page.evaluate(() => {
+    window.progressWorker.holdNext = true;
+  });
+  setBoard(await png(page, 1000, 1000, 'black', [[0, 0, 'white'], [950, 900, 'white']]));
+  await read();
+  await page.waitForFunction(() => !!window.progressWorker.release);
+  await tile(page, 1023, 1023);
+  await page.waitForFunction(() => window.progressWorker.results.length === 6);
+  await page.evaluate(() => window.progressWorker.release());
+  await progress(`${final} / ${total} pixels`);
+  const burst = await page.evaluate(() => window.progressWorker);
+  assert.equal(burst.started, 3);
+  assert.deepEqual(burst.adoptions[1], { entries: 1, detached: true });
+  assert.deepEqual(burst.patchBytes.slice(-2), [40, 40]);
 });

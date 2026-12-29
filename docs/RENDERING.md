@@ -81,8 +81,17 @@ enabled. A new area or an evicted texture can require more requests on the live 
 The first board starts a progress worker. When another coordinate is waiting and
 the first worker is busy, a second worker can process it. Refreshes at the same
 coordinate stay serialized and coalesce to the newest board. The queue prefers
-the worker that holds a tile's samples. The helper stops after 2.5 seconds of
-inactivity and releases its samples. A moved tile rebuilds its history locally.
+the worker that holds a tile's samples. After ten idle seconds the helper
+returns its visible samples to the primary worker and stops. A later burst
+can move a single coordinate back to a new helper.
+
+Transfers move ownership of the pixel, palette, history and counter buffers
+through the page. The recipient keeps the painted revision and grid, checks
+visibility again and admits only entries that still fit its share. A transfer
+can wait up to 250 ms for a reply before the next job uses the original PNG.
+The primary can continue processing other coordinates during that wait.
+Pausing, replacing the template library or disconnecting the map cancels
+outstanding transfers and clears the workers.
 
 With Smart Cache on, identical board PNGs already bypass progress work. For
 changed PNGs the two workers share a limit of
@@ -134,7 +143,7 @@ coordinates for error markers and navigation.
 - Two bits per cell distinguish empty, matching and other board paint, including
   transparent cells that can receive a crosshair. Histories and per-color
   counters use the same sample budget. Unchanged classifications skip uploads.
-  A new surface, lost reply or change of worker requires a fresh base.
+  A new surface, lost reply or missing paint history requires a fresh base.
 - Canvas 2D restores original dots before applying the current diagnostics.
   WebGL starts with a complete effect mask and updates the affected rectangles.
   Overlapping layers retain their library order and shared error map. Multiple
