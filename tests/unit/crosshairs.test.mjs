@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
+import { shapeOffsets } from '../../src/composables/rendering/crosshairShape.js';
 
 const { outputFiles } = await build({
   stdin: {
@@ -150,4 +151,55 @@ test('a continuation can begin inside its own tile, cross into a painted neighbo
   assert.deepEqual([...crosshairRuns(lines, false, board, dots)], [0, 2998, 3, 1, 6, 2998, 1, 1]);
   assert.deepEqual([...crosshairRuns([...lines, ...lines], true, board, dots)], [0, 2998, 7, 1]);
   assert.deepEqual([...crosshairRuns(parts.get('0,1'), true)], [2995, 0, 1, 11]);
+});
+
+test('shape selection persists and rejects unrecognized values', () => {
+  const store = createCrosshairSettings();
+  assert.equal(store.getStorageData().mmCrosshairShape, 'cross');
+  for (const name of ['diagonal', 'circle']) {
+    store.loadFromStorage({ mmCrosshairShape: name });
+    assert.equal(store.crosshairShape.value, name);
+    assert.equal(store.getStorageData().mmCrosshairShape, name);
+  }
+  assert.equal(store.getStorageData({ crosshairShape: 'unknown' }).mmCrosshairShape, undefined);
+  store.resetToDefaults();
+  assert.equal(store.crosshairShape.value, 'cross');
+});
+
+test('X and circle extensions reproduce the same pixel set over all four tile seams', () => {
+  for (const crosshairShape of ['diagonal', 'circle']) {
+    for (const radius of [12, 16, 31, 96]) {
+      const image = { width: 1, height: 1, data: Uint8Array.of(0, 0, 0, 255) };
+      const board = { width: 1000, data: new Uint8Array(4) };
+      const chunk = { ...filters, coords: { pixelX: 0, pixelY: 0 } };
+      const edge = crosshairEdges(
+        { ...style, crosshairShape, crosshairRadius: radius },
+        chunk,
+        image,
+        board,
+        1
+      );
+      const pieces = splitCrosshairs(1, 1, [edge], radius);
+      const actual = new Set();
+      for (const [name, lines] of pieces) {
+        const [tx, ty] = name.split(',').map(Number);
+        const rect = crosshairRuns(lines, true);
+        for (let i = 0; i < rect.length; i += 4) {
+          for (let x = 0; x < rect[i + 2]; x++) {
+            actual.add(
+              [(tx - 1) * 3000 + rect[i] + x - 1, (ty - 1) * 3000 + rect[i + 1] - 1].join(',')
+            );
+          }
+        }
+      }
+      const expected = new Set();
+      const offsets = shapeOffsets(crosshairShape, radius);
+      for (let i = 0; i < offsets.length; i += 2) {
+        const dx = offsets[i],
+          dy = offsets[i + 1];
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) expected.add([dx, dy].join(','));
+      }
+      assert.deepEqual(actual, expected);
+    }
+  }
 });

@@ -132,7 +132,8 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
     entry.timer = setTimeout(() => fallback(new Error('Template decode timeout')), DECODE_TIMEOUT);
     try {
       const single = tile.chunks.length === 1 && tile.chunks[0];
-      const cached = single && !single.crop && cacheEnabled() && db.loadTexture(single.id, single.key);
+      const cached =
+        single && !single.crop && cacheEnabled() && db.loadTexture(single.id, single.key);
       const chunks = await Promise.all(
         tile.chunks.map(async (chunk) => ({
           blob: await readChunk(db, tile, chunk),
@@ -265,8 +266,15 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
         continue;
       }
       entry.original = next;
-      if (change === 'crosshair') {
-        // Style is read only by the shader. Keep in-flight mask jobs valid.
+      const style = tile.effects;
+      const reshape =
+        style &&
+        (style.crosshairShape !== settings.crosshairShape ||
+          (settings.crosshairShape !== 'cross' &&
+            (style.crosshairRadius !== settings.crosshairRadius ||
+              style.crosshairEnhancedSize !== settings.crosshairEnhancedSize)));
+      if (change === 'crosshair' && !reshape) {
+        // Only geometry baked into non-axial edge strips needs a new job.
         if (tile.effects) Object.assign(tile.effects, settings);
         continue;
       }

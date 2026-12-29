@@ -855,3 +855,37 @@ for (const renderer of ['canvas', 'webgl', 'composite']) {
     await page.evaluate(() => window.mmmap.remove());
   });
 }
+
+testBoth('diagonal and circular crosshairs change shape both inside and outside the original chunk', async (t, renderer) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await installMap(page, renderer);
+  await upload(page, await png(page, 10, 10, null, [[0, 0, 'black']]), [1024, 1024, 0, 0]);
+  await openUsedColors(page);
+  await page.locator('#bm-color-list').getByRole('checkbox').check();
+  await waitForLayers(page,1,renderer);
+  for (const shape of ['X shape','Circle','Cross']) {
+    await page.locator('#bm-button-settings-direct').click();
+    const dialog = page.getByRole('dialog', {name:'Settings'});
+    await dialog.getByRole('group',{name:'Crosshair shape'}).getByRole('button',{name:shape,exact:true}).click();
+    await dialog.locator('#bm-crosshair-size').check();
+    await dialog.getByRole('slider',{name:'Crosshair radius'}).fill('12');
+    await dialog.getByText('Apply Settings').click();
+    await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction((shape) => {
+      const c = window.mmmap.getCanvas(), gl = c.getContext('webgl2'), p = new Uint8Array(4);
+      function red(x,y) {
+        gl.readPixels(c.width/2+1+x,c.height/2-2-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
+        return p[0]>245 && p[1]<10 && p[2]<10;
+      }
+      return !red(0,0) && [-1,1].every((s) =>
+        red(12*s,12*s)===(shape==='X shape') &&
+        red(12*s,0)===(shape!=='X shape') &&
+        red(8*s,9*s)===(shape==='Circle') &&
+        red(5*s,0)===(shape==='Cross')
+      );
+    },shape);
+  }
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});

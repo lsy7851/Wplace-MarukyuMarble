@@ -9,6 +9,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { shapeOffsets } from '@/composables/rendering/crosshairShape.js';
 import { Template } from '@/models/Template.js';
 
 const HIDE = 1;
@@ -52,6 +53,10 @@ export function useEnhancedRendering(settings) {
     const dx = coords.pixelX * Template.SHREAD_SIZE;
     const dy = coords.pixelY * Template.SHREAD_SIZE;
     const radius = crosshairEnhancedSize ? crosshairRadius : 1;
+    const offsets =
+      settings.crosshairShape && settings.crosshairShape !== 'cross'
+        ? shapeOffsets(settings.crosshairShape, radius)
+        : null;
     const color = rgba([...crosshairColor.rgb, crosshairColor.alpha]);
     // Keep original transparency intact while neighboring crosshairs overlap.
     const marks = new Uint8Array(width * height);
@@ -80,12 +85,17 @@ export function useEnhancedRendering(settings) {
 
       const wrong = enhanceWrongColors && kind === 'wrong';
       if (!wrong && (kind !== 'missing' || !enhanced.has(key))) return;
-      for (let d = 1; d <= radius; d++) {
-        place(x - d, y, ARM, wrong);
-        place(x + d, y, ARM, wrong);
-        place(x, y - d, ARM, wrong);
-        place(x, y + d, ARM, wrong);
-      }
+      if (offsets) {
+        for (let i = 0; i < offsets.length; i += 2) {
+          place(x + offsets[i], y + offsets[i + 1], ARM, wrong);
+        }
+      } else
+        for (let d = 1; d <= radius; d++) {
+          place(x - d, y, ARM, wrong);
+          place(x + d, y, ARM, wrong);
+          place(x, y - d, ARM, wrong);
+          place(x, y + d, ARM, wrong);
+        }
       if (crosshairBorder) {
         place(x - 1, y - 1, CORNER, false);
         place(x + 1, y - 1, CORNER, false);

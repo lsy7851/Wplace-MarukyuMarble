@@ -12,6 +12,7 @@ const KEY_PREFIX = 'mm';
 export const STORAGE_KEYS = {
   // Crosshair settings
   CROSSHAIR_COLOR: `${KEY_PREFIX}CrosshairColor`,
+  CROSSHAIR_SHAPE: `${KEY_PREFIX}CrosshairShape`,
   CROSSHAIR_OVER_ART: `${KEY_PREFIX}CrosshairOverArt`,
   CROSSHAIR_BORDER: `${KEY_PREFIX}CrosshairBorder`,
   CROSSHAIR_ENHANCED_SIZE: `${KEY_PREFIX}CrosshairEnhancedSize`,
@@ -87,6 +88,7 @@ export const DEFAULTS = {
     rgb: [255, 0, 0],
     alpha: 255,
   },
+  crosshairShape: 'cross',
   crosshairBorder: false,
   crosshairOverArt: false,
   crosshairEnhancedSize: false,

@@ -73,6 +73,7 @@ export function createProgram(gl) {
     'borders',
     'overArt',
     'radius',
+    'shape',
   ]) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
@@ -137,6 +138,7 @@ export function createProgram(gl) {
         crosshairOverArt,
         crosshairEnhancedSize,
         crosshairRadius,
+        crosshairShape,
         enhanceWrongColors,
       } = tile.effects;
       const arms = enhanceWrongColors || tile.chunks[0].enhancedColors.length;
@@ -144,6 +146,10 @@ export function createProgram(gl) {
       gl.uniform4f(uniforms.arm, r / 255, g / 255, b / 255, crosshairColor.alpha / 255);
       gl.uniform1i(uniforms.borders, crosshairBorder);
       gl.uniform1i(uniforms.overArt, !!crosshairOverArt);
+      gl.uniform1i(
+        uniforms.shape,
+        crosshairShape === 'diagonal' ? 1 : crosshairShape === 'circle' ? 2 : 0
+      );
       gl.uniform1i(uniforms.radius, arms ? (crosshairEnhancedSize ? crosshairRadius : 1) : 0);
     } else {
       // Both sampler types need complete textures even on the plain path.

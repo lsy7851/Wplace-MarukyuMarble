@@ -83,7 +83,23 @@
       </section>
       <section class="flex flex-col gap-3">
         <h3 class="text-mm-heading">Crosshairs</h3>
+        <div
+          role="group"
+          aria-label="Crosshair shape"
+          class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1"
+        >
+          <BaseButton
+            v-for="(label, shape) in shapeLabels"
+            :key="shape"
+            variant="toggle"
+            compact
+            :active="tempSettings.crosshairShape === shape"
+            @click="tempSettings.crosshairShape = shape"
+            >{{ label }}</BaseButton
+          >
+        </div>
         <CrosshairPreview
+          :shape="tempSettings.crosshairShape"
           :border="tempSettings.crosshairBorder"
           :color="tempSettings.crosshairColor"
           :enhanced-size="tempSettings.crosshairEnhancedSize"
@@ -292,6 +308,8 @@ import {
   CROSSHAIR_RADIUS,
   isCanvasTileLimit,
 } from '@/utils/renderingOptions.js';
+
+const shapeLabels = { cross: 'Cross', diagonal: 'X shape', circle: 'Circle' };
 
 // Props
 const props = defineProps({

@@ -26,6 +26,7 @@ uniform usampler2D flags;
 uniform ivec2 origin;
 uniform bool diagnostics;
 uniform int radius;
+uniform int shape;
 uniform bool borders;
 uniform bool overArt;
 uniform vec4 arm;
@@ -48,12 +49,47 @@ bool reaches(ivec2 p, uint accept) {
   return containsCell(p) && (texelFetch(flags, p, 0).r & accept) != 0u;
 }
 
+// For each candidate column, only two circle points can be on the
+// circumference. The other octants use the same integer rounding as the CPU.
+bool ringSide(ivec2 cell, ivec2 offset, int i, bool swapped, uint accept) {
+  if (swapped) offset = offset.yx;
+  int d = 3*i - offset.x;
+  if (2*d*d > radius*radius) return false;
+  int h = int(floor(sqrt(float(radius*radius - d*d)) + .5));
+  for (int signY = -1; signY <= 1; signY += 2) {
+    int value = offset.y + h * signY;
+    if (abs(value) % 3 != 0) continue;
+    ivec2 delta = ivec2(i, value / 3);
+    if (reaches(cell + (swapped ? delta.yx : delta), accept)) return true;
+  }
+  return false;
+}
+
 bool hasArm(ivec2 cell, ivec2 offset, uint mask) {
   if (radius == 0) return false;
   bool center = all(equal(offset, ivec2(0)));
   if (center && (mask & 32u) != 0u) return false;
   // Wrong-color arms have always crossed paint. Normal arms do so on request.
   uint accept = (overArt || (mask & 16u) != 0u) ? 12u : 8u;
+  if (shape == 1) {
+    if (abs(offset.x) != abs(offset.y)) return false;
+    int pad = (radius + 1) / 3;
+    for (int i = -pad; i <= pad; i++) {
+      int d = abs(3*i - offset.x);
+      if (d == 0 || d > radius) continue;
+      if (offset.x == offset.y && reaches(cell + ivec2(i,i), accept)) return true;
+      if (offset.x == -offset.y && reaches(cell + ivec2(i,-i), accept)) return true;
+    }
+    return false;
+  }
+  if (shape == 2) {
+    if (radius == 1) return !center && (mask & accept) != 0u;
+    int pad = (radius + 1) / 3;
+    for (int i = -pad; i <= pad; i++) {
+      if (ringSide(cell, offset, i, false, accept) || ringSide(cell, offset, i, true, accept)) return true;
+    }
+    return false;
+  }
   if (!center && (mask & accept) != 0u) return true;
   for (int i = 1; 3*i-1 <= radius; i++) {
     if (offset.y == 0) {
@@ -77,12 +113,11 @@ vec4 sampleAt(ivec2 coord) {
   vec4 c = center ? dotColor(cell) : vec4(0.);
   if (!diagnostics) return c;
   uint mask = texelFetch(flags, cell, 0).r;
-  if (offset.x != 0 && offset.y != 0) {
-    if (borders && (overArt || (mask & 16u) != 0u) && (mask & 12u) != 0u) {
-      c = vec4(vec3(0., 100., 255.) / 255. * (200./255.), 200./255.);
-    }
-  } else if (hasArm(cell, offset, mask)) {
+  bool corner = offset.x != 0 && offset.y != 0;
+  if ((!corner || shape != 0) && hasArm(cell, offset, mask)) {
     c = vec4(arm.rgb * arm.a, arm.a);
+  } else if (corner && borders && (overArt || (mask & 16u) != 0u) && (mask & 12u) != 0u) {
+    c = vec4(vec3(0., 100., 255.) / 255. * (200./255.), 200./255.);
   }
   uint error = mask & 3u;
   if (error == 3u) return vec4(0., 77./255., 0., .6) + c * .4;

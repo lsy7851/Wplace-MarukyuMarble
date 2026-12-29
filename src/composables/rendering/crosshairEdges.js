@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { shapedEdges } from '@/composables/rendering/crosshairShape.js';
 import { Template } from '@/models/Template.js';
 import { CROSSHAIR_RADIUS } from '@/utils/renderingOptions.js';
 
@@ -23,6 +24,28 @@ export function crosshairEdges(settings, chunk, image, board, step) {
   const stride = board.stride ?? board.width;
   const offset = (board.offset ?? 0) + Math.floor(scale / 2) * (stride + 1);
   const colors = new Map();
+  function kind(x, y) {
+    const index = (y * step + center) * image.width + x * step + center;
+    const i = (image.indices ? image.indices[index] : index) * 4;
+    const p = image.data;
+    if (p[i + 3] < 64) return 0;
+    const rgb = (p[i] << 16) | (p[i + 1] << 8) | p[i + 2];
+    if (rgb === 0xdeface) return 0;
+    let mode = colors.get(rgb);
+    if (mode === undefined) {
+      const key = `${p[i]},${p[i + 1]},${p[i + 2]}`;
+      mode = disabled.has(key) ? 0 : enhanced.has(key) ? 2 : 1;
+      colors.set(rgb, mode);
+    }
+    if (!mode) return 0;
+    const j = (offset + ((y + pixelY) * stride + x + pixelX) * scale) * 4;
+    const b = board.data;
+    if (b[j + 3] < 64) return mode === 2 ? 1 : 0;
+    return wrong && (b[j] !== p[i] || b[j + 1] !== p[i + 1] || b[j + 2] !== p[i + 2]) ? 2 : 0;
+  }
+  if (settings.crosshairShape && settings.crosshairShape !== 'cross') {
+    return shapedEdges(settings, width, height, chunk.coords, kind);
+  }
   const out = [];
   function scan(vertical, sign) {
     const lines = vertical ? width : height;
@@ -36,26 +59,12 @@ export function crosshairEdges(settings, chunk, image, board, step) {
         const pos = sign > 0 ? length - 1 - n : n;
         const x = vertical ? line : pos;
         const y = vertical ? pos : line;
-        const index = (y * step + center) * image.width + x * step + center;
-        const i = (image.indices ? image.indices[index] : index) * 4;
-        const p = image.data;
-        if (p[i + 3] < 64) continue;
-        const rgb = (p[i] << 16) | (p[i + 1] << 8) | p[i + 2];
-        if (rgb === 0xdeface) continue;
-        let mode = colors.get(rgb);
-        if (mode === undefined) {
-          const key = `${p[i]},${p[i + 1]},${p[i + 2]}`;
-          mode = disabled.has(key) ? 0 : enhanced.has(key) ? 2 : 1;
-          colors.set(rgb, mode);
-        }
-        if (!mode) continue;
-        const j = (offset + ((y + pixelY) * stride + x + pixelX) * scale) * 4;
-        const b = board.data;
+        const type = kind(x, y);
         const distance = 2 + n * STEP;
-        if (b[j + 3] < 64) {
-          if (mode === 2 && !normal) normal = distance;
-          if (normal && !wrong) break;
-        } else if (wrong && (b[j] !== p[i] || b[j + 1] !== p[i + 1] || b[j + 2] !== p[i + 2])) {
+        if (type === 1 && !normal) {
+          normal = distance;
+          if (!wrong) break;
+        } else if (type === 2) {
           always = distance;
           break; // A nearer wrong-color arm covers all more distant arms.
         }
@@ -83,13 +92,15 @@ export function crosshairEdges(settings, chunk, image, board, step) {
 // seam. The radius can never span a second full board. Only longitude wraps.
 export function splitCrosshairs(tileX, tileY, edges, radius) {
   const tiles = new Map();
+  if (!radius) return tiles;
   for (const edge of edges) {
     for (let i = 0; i < edge.length; i += 6) {
       let x = edge[i],
         y = edge[i + 1];
       const dx = edge[i + 2],
         dy = edge[i + 3];
-      const reach = (distance) => (distance ? Math.max(0, radius - distance + 1) : 0);
+      const reach = (distance) =>
+        distance < 0 ? -distance : distance ? Math.max(0, radius - distance + 1) : 0;
       let always = reach(edge[i + 5]);
       let length = Math.max(reach(edge[i + 4]), always);
       while (length > 0) {

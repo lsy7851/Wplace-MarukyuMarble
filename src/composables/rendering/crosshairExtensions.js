@@ -15,6 +15,7 @@ export function createCrosshairExtensions(db, settings, boards, paused) {
   let map, layer, anchor, index, pending, running;
   let entries = [];
   let radius = 0;
+  let previousShape;
 
   function setEdges(coords, edges) {
     const name = coords.join(',');
@@ -54,6 +55,8 @@ export function createCrosshairExtensions(db, settings, boards, paused) {
   }
 
   function update(tiles, pixelLayer) {
+    if (previousShape && previousShape !== settings.crosshairShape) clear();
+    previousShape = settings.crosshairShape;
     index = tiles;
     anchor = pixelLayer;
     if (layer && (sources.size || targets.size)) schedule();
