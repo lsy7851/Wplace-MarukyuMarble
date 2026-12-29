@@ -78,6 +78,26 @@ canvases remained attached. These are local timings on an Apple M1 with Chromium
 MapLibre GL JS 5.21.1, 500 × 500 template pixels per coordinate, Smart Cache and all effects
 enabled. A new area or an evicted texture can require more requests on the live map.
 
+## Work areas and crosshairs
+
+A saved area uses offsets from the top-left of the original template. On selection,
+the extension counts paintable dots inside the rectangle, including tiles the map
+has yet to load. It derives a view with a new map origin and intersects that view
+with each original chunk. Full chunks keep their original source. Partial chunks
+decode the intersection at the original 3× resolution. Disabling the area restores
+the original placement and totals. Sync and JSON export keep the full image.
+
+An extended crosshair can continue outside that view, even on a neighboring board
+with no template of its own. The worker reports marks that reach an edge. The renderer
+splits those marks at tile boundaries and uses previously observed boards to mask
+painted cells. **Show crosshairs over painted pixels** changes this mask only.
+These continuations never add pixels to progress or trigger their own board requests.
+
+On a supported MapLibre map, one custom layer draws the visible spans for all three
+rendering paths, including composition. A canvas-only map uses the bounding rectangle
+of the spans on each affected tile. Without map layers, composition can include known
+continuations when the host next requests a neighboring tile.
+
 ## Worker sample reuse
 
 The first board starts a progress worker. When another coordinate is waiting and
