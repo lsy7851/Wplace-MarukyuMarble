@@ -4,6 +4,8 @@ Both independent renderers draw templates, crosshairs and error indicators above
 `pixel-art-layer` and below the host's hover and hotspot indicators. They leave the
 board PNG unchanged. Progress uses the original board pixels in either renderer.
 
+For the cost of importing a new PNG, see the [template generation baseline](./TEMPLATE_GENERATION.md).
+
 ## Template rendering settings
 
 Open **Settings → Template Rendering**. Choose a mode and an **Independent renderer**,
@@ -92,6 +94,49 @@ can wait up to 250 ms for a reply before the next job uses the original PNG.
 The primary can continue processing other coordinates during that wait.
 Pausing, replacing the template library or disconnecting the map cancels
 outstanding transfers and clears the workers.
+
+### First edit after the helper stops
+
+In an offline Chrome for Testing 151 run on an Apple M1, the first edit to a
+tile formerly owned by the helper needed only a small patch. The earlier
+queue (`c7b70a5`) dropped the helper's samples after 2.5 seconds. The updated
+queue (`2c13bdb`) hands them back after ten seconds. Both measurements waited
+for the helper to stop before starting the timer.
+
+| Workload | Earlier median | Updated median | Earlier patch bytes | Updated patch bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Canvas 2D, one edit on the retired helper's tile | 192.05 ms | 18.45 ms | 40,000,000 | 40 |
+| Canvas 2D, subsequent burst across two tiles | 129.85 ms | 19.85 ms | 40,000,040 | 80 |
+| WebGL, one edit on a tile returned by the helper | 71.65 ms | 17.25 ms | 1,000,000 | 1 |
+| WebGL, first simultaneous edit on four tiles | 114.20 ms | 65.40 ms | 2,000,002 | 4 |
+
+Each edit changed one pixel per targeted board. Patch sizes count the pixel
+data sent to the page. They exclude the separate transfer of sample ownership
+between workers, progress counts and message headers.
+
+- **Canvas 2D** used a 2,000 × 1,000 template with standard crosshairs and the
+  error map. The two production queues and their bundled workers ran in
+  alternating order in the same browser. Timings cover submission through
+  the last worker reply, excluding map drawing. Each input used one edit
+  after retirement, a restore and a two-tile burst that started a new helper.
+  All per-color counts matched across versions.
+- **WebGL** used a 2,000 × 2,000 template, enhanced crosshairs, the error map
+  and an 800 × 600 MapLibre GL JS 5.21.1 viewport. Timings include repaint.
+  The earlier run used the same inputs in a separate browser session.
+  Eight individual edits across the four inputs targeted returned tiles.
+  A second idle interval preceded each four-tile edit. All 88 framebuffer
+  hashes and 120 progress comparisons matched the earlier recording.
+
+The four edit patterns used seeds 111, 153, 201 and 267. These small samples
+describe a specific idle transition. Continuous edits were sensitive to
+measurement timing. In an alternating control with the updated WebGL build,
+the median four-tile repaint took 42.00 ms with extra process measurements
+before every edit and 32.75 ms with measurements between groups. The worker
+span was 23.85 ms in both cases. The earlier recording gave 32.25 ms through
+repaint with measurements between groups. Keep sampling intervals consistent
+when comparing continuous updates.
+
+### Cache budget
 
 With Smart Cache on, identical board PNGs already bypass progress work. For
 changed PNGs the two workers share a limit of
