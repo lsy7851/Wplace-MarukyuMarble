@@ -26,6 +26,8 @@ The extension uses WXT, Vue 3 and Tailwind CSS.
 Export them before clearing site data, resetting the extension or moving to a new profile or device.
 Settings and favorites use the browser’s extension sync storage.
 
+JSON backups include the full original dots and any saved work areas. Files without `formatVersion` are treated as version 1 (Skirk-compatible), including files with a legacy `schemaVersion`. New exports use `formatVersion: 2`. Older backups need no conversion. Unknown versions are rejected before the library changes.
+
 ## Moving from Skirk
 
 - **Templates** — Export JSON from Skirk, then choose **Templates → Import JSON** and drop the file or select it. If a site backup exists, **Import local Skirk backup** can copy it directly. Imports add copies, so use one route per library.

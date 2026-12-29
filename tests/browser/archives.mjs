@@ -37,6 +37,7 @@ test('a Blue Marble file round trips through the actual browser download with it
   const archive = JSON.parse(file.buffer.toString());
   assert.equal(archive.whoami, 'BlueMarble');
   assert.equal(archive.schemaVersion, '1.0.0');
+  assert.equal(archive.formatVersion, 2);
   assert.equal(archive.templateCount, 1);
   assert.equal(archive.totalPixels, 2);
   const entry = archive.templates['7 $Z'];
@@ -284,4 +285,54 @@ test('missing or unreadable Skirk backup parts do not overwrite the active libra
   await openManager(page);
   await page.getByRole('dialog', { name: 'Manage Templates' }).getByText('fixture', { exact: true }).waitFor();
   assert.equal(await page.getByTitle('Delete this template').count(), 1);
+});
+
+test('unversioned files use Skirk-compatible dot tiles even without legacy version metadata', async (t) => {
+  const page = await extension(t);
+  const legacy = await sample(page, 'Skirk Marble');
+  delete legacy.schemaVersion;
+  await importFile(page, legacy);
+  const manager = await openManager(page);
+  const upgraded = JSON.parse((await downloadFile(page, manager.getByTitle('Export this template as JSON'))).buffer);
+  assert.equal(upgraded.formatVersion, 2);
+  assert.deepEqual(upgraded.templates['7 $Z'].tiles, legacy.templates['7 $Z'].tiles);
+});
+
+test('refuse unknown versions and invalid v2 work areas before importing anything', async (t) => {
+  const page = await extension(t);
+  const file = await sample(page);
+  file.templates['7 $Z'].workArea = { x: 1, y: 0, width: 100, height: 1, enabled: true };
+  await openImport(page);
+  const dialog = page.getByRole('dialog', { name: 'Import Templates' });
+  for (const formatVersion of [3, '2', null, 0, 2]) {
+    await dialog.locator('#bm-import-file').setInputFiles({
+      name: 'file.json',
+      buffer: Buffer.from(JSON.stringify({ ...file, formatVersion })),
+      mimeType: 'application/json',
+    });
+    await dialog.getByRole('alert').filter({
+      hasText: formatVersion === 2 ? /Invalid template work area/ : /Unsupported template file version/,
+    }).waitFor();
+    await dialog.locator('#bm-import-drop:enabled').waitFor();
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await page.getByRole('group', { name: 'Active templates' }).count(), 0);
+});
+
+test('v2 restores work areas from the original pixels and ignores untrusted area palette totals', async (t) => {
+  const page = await extension(t);
+  const file = await sample(page);
+  file.formatVersion = 2;
+  const area = { x: 0, y: 0, width: 1, height: 1, enabled: true };
+  file.templates['7 $Z'].workArea = { ...area, colorPalette: { '0,0,0': 12345 } };
+  await importFile(page, file);
+  await tab(page, 'Work');
+  const progress = await page.locator('#bm-mini-tracker').innerText();
+  assert.match(progress, /Work area/);
+  assert.match(progress, /\/\s*1 pixels painted/);
+  const manager = await openManager(page);
+  const saved = JSON.parse((await downloadFile(page, manager.getByTitle('Export this template as JSON'))).buffer);
+  assert.deepEqual(saved.templates['7 $Z'].workArea, area);
+  assert.deepEqual(saved.templates['7 $Z'].tiles, file.templates['7 $Z'].tiles);
 });

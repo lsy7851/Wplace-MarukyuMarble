@@ -35,6 +35,7 @@ test('areas clip original dots and palette totals across four tiles, survive rel
   const manager = await openManager(page);
   const file = await downloadFile(page, manager.getByTitle('Export this template as JSON'));
   const [backup] = Object.values(JSON.parse(file.buffer).templates);
+  assert.deepEqual(backup.workArea, { x: 1, y: 1, width: 2, height: 2, enabled: true });
   assert.deepEqual(
     [backup.imageWidth, backup.imageHeight, Object.keys(backup.tiles).length],
     [4, 4, 4]

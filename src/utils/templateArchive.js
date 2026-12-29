@@ -9,8 +9,23 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { validArea } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { version } from '@@/package.json';
+
+// Blue/Skirk already use schemaVersion (with several different values).
+// Version the Marukyu envelope independently of that field and the build.
+export const FORMAT_VERSION = 2;
+
+export function archiveVersion(data) {
+  if (!Object.hasOwn(data ?? {}, 'formatVersion')) return 1;
+  if (data.formatVersion === 1 || data.formatVersion === FORMAT_VERSION) return data.formatVersion;
+  throw new Error('Unsupported template file version. Update Marukyu Marble before importing.');
+}
+
+function areaFields({ x, y, width, height, enabled }) {
+  return { x, y, width, height, enabled };
+}
 
 const size = Template.TILE_SIZE;
 const step = Template.SHREAD_SIZE;
@@ -91,7 +106,7 @@ function validateTiles(chunks, coords, width, height) {
 
 // Scan only the center of each 3×3 dot. Rebuild previews from decoded pixels
 // instead of displaying a URL supplied by an imported file.
-async function scanTile(tile, palette, preview, scale, left, top) {
+async function scanTile(tile, palette, preview, scale, left, top, area) {
   const { width, height } = tile;
   const bitmap = await createImageBitmap(tile.blob);
   try {
@@ -110,6 +125,18 @@ async function scanTile(tile, palette, preview, scale, left, top) {
         const key = `${pixels[i]},${pixels[i + 1]},${pixels[i + 2]}`;
         if (key === '222,250,206') continue;
         palette[key] = (palette[key] || 0) + 1;
+        if (area) {
+          const px = tile.x - left + x;
+          const py = tile.y - top + y;
+          if (
+            px >= area.x &&
+            py >= area.y &&
+            px < area.x + area.width &&
+            py < area.y + area.height
+          ) {
+            area.colorPalette[key] = (area.colorPalette[key] ?? 0) + 1;
+          }
+        }
         count++;
         const j = (y * width + x) * 4;
         for (let c = 0; c < 4; c++) dense.data[j + c] = pixels[i + c];
@@ -133,7 +160,7 @@ async function scanTile(tile, palette, preview, scale, left, top) {
   }
 }
 
-async function decodeTemplate(key, record) {
+async function decodeTemplate(key, record, format) {
   const [order, authorID = '!'] = key.trim().split(/\s+/);
   const sortID = Number(order);
   const displayName = String(record.name || record.displayName || 'Template ' + order);
@@ -166,6 +193,15 @@ async function decodeTemplate(key, record) {
     throw new Error('Image tiles do not match the template pixel count');
   }
   const tiles = validateTiles(chunks, coords, imageWidth, imageHeight);
+  let workArea = null;
+  if (format >= 2 && record.workArea != null) {
+    if (
+      !validArea({ imageWidth, imageHeight }, record.workArea) ||
+      typeof record.workArea.enabled !== 'boolean'
+    )
+      throw new Error('Invalid template work area.');
+    workArea = { ...areaFields(record.workArea), colorPalette: {} };
+  }
   const thumbnail = document.createElement('canvas');
   const scale = Math.min(1, 128 / Math.max(imageWidth, imageHeight));
   thumbnail.width = Math.max(1, Math.round(imageWidth * scale));
@@ -175,7 +211,10 @@ async function decodeTemplate(key, record) {
   const colorPalette = {};
   let painted = 0;
   for (const tile of chunks)
-    painted += await scanTile(tile, colorPalette, preview, scale, left, top);
+    painted += await scanTile(tile, colorPalette, preview, scale, left, top, workArea);
+  if (workArea && !Object.keys(workArea.colorPalette).length) {
+    throw new Error('This area contains no paintable pixels.');
+  }
   const validPixelCount =
     Number.isSafeInteger(record.validPixelCount) &&
     record.validPixelCount >= painted &&
@@ -195,6 +234,7 @@ async function decodeTemplate(key, record) {
     disabledColors: colors(record.disabledColors),
     enhancedColors: colors(record.enhancedColors),
     colorPalette,
+    workArea,
     pixelCount,
     validPixelCount,
     transparentPixelCount: Math.max(0, pixelCount - validPixelCount),
@@ -204,6 +244,7 @@ async function decodeTemplate(key, record) {
 }
 
 export async function decodeArchive(data) {
+  const format = archiveVersion(data);
   const name = data?.whoami?.replace(/\s/g, '');
   if (name && !['BlueMarble', 'SkirkMarble', 'MarukyuMarble'].includes(name)) {
     throw new Error('Unsupported template format');
@@ -214,7 +255,7 @@ export async function decodeArchive(data) {
   const entries = [];
   for (const [key, record] of Object.entries(data.templates)) {
     try {
-      entries.push(await decodeTemplate(key, record));
+      entries.push(await decodeTemplate(key, record, format));
     } catch (error) {
       throw new Error(`Template "${record?.name || key}" could not be read. ${error.message}`);
     }
@@ -238,6 +279,7 @@ export async function encodeArchive(templates, db) {
     whoami: 'BlueMarble',
     scriptVersion: version,
     schemaVersion: '1.0.0',
+    formatVersion: FORMAT_VERSION,
     createdAt: now,
     lastModified: now,
     templateCount: templates.length,
@@ -271,6 +313,7 @@ export async function encodeArchive(templates, db) {
       enabled: t.enabled,
       disabledColors: [...t.disabledColors],
       enhancedColors: [...t.enhancedColors],
+      ...(t.workArea && { workArea: areaFields(t.workArea) }),
       tiles,
     };
   }
