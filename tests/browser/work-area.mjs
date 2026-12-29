@@ -94,7 +94,10 @@ test('drag selection works backwards and empty selections cannot overwrite a sav
   const page = await extension(t);
   await upload(page, await png(page, 8, 8, null, [[1, 1, 'black']]), [12, 12, 0, 0]);
   const dialog = await openArea(page);
-  const box = await dialog.locator('#bm-area-preview').boundingBox();
+  const preview = dialog.locator('#bm-area-preview');
+  // Wait for the centered dialog to finish measuring before using absolute coordinates.
+  await preview.hover();
+  const box = await preview.boundingBox();
   const point = (n) => [box.x + ((n + 0.5) * box.width) / 8, box.y + ((n + 0.5) * box.height) / 8];
   await page.mouse.move(...point(5));
   await page.mouse.down();

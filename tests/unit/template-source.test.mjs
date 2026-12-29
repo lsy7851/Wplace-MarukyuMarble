@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readChunk, releaseChunks } from '../../src/composables/rendering/templateSource.js';
+import { loadSource } from '../aliased.mjs';
+const { readChunk, releaseChunks } = await loadSource(
+  "export { readChunk, releaseChunks } from '@/composables/rendering/templateSource.js';"
+);
 
 test('a visible chunk shares one read and drops it when its surface leaves', async () => {
   const chunk = { id: 'a', key: 'tile' };
