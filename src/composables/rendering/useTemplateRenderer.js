@@ -87,10 +87,10 @@ export function useTemplateRenderer(extensions) {
     const progress = new Map();
     const edges = [];
     const dots = [];
-    for (const { template, key, coords, crop } of matchingTemplates) {
+    for (const { template, key, coords, crop,clip } of matchingTemplates) {
       const chunk = await db.loadTile(template.id, key);
       if (!chunk) continue;
-      const bitmap = await decodeChunk(chunk, crop);
+      const bitmap = await decodeChunk(chunk, crop,clip);
       try {
         const layer = new OffscreenCanvas(bitmap.width, bitmap.height);
         const layerCtx = layer.getContext('2d', { willReadFrequently: true });

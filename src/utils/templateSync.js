@@ -90,7 +90,7 @@ export function templateFingerprint(record) {
       record.enabled,
       [...record.disabledColors].sort(),
       [...record.enhancedColors].sort(),
-      area && [area.x, area.y, area.width, area.height, area.enabled],
+      area && [area.x, area.y, area.width, area.height, area.enabled,...(area.regions?[area.regions]:[])],
       Object.keys(record.tiles)
         .sort()
         .map((key) => [key, record.tiles[key]]),

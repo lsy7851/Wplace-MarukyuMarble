@@ -19,7 +19,8 @@ import {
 } from '@/utils/indexedTile.js';
 import { compactPng, pngCenters, readDots, toPng } from '@/utils/tilePng.js';
 import { mergePalette } from '@/workers/templatePixels.js';
-import { validArea } from '@/utils/workArea.js';
+import { areaFields,normalizeRegions,validBox } from '@/utils/areaGeometry.js';
+import { measureArea,validArea } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { version } from '@@/package.json';
 
@@ -31,10 +32,6 @@ export function archiveVersion(data) {
   if (!Object.hasOwn(data ?? {}, 'formatVersion')) return 1;
   if (data.formatVersion === 1 || data.formatVersion === FORMAT_VERSION) return data.formatVersion;
   throw new Error('Unsupported template file version. Update Marukyu Marble before importing.');
-}
-
-function areaFields({ x, y, width, height, enabled }) {
-  return { x, y, width, height, enabled };
 }
 
 const size = Template.TILE_SIZE;
@@ -267,13 +264,19 @@ async function decodeTemplate(key, record, format, optimizedTiles) {
       typeof record.workArea.enabled !== 'boolean'
     )
       throw new Error('Invalid template work area.');
-    workArea = { ...areaFields(record.workArea), colorPalette: {} };
+    if (record.workArea.regions!==undefined){
+      const template={coords,imageWidth,imageHeight};
+      const geometry=normalizeRegions(template,record.workArea.regions);
+      if(!validBox(geometry,record.workArea))throw new Error('Invalid template work area.');
+      workArea=await measureArea(template,geometry,key=>tiles.get(key));
+      workArea.enabled=record.workArea.enabled;
+    }else workArea = { ...areaFields(record.workArea), colorPalette: {} };
   }
   const preview = previewBuilder(imageWidth, imageHeight);
   const colorPalette = {};
   let painted = 0;
   for (const tile of chunks)
-    painted += await scanTile(tile, colorPalette, preview, left, top, workArea);
+    painted += await scanTile(tile, colorPalette, preview, left, top, workArea?.regions?null:workArea);
   if (workArea && !Object.keys(workArea.colorPalette).length) {
     throw new Error('This area contains no paintable pixels.');
   }

@@ -1,26 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { decodeIndexed, encodeIndexed, INDEXED_TILE } from '@/utils/indexedTile.js';
-import { decodeChunk } from '@/utils/workArea.js';
+import { cropIndexed,decodeChunk } from '@/utils/workArea.js';
 
-async function loadChunk(db, { id, key, crop }) {
+async function loadChunk(db, { id, key, crop,clip }) {
   const blob = await db.loadTile(id, key);
   if (!blob || !crop) return blob;
-  if (blob.type === INDEXED_TILE) {
-    // Retain the palette and copy only selected rows. The temporary crop is
-    // shared by the renderers, not written back over the original template.
-    const tile = await decodeIndexed(blob);
-    const [x, y, width, height] = crop;
-    if (x < 0 || y < 0 || x + width > tile.width || y + height > tile.height)
-      throw new Error('Invalid template work area.');
-    const indices = new Uint8Array(width * height);
-    for (let row = 0; row < height; row++) {
-      const start = (y + row) * tile.width + x;
-      indices.set(tile.indices.subarray(start, start + width), row * width);
-    }
-    return encodeIndexed({ width, height, data: tile.data, indices });
+  if(blob.type===INDEXED_TILE){
+    const cropped=cropIndexed(await decodeIndexed(blob),crop,clip);
+    if(cropped)return encodeIndexed(cropped);
   }
-  const bitmap = await decodeChunk(blob, crop);
+  const bitmap = await decodeChunk(blob, crop,clip);
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   try {
     canvas.getContext('2d').drawImage(bitmap, 0, 0);

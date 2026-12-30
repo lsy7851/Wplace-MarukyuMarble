@@ -11,6 +11,7 @@
 
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { areaFields } from '@/utils/areaGeometry.js';
 import { measureArea, workAreaView } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
@@ -133,8 +134,8 @@ export const useTemplateStore = defineStore('template', () => {
     if (!template) throw new Error('This template no longer exists.');
     const saved = template.workArea;
     let workArea = null;
-    if (rect && saved && ['x', 'y', 'width', 'height'].every((key) => rect[key] === saved[key])) {
-      workArea = { ...saved, colorPalette: { ...saved.colorPalette }, enabled: rect.enabled !== false };
+    if (rect && saved && JSON.stringify({...areaFields(rect),enabled:true})===JSON.stringify({...areaFields(saved),enabled:true})) {
+      workArea = { ...JSON.parse(JSON.stringify(saved)), enabled: rect.enabled !== false };
     } else if (rect) {
       workArea = await measureArea(template, rect, (key) => db.loadTile(id, key));
     }

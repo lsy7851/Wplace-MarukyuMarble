@@ -28,7 +28,7 @@ async function loadSample(chunk, { effects, chunks }) {
   // Offscreen progress samples have not been checked for noncentral pixels.
   const kind = shader ? 'mask' : effects ? 'dots' : 'plain';
   const single = chunks.length === 1;
-  const name = `${kind}:${single}:${chunk.id}:${chunk.key}:${chunk.crop?.join(',') ?? ''}`;
+  const name = `${kind}:${single}:${chunk.id}:${chunk.key}:${chunk.crop?.join(',') ?? ''}:${chunk.clip?.revision??0}`;
   let sample = samples.get(name);
   let original;
   if (!sample) {
