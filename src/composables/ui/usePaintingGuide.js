@@ -11,7 +11,6 @@ import {
   screenPlan,
   targetBounds,
 } from '@/utils/paintingBlocks.js';
-import { mapCoords } from '@/workers/reviewPixels.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 
 export function usePaintingGuide() {
@@ -125,14 +124,7 @@ export function usePaintingGuide() {
       throw new Error('Level and straighten the map before using screen guidance.');
     if (!automatic) follow(map);
     else if (map !== guidedMap || visible) return;
-    const highlight =
-      block.count === 1
-        ? locator.highlight(
-            mapCoords(...block.point),
-            block.kind === 'missing' ? 'missing' : 'wrong'
-          )
-        : null;
-    if (!highlight) locator.clear();
+    locator.clear();
     try {
       if (!visible) {
         const target = cameraForBlock(block, view, frame, scale);
@@ -144,9 +136,7 @@ export function usePaintingGuide() {
         else if (map.jumpTo) map.jumpTo({ center: [lng, lat], zoom });
         else map.flyTo({ center: [lng, lat], zoom, duration: 0 });
       }
-      highlight?.started();
     } catch (e) {
-      highlight?.cancel();
       stopFollowing();
       throw e;
     }

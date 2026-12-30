@@ -22,6 +22,13 @@ export function t(message, values) {
   return translate(language.value, message, values);
 }
 
+export function regionSummary({ groups, total }) {
+  if (total === 1) return t('1 region · 1 pixel');
+  const p = total.toLocaleString();
+  if (groups === 1) return t('1 region · {p} pixels', { p });
+  return t('{n} regions · {p} pixels', { n: groups.toLocaleString(), p });
+}
+
 // Palette keys, template names and saved records keep the original data.
 export function matchesColor(name, query) {
   return name.toLowerCase().includes(query) || translate('ko', name).includes(query);

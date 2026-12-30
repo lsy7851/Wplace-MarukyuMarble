@@ -267,9 +267,12 @@ test('an older response cannot replace newer progress and diagnostics at the sam
   await tile(page, 1024, 1024);
   await progress(page, '1 / 2 pixels');
   await page.evaluate(() => window.finishFirst());
-  await page.locator('#bm-button-wrong-pixels').click();
-  const wrong = page.getByRole('dialog', { name: 'Wrong Pixels' });
-  assert.match(await wrong.innerText(), /Pixel 4, 0/);
+  assert.deepEqual(await page.locator('#mm-work-counts dd').allTextContents(), ['1', '0']);
+  const panel = await tab(page, 'Correction');
+  await panel.locator('#mm-review-count').getByText('1 region · 1 pixel').waitFor();
+  await panel.getByRole('button', { name: 'Region list' }).click();
+  const wrong = page.getByRole('dialog', { name: 'Wrong-color regions' });
+  await wrong.getByText('Black', { exact: true }).waitFor();
   assert.match(await page.locator('#bm-mini-tracker').innerText(), /1 \/ 2 pixels/);
 });
 

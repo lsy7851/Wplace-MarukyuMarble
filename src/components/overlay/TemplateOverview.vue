@@ -3,7 +3,6 @@
 import { t } from '@/i18n/index.js';
 import BaseButton from '@/components/common/BaseButton.vue';
 import MiniProgressTracker from '@/components/overlay/MiniProgressTracker.vue';
-import PixelInspection from '@/components/overlay/PixelInspection.vue';
 import TouchPalette from '@/components/overlay/TouchPalette.vue';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 import { useReviewStore } from '@/stores/reviewStore.js';
@@ -44,10 +43,9 @@ async function showConflict() {
   />
   <TouchPalette v-if="!minimized" />
   <div
-    v-if="!minimized && store.enabledTemplates.length"
+    v-if="!minimized && store.enabledTemplates.length && (review.conflicts || store.referenceId)"
     class="grid min-w-0 gap-1.5 text-mm-caption"
   >
-    <PixelInspection />
     <BaseButton
       v-if="review.conflicts"
       compact
@@ -56,7 +54,7 @@ async function showConflict() {
       @click="showConflict"
       >{{ t('{n} conflicts', { n: review.conflicts.toLocaleString() }) }}</BaseButton
     >
-    <label v-if="review.conflicts || store.referenceId" class="grid gap-1"
+    <label class="grid gap-1"
       >{{ t('Resolve overlaps using') }}
       <select
         id="mm-reference"

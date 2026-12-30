@@ -76,7 +76,8 @@ function drawGroup(ctx, rect, group) {
         continue;
       occupied.add(key);
       ctx.beginPath();
-      ctx.arc(a.x, a.y, row === group ? 10 : 6, 0, 2 * Math.PI);
+      const radius = row === group ? 9 : 5;
+      ctx.rect(a.x - radius, a.y - radius, radius * 2, radius * 2);
       ctx.fillStyle = 'rgb(' + keys[row.color] + ')';
       ctx.fill();
       ctx.lineWidth = 4;
@@ -87,7 +88,7 @@ function drawGroup(ctx, rect, group) {
       ctx.stroke();
       const label =
         (tools.current.contrast ? '#' + row.color + ' ' : '') +
-        (row.kind === 'missing' ? '○ ' : '× ') +
+        (row.kind === 'missing' ? '□ ' : '× ') +
         row.count;
       ctx.lineWidth = 3;
       ctx.font = 'bold 12px system-ui';
@@ -131,15 +132,18 @@ function drawGroup(ctx, rect, group) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#122039';
-  ctx.lineWidth = 6;
+  // The interior is punched out below, leaving only half of each stroke.
+  // Keep the outside rim distinct without closing narrow gaps at low zoom.
+  const rim = Math.min(6, Math.max(1.5, cell / 4));
+  ctx.lineWidth = rim * 2;
   ctx.stroke(path);
-  if (group.kind === 'missing') ctx.setLineDash([6, 3]);
+  if (group.kind === 'missing') ctx.setLineDash([9, 4]);
   ctx.strokeStyle = tools.current.contrast
     ? 'white'
     : group.kind === 'missing'
       ? '#8ddaff'
       : '#ffcf63';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = rim * 1.2;
   ctx.stroke(path);
   if (review.dim) {
     ctx.globalCompositeOperation = 'destination-over';
@@ -169,7 +173,7 @@ function drawGroup(ctx, rect, group) {
         j < runs[i + 2] && x + j * dx < rect.width;
         j++
       ) {
-        const label = (group.kind === 'missing' ? '○' : '×') + group.color;
+        const label = (group.kind === 'missing' ? '□' : '×') + group.color;
         ctx.strokeText(label, x + j * dx, y);
         ctx.fillText(label, x + j * dx, y);
       }

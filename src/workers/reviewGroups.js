@@ -3,7 +3,7 @@ import { cellAt, WORLD, WRONG, MISSING, boardName, keys } from '@/workers/review
 
 const wrap = (x) => (x + WORLD) % WORLD;
 const maskFor = (kind) => (kind === 'missing' ? MISSING : WRONG);
-const pageSize = 80;
+export const GROUP_PAGE_SIZE = 80;
 
 // Flood horizontal runs. A single bit per visited cell keeps checkerboards
 // cheap. Only a bounded page of summaries survives the pass.
@@ -138,7 +138,7 @@ export function findGroups(
             : -row.count;
       if (after && compare(row, after) <= 0) continue;
       candidates++;
-      if (rows.length === pageSize && compare(row, rows.at(-1)) >= 0) continue;
+      if (rows.length === GROUP_PAGE_SIZE && compare(row, rows.at(-1)) >= 0) continue;
       let lo = 0,
         hi = rows.length;
       while (lo < hi) {
@@ -147,10 +147,10 @@ export function findGroups(
         else lo = mid + 1;
       }
       rows.splice(lo, 0, row);
-      if (rows.length > pageSize) rows.pop();
+      if (rows.length > GROUP_PAGE_SIZE) rows.pop();
     }
   }
-  return { total, groups, rows, more: candidates > pageSize, skipped, numbers };
+  return { total, groups, rows, more: candidates > GROUP_PAGE_SIZE, skipped, numbers };
 }
 
 // Expand only the chosen component. Horizontal runs retain holes and allow

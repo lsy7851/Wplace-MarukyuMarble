@@ -131,7 +131,14 @@ export const useReviewStore = defineStore('review', () => {
   function fail(e) {
     error.value = e.message || String(e);
   }
-  async function choose(i) {
+  async function choose(i, from) {
+    if (from) {
+      if (from.source !== result.value || !enabled.value || busy.value) return;
+      cursors.length = 0;
+      cursors.push(...from.trail);
+      page.value = cursors.length;
+      result.value = from.data;
+    }
     const stamp = ++selection;
     selected.value = i;
     const row = result.value?.rows[i];
@@ -146,6 +153,24 @@ export const useReviewStore = defineStore('review', () => {
       if (stamp === selection) fail(e);
     }
   }
+  function readPage(after) {
+    return runner.request({ type: 'list', options: { ...options.value, center, after } });
+  }
+  // Browsing the dialog must not move the guide. Commit its cursor only
+  // when a row is chosen, and discard pages from an outdated measurement.
+  function currentPage() {
+    return { source: result.value, data: result.value, trail: cursors.slice() };
+  }
+  async function browse(from, delta) {
+    if (from.source !== result.value || !enabled.value || busy.value) return;
+    const trail = from.trail.slice();
+    if (delta < 0 && trail.length) trail.pop();
+    else if (delta > 0 && from.data.more) trail.push(from.data.rows.at(-1));
+    else return;
+    const data = await readPage(trail.at(-1));
+    if (from.source === result.value && data.rows.length)
+      return { source: from.source, data, trail };
+  }
   async function list(reset = false, initial = 0) {
     if (!enabled.value || disposed) return;
     if (reset) {
@@ -156,10 +181,7 @@ export const useReviewStore = defineStore('review', () => {
     const stamp = ++listing;
     const keep = reset ? null : (detail.value ?? resume?.row);
     try {
-      const res = await runner.request({
-        type: 'list',
-        options: { ...options.value, center, after: cursors.at(-1) },
-      });
+      const res = await readPage(cursors.at(-1));
       if (stamp !== listing) return;
       const pageChanged = resume && resume.groups !== res.groups;
       resume = undefined;
@@ -415,6 +437,8 @@ export const useReviewStore = defineStore('review', () => {
     page,
     step,
     choose,
+    currentPage,
+    browse,
     list,
     snapshots,
     scope,

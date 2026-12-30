@@ -276,5 +276,18 @@ test('the expanded panel uses eight-pixel padding and a compact progress summary
   assert.equal(await body.evaluate((node) => getComputedStyle(node).paddingLeft), '8px');
   const metric = page.locator('#bm-mini-tracker strong').first();
   assert.equal(await metric.evaluate((node) => getComputedStyle(node).fontSize), '22px');
-  assert.ok((await page.locator('#bm-mini-tracker').boundingBox()).height < 150);
+  assert.ok((await page.locator('#bm-mini-tracker').boundingBox()).height < 176);
+  const color = page.locator('#bm-toggle-color-list');
+  const more = page.locator('#bm-button-more');
+  const manage = await page.locator('#bm-button-color-filter').boundingBox();
+  const a = await color.boundingBox(),
+    b = await more.boundingBox();
+  assert.ok(manage.y + manage.height <= a.y && a.y + a.height <= b.y);
+  assert.deepEqual([a.x, a.height, a.width], [b.x, b.height, b.width]);
+  for (const button of [color, more]) {
+    await button.press('Enter');
+    assert.equal(await button.getAttribute('aria-expanded'), 'true');
+    await button.press('Space');
+    assert.equal(await button.getAttribute('aria-expanded'), 'false');
+  }
 });

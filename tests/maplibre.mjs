@@ -985,7 +985,7 @@ test('guided correction follows the expanded and raised palette while leaving th
   const tabPanel = await tab(page, 'Correction');
   const outline = page.locator('#mm-review-outline');
   await outline.waitFor();
-  await tabPanel.getByText('Group settings').click();
+  await tabPanel.getByText('Correction settings').click();
   await tabPanel.getByLabel('Dim surrounding artwork').check();
   await tabPanel.locator('#mm-practice').click();
   await page.getByLabel('Cell size').selectOption('40');
@@ -1287,57 +1287,44 @@ testBoth(
   }
 );
 
-test('pixel locator follows the zoom and clears every corner on a narrow map at maximum zoom', async (t) => {
-  const page = await extension(t);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+test('Correction fits and outlines a single group without a circle, including at maximum zoom', async (t) => {
+  const page = await extension(t, {width: 390, height: 780});
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockTiles(page, await png(page, 1000, 1000, null));
   await installMap(page, 'canvas');
   await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 20, 20]);
   await page.locator('#bm-mini-tracker').getByText('1 left', { exact: true }).waitFor();
+  const panel = await tab(page, 'Correction');
+  await panel.locator('#mm-review-missing').click();
+  await panel.getByText('1 region · 1 pixel').waitFor();
   await page.getByRole('button', { name: 'Minimize Marukyu Marble' }).click();
-  const center = tileToLatLng(1024, 1024, 20.5, 20.5);
-  await page.evaluate((center) => {
+  await page.evaluate(() => {
     const map = window.mmmap;
-    map.getContainer().style.cssText = 'width:320px;height:520px';
+    map.getContainer().style.cssText = 'width:100vw;height:100vh';
     map.resize();
     map.setMaxZoom(19.5);
-    const start = map.getZoom();
-    const root = document.querySelector('marukyu-marble-ui').shadowRoot;
-    window.trackedDuringZoom = false;
-    map.on('move', () => {
-      if (map.getZoom() <= start || map.getZoom() >= map.getMaxZoom()) return;
-      // Sample after Vue has applied the map event to the marker.
-      requestAnimationFrame(() => {
-        const box = root.querySelector('#bm-pixel-locator')?.getBoundingClientRect();
-        const p = map.project(center);
-        if (
-          box &&
-          map.isMoving() &&
-          Math.hypot(box.x + box.width / 2 - p.x, box.y + box.height / 2 - p.y) < 1
-        )
-          window.trackedDuringZoom = true;
-      });
-    });
-  }, center);
-  await page.locator('#bm-button-missing-pixels').click();
-  await page.getByRole('dialog').getByTitle('Go to pixel 20, 20').click();
-  await page.waitForFunction(() => {
-    const map = window.mmmap;
-    return !map.isMoving() && Math.abs(map.getZoom() - map.getMaxZoom()) < 1e-6;
   });
-  assert.ok(await page.evaluate(() => window.trackedDuringZoom));
-  const corners = [20, 21].flatMap((x) => [20, 21].map((y) => tileToLatLng(1024, 1024, x, y)));
-  const gaps = await page.locator('#bm-pixel-locator').evaluate((ring, corners) => {
-    const box = ring.getBoundingClientRect();
-    const innerRadius = box.width / 2 - parseFloat(getComputedStyle(ring).borderWidth) - 3;
-    return corners.map((corner) => {
-      const point = window.mmmap.project(corner);
-      return (
-        innerRadius - Math.hypot(point.x - box.x - box.width / 2, point.y - box.y - box.height / 2)
-      );
-    });
-  }, corners);
-  for (const gap of gaps) assert.ok(Math.abs(gap - 6) < 0.5, JSON.stringify(gaps));
+  await page.getByRole('button', { name: 'Region list' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Black/ }).click();
+  await page.waitForFunction(() => !window.mmmap.isMoving() && window.mmmap.getZoom() > 16);
+  const center = tileToLatLng(1024, 1024, 20.5, 20.5);
+  const west = tileToLatLng(1024, 1024, 20, 20.5);
+  async function outlined() {
+    await page.waitForFunction(({ center, west }) => {
+      const map = window.mmmap;
+      const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+      const canvas = root.querySelector('#mm-review-outline');
+      if (!canvas) return false;
+      const p = map.project(center), edge = map.project(west);
+      const ctx = canvas.getContext('2d');
+      const alpha = (x, y) => ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data[3];
+      return alpha(p.x, p.y) < 55 && alpha(edge.x - 4, edge.y) > 200;
+    }, { center, west });
+    assert.equal(await page.locator('#bm-pixel-locator').count(), 0);
+  }
+  await outlined();
+  await page.evaluate(center => window.mmmap.jumpTo({center, zoom: 19.5}) && true, center);
+  await outlined();
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });

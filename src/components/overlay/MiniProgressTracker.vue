@@ -10,28 +10,24 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { t } from '@/i18n/index.js';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import OverlayVisibility from '@/components/overlay/OverlayVisibility.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import MarbleIcon from '@/components/common/MarbleIcon.vue';
 import ProgressBar from '@/components/common/ProgressBar.vue';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
-import { useStatusStore } from '@/stores/statusStore.js';
 import { useColorFilterStore } from '@/stores/colorFilterStore.js';
 import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
-import { useNavigation } from '@/composables/ui/useNavigation.js';
 
 defineProps({ minimized: Boolean, correction: Boolean });
 defineEmits(['templates', 'colors']);
 const settings = useSettingsStore();
 const templates = useTemplateStore();
-const status = useStatusStore();
 const preferences = useColorFilterStore();
 const { focused, tracked } = useDisplayedTemplates();
 const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
-const { viewTemplates } = useNavigation();
 const count = computed(() => templates.enabledTemplates.length);
 const title = computed(() =>
   tracked.value.length === 1
@@ -41,18 +37,6 @@ const title = computed(() =>
 const preview = computed(() => tracked.value.length === 1 && tracked.value[0].thumbnail);
 const scoped = computed(() => tracked.value.some((template) => template.workArea?.enabled));
 const complete = computed(() => progress.value.totalRequired > 0 && !progress.value.remaining);
-const moving = ref(false);
-
-async function showAll() {
-  moving.value = true;
-  try {
-    await viewTemplates(templates.enabledTemplates);
-  } catch (error) {
-    status.handleDisplayError(error.message);
-  } finally {
-    moving.value = false;
-  }
-}
 </script>
 
 <template>
@@ -150,14 +134,6 @@ async function showAll() {
             >
           </p>
         </div>
-        <BaseButton
-          v-if="focused && count > 1"
-          compact
-          variant="secondary"
-          :disabled="moving"
-          @click="showAll"
-          >{{ t('View all') }}</BaseButton
-        >
         <OverlayVisibility />
       </div>
       <template v-if="settings.miniTrackerEnabled">
@@ -188,6 +164,25 @@ async function showAll() {
               :percentage="progress.percentage"
               :label="t('{name} progress', { name: title })"
             />
+            <dl
+              v-if="!correction"
+              id="mm-work-counts"
+              class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-mm-caption"
+            >
+              <div class="flex items-center gap-1">
+                <dt class="flex items-center gap-1 text-mm-secondary">
+                  <MarbleIcon name="error" :class="{ 'text-mm-error': progress.foundWrong }" />
+                  {{ t('Wrong') }}
+                </dt>
+                <dd class="font-semibold">{{ formatNumber(progress.foundWrong) }}</dd>
+              </div>
+              <div class="flex items-center gap-1">
+                <dt class="flex items-center gap-1 text-mm-secondary">
+                  <MarbleIcon name="blank" />{{ t('Missing') }}
+                </dt>
+                <dd class="font-semibold">{{ formatNumber(progress.foundMissing) }}</dd>
+              </div>
+            </dl>
             <p
               v-if="progress.totalObserved < progress.totalRequired"
               class="mm-caption flex items-center gap-1.5"

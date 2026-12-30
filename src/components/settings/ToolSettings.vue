@@ -21,7 +21,7 @@ const bindings = {
   highlight: 'Hold to isolate a color',
   overlay: 'Toggle templates',
   correction: 'Switch between Work and Correction',
-  nextGroup: 'Next group',
+  nextGroup: 'Next correction region',
   nextScreen: 'Next screen',
   quick: 'Touch palette',
 };

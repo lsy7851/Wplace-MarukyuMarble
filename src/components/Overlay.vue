@@ -25,7 +25,6 @@ import { useToolStore } from '@/stores/toolStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import ActionButtons from '@/components/overlay/ActionButtons.vue';
 import SettingsModal from '@/components/modals/SettingsModal.vue';
-import PixelLocationsModal from '@/components/modals/PixelLocationsModal.vue';
 import ColorFilterModal from '@/components/modals/ColorFilterModal.vue';
 import CompactColorList from '@/components/modals/CompactColorList.vue';
 import { useTemplateStore } from '@/stores/templateStore.js';
@@ -42,16 +41,8 @@ const showColors = ref(false);
 const pinned = ref(false);
 const narrowScreen = useMediaQuery('(max-width: 480px)');
 const minimized = ref(false);
-const correctionVisible = computed(() => active.value === 'Correction' && !minimized.value);
+const correctionVisible = computed(() => active.value === 'Correction');
 const showSettingsModal = ref(false);
-const showLocations = ref(false);
-const pixelKind = ref('wrong');
-
-function openPixelLocations(kind) {
-  pixelKind.value = kind;
-  showLocations.value = true;
-}
-
 const settingsStore = useSettingsStore();
 const templates = useTemplateStore();
 const topBar = useTemplateRef('topBar');
@@ -147,7 +138,7 @@ async function switchTab(tab) {
         <IconButton icon="cross" :title="t('Dismiss error')" @click="status.clearError()" />
       </div>
       <section
-        v-show="active === 'Work' || minimized"
+        v-show="active === 'Work' || (minimized && !correctionVisible)"
         id="bm-pane-Work"
         :role="minimized ? undefined : 'tabpanel'"
         aria-labelledby="bm-tab-Work"
@@ -164,23 +155,24 @@ async function switchTab(tab) {
           :minimized="minimized"
           :pinned="pinned"
           @pin="pinned = !pinned"
-          @open-pixels="openPixelLocations"
           @colors="showColors = true"
         />
       </section>
       <section
         v-show="correctionVisible"
         id="bm-pane-Correction"
-        role="tabpanel"
+        :role="minimized ? undefined : 'tabpanel'"
         aria-labelledby="bm-tab-Correction"
-        class="flex flex-col gap-2"
+        class="flex flex-col"
+        :class="minimized ? 'items-center gap-1' : 'gap-2'"
       >
         <TemplateOverview
           v-if="correctionVisible"
+          :minimized="minimized"
           @templates="switchTab('Templates')"
           @colors="showColors = true"
         />
-        <ReviewPanel />
+        <ReviewPanel :minimized="minimized" />
       </section>
       <section
         v-show="!minimized && active === 'Templates'"
@@ -213,9 +205,4 @@ async function switchTab(tab) {
   />
   <CompactColorList v-model="pinned" />
   <SettingsModal v-model="showSettingsModal" :mobile-mode="settingsStore.mobileMode" />
-  <PixelLocationsModal
-    v-model="showLocations"
-    :kind="pixelKind"
-    :mobile-mode="settingsStore.mobileMode"
-  />
 </template>

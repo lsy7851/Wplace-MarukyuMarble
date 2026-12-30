@@ -48,15 +48,15 @@ async function projectBehindHeader(page) {
   });
 }
 
-test('correction shading and the pixel locator stay behind the expanded and minimized workspace', async (t) => {
+test('group outlines and shading stay behind the expanded and minimized workspace', async (t) => {
   const page = await mapped(t);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockTiles(page, await png(page, 1000, 1000, 'white'));
   await upload(page, await png(page, 2, 1, 'black'), pos);
   await read(page);
   const panel = await tab(page, 'Correction');
-  await count(page, '1 groups · 2 pixels');
-  await panel.getByText('Group settings').click();
+  await count(page, '1 region · 2 pixels');
+  await panel.getByText('Correction settings').click();
   const dim = panel.getByLabel('Dim surrounding artwork');
   const setDim = async (value) => {
     await dim.setChecked(value);
@@ -86,12 +86,9 @@ test('correction shading and the pixel locator stay behind the expanded and mini
 
   // Move the target behind the logo without moving the floating panel.
   await projectBehindHeader(page);
-  await panel.getByRole('button', { name: 'Next pixel' }).click();
-  const ring = page.locator('#bm-pixel-locator');
-  await ring.waitFor();
-  const box = await ring.boundingBox();
-  assert.ok(box.x < 120 && box.y < 40 && box.x + box.width > 120 && box.y + box.height > 40);
-  assert.ok((await header()).equals(plain), 'a marker underneath the title stays hidden');
+  await panel.getByRole('button', { name: 'Show region' }).click();
+  assert.equal(await page.locator('#bm-pixel-locator').count(), 0);
+  assert.ok((await header()).equals(plain), 'a group underneath the title stays hidden');
   await collapse();
   assert.ok((await header()).equals(logo), 'the minimized logo stays clear too');
   await expand();
@@ -138,7 +135,7 @@ test('corrections split after repainting, screen navigation reuses the view and 
   await upload(page, await png(page, 5, 1, 'black'), pos);
   await read(page);
   await tab(page, 'Correction');
-  await count(page, '1 groups · 5 pixels');
+  await count(page, '1 region · 5 pixels');
   await page.locator('#mm-review-outline').waitFor();
   assert.equal(await page.locator('#bm-pane-Work #mm-review').count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Manage colors' }).count(), 0);
@@ -156,18 +153,18 @@ test('corrections split after repainting, screen navigation reuses the view and 
   await comparison.getByText('5 compared · 0 changed').waitFor();
   board = await png(page, 1000, 1000, 'white', [[2, 0, 'black']]);
   await read(page);
-  await count(page, '2 groups · 4 pixels');
+  await count(page, '2 regions · 4 pixels');
   await comparison.getByText('5 compared · 1 changed · 1 fixed · 0 lost').waitFor();
   await page.locator('#mm-next-group').click();
   await page.locator('#mm-review').getByText('2 / 2', { exact: true }).waitFor();
   const work = await tab(page, 'Work');
-  await work.getByText('Pixel eyedropper').waitFor();
+  assert.equal(await work.locator('#mm-pixel-inspection, #mm-check-draft').count(), 0);
   await work.getByRole('button', { name: 'Manage colors' }).waitFor();
   await page.locator('#mm-review-outline').waitFor({ state: 'detached' });
   assert.equal(await page.locator('#mm-review-toggle').count(), 0);
   const correction = await tab(page, 'Correction');
   await correction.getByText('2 / 2', { exact: true }).waitFor();
-  await correction.getByText('Group settings').click();
+  await correction.getByText('Correction settings').click();
   await page.locator('#mm-practice').click();
   await page.locator('#mm-practice-grid').waitFor();
   await page.getByLabel('Input device').selectOption('touch');
@@ -187,9 +184,29 @@ test('returning to Correction resumes the second page unless the board has chang
   const correction = await tab(page, 'Correction');
   const position = (text) => correction.getByText(text, { exact: true }).waitFor();
   await position('1 / 82');
-  await correction.getByRole('button', { name: 'Previous group' }).click();
+  const browse = correction.getByRole('button', { name: 'Region list' });
+  const dialog = page.getByRole('dialog', { name: 'Wrong-color regions' });
+  await browse.click();
+  assert.equal(await dialog.getByRole('button', { name: /Black/ }).count(), 80);
+  assert.match(
+    await dialog.getByRole('button', { name: /Black/ }).first().innerText(),
+    /1 pixel\b/
+  );
+  await dialog.getByRole('button', { name: 'Next page' }).click();
+  await dialog.getByText('81–82 / 82').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await position('1 / 82');
+  await browse.click();
+  await dialog.getByRole('button', { name: 'Next page' }).click();
+  await dialog.getByText('#82', { exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await position('82 / 82');
+  await correction.getByRole('button', { name: 'Next region' }).click();
+  await position('1 / 82');
+  await correction.getByRole('button', { name: 'Previous region' }).click();
   await position('80 / 82');
-  await correction.getByRole('button', { name: 'Next group' }).click();
+  await correction.getByRole('button', { name: 'Next region' }).click();
   await position('81 / 82');
   await tab(page, 'Work');
   await tab(page, 'Correction');
@@ -199,6 +216,7 @@ test('returning to Correction resumes the second page unless the board has chang
   await read(page);
   await tab(page, 'Correction');
   await position('1 / 1');
+  await count(page, '1 region · 1 pixel');
 });
 
 test('changing the active templates clears the previous group and unavailable history filter', async (t) => {
@@ -208,7 +226,7 @@ test('changing the active templates clears the previous group and unavailable hi
   await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 10, 0], 'East.png');
   await read(page);
   const correction = await tab(page, 'Correction');
-  await count(page, '3 groups · 5 pixels');
+  await count(page, '3 regions · 5 pixels');
   await correction.locator('#mm-next-group').click();
   await correction.getByText('2 / 3', { exact: true }).waitFor();
   const templates = await tab(page, 'Templates');
@@ -221,10 +239,10 @@ test('changing the active templates clears the previous group and unavailable hi
   await correction.locator('#mm-review-save').click();
   const lost = correction.getByRole('button', { name: /^Lost/ });
   await lost.click();
-  await count(page, '0 groups · 0 pixels');
+  await count(page, '0 regions · 0 pixels');
   await tab(page, 'Places');
   await tab(page, 'Correction');
-  await count(page, '2 groups · 4 pixels');
+  await count(page, '2 regions · 4 pixels');
   assert.equal(await lost.count(), 0);
   assert.equal(await correction.locator('#mm-review-wrong').getAttribute('aria-pressed'), 'true');
 });
@@ -238,12 +256,12 @@ test('equal targets count once, conflicts wait for a reference and never enter t
   await tab(page, 'Correction');
   await page.getByText('1 conflicts').waitFor();
   assert.equal(await page.locator('#mm-reference').count(), 1);
-  await count(page, '2 groups · 2 pixels');
+  await count(page, '2 regions · 2 pixels');
   await page.locator('#bm-mini-tracker').getByText('0 / 2 pixels').waitFor();
   await page.locator('#mm-reference').selectOption({ label: 'A' });
-  await count(page, '1 groups · 3 pixels');
+  await count(page, '1 region · 3 pixels');
   await page.locator('#mm-reference').selectOption({ label: 'B' });
-  await count(page, '2 groups · 2 pixels');
+  await count(page, '2 regions · 2 pixels');
   await page.locator('#bm-mini-tracker').getByText('1 / 3 pixels').waitFor();
   const work = await tab(page, 'Work');
   await work.locator('#mm-reference').waitFor();
@@ -267,7 +285,10 @@ test('a reference drawn on observed pixels starts hidden and issues no map reque
   await page.mouse.move(523, 303);
   await page.mouse.down();
   await page.mouse.move(110, 20, { steps: 3 });
-  assert.ok((await headerPixels(page)).equals(header), 'the selection rectangle stays behind the panel');
+  assert.ok(
+    (await headerPixels(page)).equals(header),
+    'the selection rectangle stays behind the panel'
+  );
   await page.mouse.move(588, 345, { steps: 3 });
   await page.mouse.up();
   await page.locator('#mm-reference-save').click();
@@ -282,7 +303,7 @@ test('inspect the original tile and check an opaque preview without writing to i
   await upload(page, await png(page, 2, 1, 'black'), pos);
   await read(page);
   await tab(page, 'Correction');
-  await count(page, '1 groups · 2 pixels');
+  await count(page, '1 region · 2 pixels');
   await page.route('**/pixel/**', (route) =>
     route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: {} })
   );
@@ -323,10 +344,13 @@ test('inspect the original tile and check an opaque preview without writing to i
     .getByText(/Black · 0,0,0/)
     .first()
     .waitFor();
+  await panel.locator('summary').click();
+  const check = page.locator('#mm-draft-check');
+  await check.locator('summary').click();
   await page.locator('#mm-check-draft').click();
-  await panel.getByText('Checked 3 pixels').waitFor();
-  await panel.getByText('Wrong color · 1', { exact: true }).waitFor();
-  await panel.getByText('Outside the selection · 1', { exact: true }).waitFor();
+  await check.getByText('Checked 3 pixels').waitFor();
+  await check.getByText('Wrong color · 1', { exact: true }).waitFor();
+  await check.getByText('Outside the selection · 1', { exact: true }).waitFor();
   assert.deepEqual(
     await page.evaluate(() => [
       ...window.mmmap
@@ -352,5 +376,5 @@ test('correction still works when a host denies new blob workers', async (t) => 
     document.head.appendChild(meta);
   });
   await tab(page, 'Correction');
-  await count(page, '1 groups · 2 pixels');
+  await count(page, '1 region · 2 pixels');
 });
