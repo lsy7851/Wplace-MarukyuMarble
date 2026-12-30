@@ -74,7 +74,8 @@ export function mergeTemplates(local, shared, baseline = [], restoreDeletes = fa
 }
 
 export async function fingerprint(text) {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const source = typeof text === 'string' ? new TextEncoder().encode(text) : text;
+  const bytes = await crypto.subtle.digest('SHA-256', source);
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
 }
 
