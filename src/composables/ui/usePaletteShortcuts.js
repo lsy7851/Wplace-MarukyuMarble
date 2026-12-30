@@ -55,6 +55,7 @@ export function usePaletteShortcuts() {
       const target = event.composedPath()[0];
       if (
         target?.isContentEditable ||
+        target?.closest?.('#mm-area-editor') ||
         target?.matches?.('input, textarea, select, [role="textbox"]')
       )
         return;

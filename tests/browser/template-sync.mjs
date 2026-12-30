@@ -151,6 +151,7 @@ test('a named subtraction follows a move across tile edges and syncs to a fresh 
   const open = panel.getByRole('button', { name: 'Work area for fixture' });
   await open.click();
   const area = page.getByRole('dialog', { name: 'Work area', exact: true });
+  await area.getByText('Name and assignee').click();
   await area.getByLabel('Area name').fill('Art');
   await area.getByRole('button', { name: 'Add area' }).click();
   await area.getByLabel('Area name').fill('Leave blank');
@@ -191,6 +192,7 @@ test('a named subtraction follows a move across tile edges and syncs to a fresh 
   );
   await open.click();
   await area.getByRole('button', { name: /Leave blank/ }).click();
+  await area.getByText('Name and assignee').click();
   assert.equal(await area.getByLabel('Assignee (optional)').inputValue(), 'Blue');
   assert.ok(await area.getByLabel('Subtract').isChecked());
 });

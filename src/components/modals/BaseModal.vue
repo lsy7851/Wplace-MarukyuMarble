@@ -50,6 +50,7 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  wide: Boolean,
 });
 
 const emit = defineEmits(['update:modelValue', 'close']);
@@ -67,7 +68,7 @@ function close() {
   <ModalPanel
     :open="modelValue"
     :aria-label="title"
-    :class="mobileMode ? 'w-mm-detail' : 'w-mm-dialog'"
+    :class="wide ? 'w-[804px]' : mobileMode ? 'w-mm-detail' : 'w-mm-dialog'"
     class="mm-panel"
     @escape="closeOnEsc && close()"
   >
@@ -85,7 +86,7 @@ function close() {
     </div>
     <div
       class="mm-scrollbar min-h-0 overflow-y-auto overscroll-contain p-2.5"
-      :class="mobileMode ? 'max-h-[60dvh]' : 'max-h-[70dvh]'"
+      :class="wide ? 'max-[400px]:p-1.5' : mobileMode ? 'max-h-[60dvh]' : 'max-h-[70dvh]'"
     >
       <slot />
     </div>

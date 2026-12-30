@@ -9,6 +9,7 @@ import { extension, mockTiles, png, upload } from './extension.mjs';
 import { applyRendering } from './canvas-map.mjs';
 import { trackProgressWorker } from './progress-worker.mjs';
 import { tileToLatLng } from '../src/utils/coordinates.js';
+import { paintPanel } from './wplace-palettes.mjs';
 
 const dist = process.env.MAPLIBRE_DIST;
 if (!dist) throw new Error('Set MAPLIBRE_DIST to the local MapLibre GL JS dist directory.');
@@ -966,6 +967,57 @@ test('a rejected crosshair layer keeps visible arms on cropped canvas sources', 
   assert.ok(sizes.every(([w, h]) => w <= 18 && h <= 18));
   await page.locator('#bm-color-list').getByRole('checkbox').uncheck();
   await page.waitForFunction(() => window.canvasIds().length === 1);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+test('work area captures only the unobstructed MapLibre pixels and uses the same screen size as Correction', async (t) => {
+  const page = await extension(t, {
+    html: paintPanel('pixel') + '<style>.fixture-pixel{height:158px}</style>',
+  });
+  let requests = 0;
+  const board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => {
+    requests++;
+    return board;
+  });
+  await installMap(page, 'canvas');
+  // This 400 × 240 image covers the complete 1200 × 720 canvas at 3 CSS px per cell.
+  await upload(page, await png(page, 400, 240, 'black'), [1023, 1023, 800, 880]);
+  const templates = await tab(page, 'Templates');
+  await page.locator('#bm-button-move').waitFor();
+  const panel = await page.locator('#bm-overlay').boundingBox();
+  const dock = await page.locator('.fixture-pixel').boundingBox();
+  const progress = page.locator('#bm-top-progress-bar');
+  const bar = (await progress.isVisible()) ? await progress.boundingBox() : null;
+  const left = panel.x + panel.width,
+    top = bar ? bar.y + bar.height : 0;
+  const edge = (px) => Math.max(0, Math.ceil(px / 3 - 0.5));
+  const camera = () => page.evaluate(() => [window.mmmap.getCenter(), window.mmmap.getZoom()]);
+  const start = await camera();
+  const initial = requests;
+  await templates.getByRole('button', { name: 'Work area for fixture' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Work area', exact: true });
+  await dialog.getByText('Refine edges').click();
+  assert.deepEqual(
+    await dialog
+      .getByRole('spinbutton')
+      .evaluateAll((fields) => fields.map((f) => f.valueAsNumber)),
+    [edge(left), edge(top), 400 - edge(left), edge(dock.y) - edge(top)]
+  );
+  await dialog.getByRole('button', { name: 'Blocks', exact: true }).click();
+  const picker = dialog.getByLabel('Block size');
+  await picker.selectOption('screen');
+  const cols = Math.floor((1200 - left) / 24) - 2;
+  const rows = Math.min(cols, Math.floor((dock.y - top) / 24) - 2);
+  assert.equal(
+    await picker.locator('option:checked').innerText(),
+    'One screen · ' + cols + ' × ' + rows
+  );
+  await dialog.getByText('Cancel').click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(await camera(), start);
+  assert.equal(requests, initial);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
