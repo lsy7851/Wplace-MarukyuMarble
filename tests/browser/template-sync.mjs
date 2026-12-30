@@ -142,3 +142,55 @@ test('shared files are opt-in, detect stale writes, and restore a deleted templa
     2
   );
 });
+
+test('a named subtraction follows a move across tile edges and syncs to a fresh site database', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await upload(page, await png(page, 4, 1, 'black'), [123, 124, 998, 0]);
+  const panel = await tab(page, 'Templates');
+  const open = panel.getByRole('button', { name: 'Work area for fixture' });
+  await open.click();
+  const area = page.getByRole('dialog', { name: 'Work area', exact: true });
+  await area.getByLabel('Area name').fill('Art');
+  await area.getByRole('button', { name: 'Add area' }).click();
+  await area.getByLabel('Area name').fill('Leave blank');
+  await area.getByLabel('Assignee (optional)').fill('Blue');
+  await area.getByLabel('Subtract').check();
+  await area.getByLabel('Width').fill('1');
+  await area.getByLabel('Left').fill('1');
+  await area.getByText('Use area').click();
+  await area.waitFor({ state: 'hidden' });
+  await panel.getByRole('button', { name: 'Options for fixture' }).click();
+  await page.getByRole('dialog').getByText('Position', { exact: true }).click();
+  await page.getByRole('button', { name: 'Move right' }).click();
+  await page.locator('#mm-save-position').click();
+  await page.locator('#mm-save-position').waitFor({ state: 'hidden' });
+  await apply(await openSync(page));
+  await anotherDevice(page);
+  await apply(await openSync(page));
+  const black = [0, 0, 0, 255],
+    empty = [0, 0, 0, 0];
+  assert.deepEqual(
+    (
+      await tile(page, 123, 124, [
+        [2995, 1],
+        [2998, 1],
+      ])
+    ).samples,
+    [empty, black]
+  );
+  assert.deepEqual(
+    (
+      await tile(page, 124, 124, [
+        [1, 1],
+        [4, 1],
+        [7, 1],
+      ])
+    ).samples,
+    [empty, black, black]
+  );
+  await open.click();
+  await area.getByRole('button', { name: /Leave blank/ }).click();
+  assert.equal(await area.getByLabel('Assignee (optional)').inputValue(), 'Blue');
+  assert.ok(await area.getByLabel('Subtract').isChecked());
+});

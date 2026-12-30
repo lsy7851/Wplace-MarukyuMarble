@@ -115,14 +115,14 @@ test('invalid backups are ignored and a local edit prevents accidental import', 
     localStorage.bmNavigationMethod = 'broken';
   });
   const dialog = await open(page);
-  assert.equal(await dialog.locator('summary').count(), 0);
+  assert.equal(await dialog.getByText('Skirk Marble settings', { exact: true }).count(), 0);
   await dialog.getByText('Cancel', { exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
   await page.evaluate(() => {
     localStorage.bmCrosshairBorder = 'true';
   });
   await open(page);
-  await dialog.locator('summary').click();
+  await dialog.getByText('Skirk Marble settings', { exact: true }).click();
   await dialog.locator('#bm-crosshair-size').check();
   const copy = dialog.getByRole('button', { name: 'Import Skirk settings (1)' });
   assert.ok(await copy.isDisabled());
@@ -157,7 +157,7 @@ test('a failed import leaves existing and original preferences available for ret
     };
   });
   const dialog = await open(page);
-  await dialog.locator('summary').click();
+  await dialog.getByText('Skirk Marble settings', { exact: true }).click();
   const copy = dialog.getByRole('button', { name: 'Import Skirk settings (2)' });
   page.on('dialog', (d) => d.accept());
   await copy.click();

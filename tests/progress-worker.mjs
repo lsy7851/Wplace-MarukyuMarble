@@ -54,17 +54,3 @@ export function trackProgressWorker() {
     }
   };
 }
-
-export async function trackTemplateDecodes(page) {
-  const [worker] = page.workers();
-  await worker.evaluate(() => {
-    const decode = self.createImageBitmap.bind(self);
-    self.widths = [];
-    self.createImageBitmap = async (...args) => {
-      const image = await decode(...args);
-      self.widths.push(image.width);
-      return image;
-    };
-  });
-  return worker;
-}
