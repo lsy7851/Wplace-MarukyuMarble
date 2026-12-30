@@ -99,7 +99,7 @@ test('overlaps, hidden colors, wrong and missing crosshairs and error priorities
   await page.locator('#bm-button-color-filter').click();
   await page.locator('[id="enhanced-0,0,0"]').check();
   const white = page.getByRole('button', { name: 'Show White', exact: true });
-  await white.getByText('On hold due to overlap').waitFor();
+  await white.locator('..').getByText('On hold due to overlap').waitFor();
   await white.click();
   const width = 39,
     height = 21;

@@ -24,10 +24,6 @@ defineProps({
     type: Object,
     required: true,
   },
-  listView: {
-    type: Boolean,
-    default: false,
-  },
 });
 
 // Emits
@@ -35,10 +31,7 @@ const emit = defineEmits(['toggle-enabled', 'toggle-enhanced', 'toggle-excluded'
 </script>
 
 <template>
-  <div
-    class="flex flex-wrap items-center gap-1 py-2"
-    :class="listView ? 'px-1' : 'rounded-mm-medium border border-mm-line px-2'"
-  >
+  <div class="flex flex-wrap items-center gap-1 rounded-mm-medium border border-mm-line p-2">
     <button
       type="button"
       :aria-label="t('Show {color}', { color: t(color.colorInfo.name) })"
@@ -88,7 +81,7 @@ const emit = defineEmits(['toggle-enabled', 'toggle-enhanced', 'toggle-excluded'
     </div>
     <div class="flex w-full flex-wrap items-center justify-between gap-1 px-1 text-mm-caption">
       <Checkbox
-        :id="(listView ? 'list-enhanced-' : 'enhanced-') + color.colorKey"
+        :id="'enhanced-' + color.colorKey"
         :input-label="t('Enhance {color}', { color: t(color.colorInfo.name) })"
         :checked="color.isEnhanced"
         :indeterminate="color.mixedEnhancement"

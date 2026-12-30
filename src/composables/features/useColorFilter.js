@@ -12,7 +12,7 @@
 import { t, matchesColor } from '@/i18n/index.js';
 import { computed } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
-import { paintColors, getColorKey, findColorByKey } from '@/utils/colorPalette.js';
+import { paintColors, getColorKey, getHexColor, findColorByKey } from '@/utils/colorPalette.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
@@ -30,7 +30,11 @@ const fields = {
 // Keep search and ordering local to the menu, full filter and compact list.
 export function filterColors(colors, query, sort) {
   const text = query.trim().toLowerCase();
-  const matches = colors.filter((color) => matchesColor(color.colorInfo.name, text));
+  const matches = colors.filter(({ colorInfo }) =>
+    text.startsWith('#')
+      ? getHexColor(colorInfo.rgb).startsWith(text)
+      : matchesColor(colorInfo.name, text)
+  );
   if (sort === 'enhanced') return matches.filter((color) => color.isEnhanced);
   if (sort === 'premium') {
     return matches.sort(
@@ -121,12 +125,15 @@ export const useColorFilter = createSharedComposable(() => {
     if (color) return setColorsEnabled([color], color.isDisabled);
   }
 
-  function toggleColorEnhanced(key) {
+  function toggleColorEnhanced(key, reveal = false) {
     const active = colorData.value.find((entry) => entry.colorKey === key)?.isEnhanced;
     return saveFilters(
-      ({ enhancedColors }) => {
+      ({ disabledColors, enhancedColors }) => {
         if (active) enhancedColors.delete(key);
-        else enhancedColors.add(key);
+        else {
+          if (reveal) disabledColors.delete(key);
+          enhancedColors.add(key);
+        }
       },
       (active ? 'Disabled' : 'Enabled') + ' crosshairs for ' + findColorByKey(key)?.name
     );

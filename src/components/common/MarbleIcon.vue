@@ -12,6 +12,8 @@ const paths = {
   pointer: 'M5 3l14 10-7 1.4L8 21zM13 15l4 6',
   check: 'M4 12.5 9.2 18 20 6',
   checked: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l2.7 2.8L16 9',
+  excluded: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12h8',
+  solo: 'M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   minus: 'M4 12h16',
   undo: 'M9 5 3 11l6 6M4 11h10a6 6 0 0 1 6 6v2',
   redo: 'm15 5 6 6-6 6m5-6H10a6 6 0 0 0-6 6v2',

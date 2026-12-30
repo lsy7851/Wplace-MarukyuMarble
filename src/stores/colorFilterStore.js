@@ -18,7 +18,7 @@ import { FILTER_KEYS as keys } from './settings/storageKeys.js';
 function defaults() {
   return {
     excludedColors: [],
-    viewMode: 'grid',
+    viewMode: 'list',
     sortMode: 'default',
     compactCollapsed: false,
     includeWrongPixels: false,

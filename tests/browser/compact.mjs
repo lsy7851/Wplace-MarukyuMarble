@@ -16,6 +16,8 @@ test('the compact list stays independent, synchronizes with the grid and restore
     await compact.waitFor();
   };
   await open();
+  await panel.getByTitle('Switch to Grid view').click();
+  await panel.getByTitle('Switch to List view').waitFor();
   assert.equal(await pin.getAttribute('aria-pressed'), 'true');
   const search = compact.getByPlaceholder('Search colors...');
   await search.fill('black');

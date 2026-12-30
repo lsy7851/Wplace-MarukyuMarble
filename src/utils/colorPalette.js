@@ -348,6 +348,10 @@ export function getColorKey(rgb) {
   return rgb.join(',');
 }
 
+export function getHexColor(rgb) {
+  return '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * Get RGB color from CSS string
  * @param {string} cssColor - CSS color string like "rgb(255, 255, 255)"

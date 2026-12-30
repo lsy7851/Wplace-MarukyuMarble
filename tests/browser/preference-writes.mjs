@@ -175,6 +175,7 @@ test('closing a failed exclusion edit restores the previously saved selection', 
   const tracker = page.locator('#bm-mini-tracker');
   await open.click();
   await black.getByTitle('Click to exclude from progress').click();
+  await panel.getByText('Progress and crosshairs').click();
   await panel.getByRole('button', { name: 'Update Stats', exact: true }).click();
   await tracker.filter({ hasText: /0 \/ 1 pixels/ }).waitFor();
   await black.getByTitle('Click to include in progress').click();
@@ -199,6 +200,7 @@ test('rejected instant filter edits restore their controls and keep progress and
   await page.locator('#bm-button-color-filter').click();
   const panel = page.locator('#bm-color-filter-overlay');
   const tracker = page.locator('#bm-mini-tracker');
+  await panel.getByText('Progress and crosshairs').click();
   for (const [id, key] of [
     ['bm-include-wrong-progress', 'mmIncludeWrongColors'],
     ['bm-enhance-wrong', 'mmEnhanceWrongColors'],
@@ -216,9 +218,9 @@ test('rejected instant filter edits restore their controls and keep progress and
   await panel.locator('select:enabled').waitFor();
   assert.equal(await panel.locator('select').inputValue(), 'default');
   await holdWrite(page, 'mmViewPreference');
-  await panel.getByTitle('Switch to List view').click();
+  await panel.getByTitle('Switch to Grid view').click();
   await rejectWrite(page);
-  await panel.getByTitle('Switch to List view').waitFor();
+  await panel.getByTitle('Switch to Grid view').waitFor();
   assert.deepEqual(await page.evaluate(() => window.refreshes), []);
   assert.match(await page.locator('#bm-error-notice [role="alert"]').innerText(), /Could not save/);
   await panel.locator('#bm-include-wrong-progress').check();
@@ -235,6 +237,7 @@ for (const action of ['Apply', 'Save and close', 'Update Stats']) {
     const stats = panel.getByRole('button', { name: 'Update Stats', exact: true });
     const tracker = page.locator('#bm-mini-tracker');
     await black.getByTitle('Click to exclude from progress').click();
+    await panel.getByText('Progress and crosshairs').click();
     await holdWrite(page, 'mmExcludedColors');
     await panel.getByRole('button', {name: action, exact:true}).click();
     assert.ok(await apply.isDisabled());

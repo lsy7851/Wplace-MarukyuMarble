@@ -36,9 +36,11 @@ function selectColor() {
     type="button"
     :aria-label="t('Select {color} in Wplace', { color: t(color.colorInfo.name) })"
     :title="t('Select this color in the Wplace palette')"
-    class="mm-quiet inline-flex size-(--mm-compact) shrink-0 items-center justify-center text-mm-label"
+    class="mm-quiet inline-flex min-h-(--mm-compact) min-w-0 items-center justify-center text-left text-mm-label"
+    :class="{ 'size-(--mm-compact) shrink-0': !$slots.default }"
     @click.stop="selectColor"
   >
-    <MarbleIcon name="drop" />
+    <slot><MarbleIcon name="drop" /></slot>
   </button>
+  <slot v-else />
 </template>

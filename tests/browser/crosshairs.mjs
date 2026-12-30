@@ -70,6 +70,7 @@ test('wrong-color highlighting skips correct pixels and remains independent of c
   const red = [255, 0, 0, 255];
   const black = [0, 0, 0, 255];
   await page.locator('#bm-button-color-filter').click();
+  await page.getByText('Progress and crosshairs').click();
   await page.locator('#bm-enhance-wrong').check();
   await page.locator('#bm-enhance-wrong:enabled:checked').waitFor();
   assert.deepEqual(await sample(), [red, black, [0, 0, 0, 0]]);
