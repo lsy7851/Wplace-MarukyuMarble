@@ -81,8 +81,15 @@ enabled. A new area or an evicted texture can require more requests on the live 
 
 ## Work areas and crosshairs
 
+The editor projects the unobstructed map rectangle into the original image,
+using the same panel and palette bounds as Correction. Moving or zooming the
+frame then affects only the local draft. The editor decodes visible local
+tiles one at a time, samples large views to about four million pixels and
+releases bitmaps as they leave the view. Overviews spanning more than 25
+tiles use the saved thumbnail until the user zooms in.
+
 A saved area uses offsets from the top-left of the original template. On selection,
-the extension counts paintable dots inside the rectangle, including tiles the map
+the extension counts paintable dots inside the selected regions, including tiles the map
 has yet to load. It derives a view with a new map origin and intersects that view
 with each original chunk. Full chunks keep their original source. Partial chunks
 copy the selected indices for an indexed source or crop the original dots at 3×

@@ -46,6 +46,11 @@ The importer rebuilds the palette from the saved artwork. A v2 reader that only
 understands the outer box may show excluded pixels. Use matching extension
 versions on both devices for multi-region sync.
 
+The block brush merges adjacent spans into rectangles. It stores disconnected
+parts and holes in a single polygon with six integer points per rectangle.
+Retraced links along a shared edge cancel under the even-odd rule. Existing
+multi-region readers can display these areas without a format change.
+
 The separate `MarukyuMarbleAreas` v1 file contains a fingerprint of the decoded
 image dimensions and logical pixels, plus selected regions and their aliases.
 Moving or repacking the same image preserves this identity. Changing its pixels
