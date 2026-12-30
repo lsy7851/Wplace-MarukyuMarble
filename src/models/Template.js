@@ -21,6 +21,7 @@ export class Template {
     this.sortID = config.sortID;            // Display order (0 = highest priority)
     this.authorID = config.authorID;        // Encoded author identifier
     this.coords = config.coords;            // [tileX, tileY, pixelX, pixelY]
+    this.previousCoords = config.previousCoords ?? null;
     this.enabled = config.enabled ?? true;  // Visibility toggle
 
     // Image data
@@ -62,6 +63,7 @@ export class Template {
       sortID: this.sortID,
       authorID: this.authorID,
       coords: this.coords,
+      ...(this.previousCoords && {previousCoords:this.previousCoords}),
       enabled: this.enabled,
       imageWidth: this.imageWidth,
       imageHeight: this.imageHeight,

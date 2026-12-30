@@ -11,6 +11,7 @@
 
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { moveEntry } from '@/utils/templatePlacement.js';
 import { areaFields } from '@/utils/areaGeometry.js';
 import { measureArea, workAreaView } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
@@ -84,10 +85,11 @@ export const useTemplateStore = defineStore('template', () => {
     if (error.value) throw new Error(error.value);
     if (!entries.length) return;
     const records = await db.addTemplates(
-      entries.map(({ template, tiles, replaceId }) => ({
+      entries.map(({ template, tiles, replaceId, movedAt }) => ({
         replaceId,
         metadata: template.toJSON(),
         chunks: tiles,
+        movedAt,
       }))
     );
     for (const { template, textures } of entries) {
@@ -103,6 +105,16 @@ export const useTemplateStore = defineStore('template', () => {
       .concat(records.map(Template.fromJSON))
       .sort((a, b) => a.sortID - b.sortID);
     libraryChanged();
+  }
+
+  async function place(id, coords) {
+    const original = templates.value.find((t) => t.id === id);
+    if (!original) throw new Error('This template no longer exists.');
+    const source = Template.fromJSON(JSON.parse(JSON.stringify(original.toJSON())));
+    const entry = await moveEntry(source, coords, (key) => db.loadTile(id, key));
+    await addTemplates([entry]);
+    if (referenceId.value === id) referenceId.value = entry.template.id;
+    return entry.template.id;
   }
 
   async function applySync(entries, sync) {
@@ -248,6 +260,7 @@ export const useTemplateStore = defineStore('template', () => {
     deleteTemplates,
     renameTemplateById,
     saveWorkArea,
+    place,
     updateTemplateState,
     setTemplatesEnabled,
     updateTemplateColors,

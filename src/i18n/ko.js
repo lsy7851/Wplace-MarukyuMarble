@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // English source messages are the stable keys. Keep named placeholders intact.
 export default {
+  "Position": "위치 조정",
+  "Position {name}": "{name} 위치 조정",
+  "Move the whole image. Work areas stay attached.": "이미지 전체를 옮깁니다. 작업 영역도 함께 이동합니다.",
+  "Move left": "왼쪽으로 한 칸",
+  "Move right": "오른쪽으로 한 칸",
+  "Move up": "위로 한 칸",
+  "Move down": "아래로 한 칸",
+  "Finish dragging": "드래그 종료",
+  "Drag on map": "지도에서 드래그",
+  "Use clicked pixel": "클릭한 칸으로",
+  "Previous position": "이전 위치",
+  "Reset": "초기화",
+  "Drag outside this dialog to shift the preview. Save to apply.": "창 바깥을 드래그해 미리보기를 옮기고 저장하면 적용됩니다.",
+  "Keep the entire template inside the map.": "도안 전체가 지도 안에 들어오도록 위치를 조정하세요.",
+  "Save position": "위치 저장",
   "Work by screen": "한 화면씩 작업",
   "Previous screen": "이전 화면",
   "Next screen": "다음 화면",

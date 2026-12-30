@@ -154,15 +154,30 @@ async function addTemplates(entries, sync) {
     const last = await records.index('by-order').openKeyCursor(null, 'prev');
     let next = (last?.key ?? -1) + 1;
     const saved = [];
-    for (const { metadata, chunks, replaceId } of entries) {
+    for (const { metadata, chunks, replaceId, movedAt } of entries) {
       if (!chunks.size) throw new Error('Template has no tiles');
       const previous = replaceId ? await records.get(replaceId) : null;
       if (replaceId) {
         if (
-          previous?.displayName !== metadata.displayName ||
+          !previous ||
+          (movedAt && previous.updatedAt !== movedAt) ||
+          previous.displayName !== metadata.displayName ||
           previous.pixelCount !== metadata.pixelCount
         ) {
           throw new Error('The template changed in another tab. Reload before replacing it.');
+        }
+        if (movedAt) {
+          // A moved template gets a fresh decode-cache identity. Preserve its
+          // sync relationship as an edit, including on a later undo.
+          const state = tx.objectStore(STATE);
+          for (const key of await state.getAllKeys(IDBKeyRange.bound([SYNC], [SYNC, []]))) {
+            const base = await state.get(key);
+            const row = base?.rows?.find((row) => row.localId === replaceId);
+            if (row) {
+              row.localId = metadata.id;
+              await state.put(base, key);
+            }
+          }
         }
         await records.delete(replaceId);
         await tiles.delete(tileRange(replaceId));

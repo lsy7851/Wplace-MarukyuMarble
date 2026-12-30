@@ -29,7 +29,7 @@ const fields = [
 const db=useIndexedDB();
 const load=key=>db.loadTile(props.template.id,key);
 const current=ref(0);
-const mode=ref('rectangle');
+const mode=ref(saved?.regions?.[0]?.points?'polygon':'rectangle');
 const drawing=ref([]);
 const picker=ref(null);
 const blank=({x,y,width,height})=>({x,y,width,height,selected:true,exclude:false,name:'',assignee:''});

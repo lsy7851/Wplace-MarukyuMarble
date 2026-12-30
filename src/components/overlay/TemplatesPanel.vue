@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import PlacementModal from '@/components/modals/PlacementModal.vue';
 import { t } from '@/i18n/index.js';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useTemplateStore } from '@/stores/templateStore.js';
@@ -53,6 +54,7 @@ const creating = ref(false);
 const progress = ref(0);
 const showManageModal = ref(false);
 const areaTemplate = ref(null);
+const placement = ref(null);
 const showSync = ref(false);
 
 const handleUploadClick = () => {
@@ -336,6 +338,15 @@ const handleColorConverter = () => {
           </Checkbox>
           <BaseButton
             v-if="template.imageWidth && template.imageHeight"
+            compact
+            variant="quiet"
+            :aria-label="t('Position {name}', { name: template.displayName })"
+            :title="t('Position')"
+            @click="placement = template"
+            ><MarbleIcon name="pointer"
+          /></BaseButton>
+          <BaseButton
+            v-if="template.imageWidth && template.imageHeight"
             variant="quiet"
             compact
             :active="!!template.workArea?.enabled"
@@ -393,6 +404,7 @@ const handleColorConverter = () => {
     </template>
 
     <TemplateSyncModal v-model="showSync" />
+    <PlacementModal v-if="placement" :template="placement" @close="placement = null" />
     <WorkAreaModal v-if="areaTemplate" :template="areaTemplate" @close="areaTemplate = null" />
     <ManageTemplatesModal v-model="showManageModal" @visit="emit('work')" />
     <ImportTemplatesModal v-model="showImport" @imported="emit('work')" />
