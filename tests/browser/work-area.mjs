@@ -127,3 +127,26 @@ test('drag selection works backwards and empty selections cannot overwrite a sav
     '1'
   );
 });
+
+test('named regions subtract holes without editing the original or leaking assignments',async t=>{
+ const page=await extension(t);
+ await mockTiles(page,await png(page,1000,1000,null));
+ await upload(page,await png(page,6,4,'black'),[20,20,0,0]);
+ const area=await openArea(page);
+ await area.getByLabel('Area name').fill('All');
+ await area.getByRole('button',{name:'Add area'}).click();
+ await area.getByLabel('Area name').fill('Window');
+ await area.getByLabel('Assignee (optional)').fill('team');
+ await area.getByLabel('Subtract').check();
+ await area.getByText('Share areas').click();
+ const {buffer}=await downloadFile(page,area.getByText('Export areas'));
+ const share=JSON.parse(buffer);
+ assert.equal(share.regions[1].assignee,'team');
+ assert.ok(!share.tiles&&!share.coords);
+ await area.getByText('Use area').click();
+ await area.waitFor({state:'hidden'});
+ assert.deepEqual((await tile(page,20,20,[[1,1],[4,4],[13,4]])).samples,[[0,0,0,255],[0,0,0,0],[0,0,0,255]]);
+ const saved=await openArea(page);
+ await saved.getByRole('button',{name:/Window/}).click();
+ assert.equal(await saved.getByLabel('Subtract').isChecked(),true);
+});
