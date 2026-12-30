@@ -31,7 +31,8 @@ Use Node 22 and install the development dependencies with `pnpm install --frozen
 
 | Command | Coverage | Browser launches |
 | --- | --- | --- |
-| `pnpm test:unit` | Coordinates, bounds, settings validation, timers, counts, tile assignment, cache and patch calculations in Node. No extension build required. | 0 |
+| `pnpm test:unit` | Coordinates, bounds, settings, timers, counters, rendering, archive codecs, image round trips and simulated IndexedDB sync in Node. No extension build required. | 0 |
+| `pnpm bench:archive` | [Compare the PNG baseline and compact v2](./TEMPLATE_FORMAT.md) in Node using local Git history and generated images. | 0 |
 | `pnpm test:browser` | Builds Chrome MV3 and exercises the extension UI, storage bridge, browser image decoding, workers, downloads and map integration. | 1 |
 | `pnpm test` | Runs both groups in order. A unit failure stops the run before the browser starts. | At most 1 |
 

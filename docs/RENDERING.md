@@ -4,7 +4,8 @@ Both independent renderers draw templates, crosshairs and error indicators above
 `pixel-art-layer` and below the host's hover and hotspot indicators. They leave the
 board PNG unchanged. Progress uses the original board pixels in either renderer.
 
-For the cost of importing a new PNG, see the [template generation measurements](./TEMPLATE_GENERATION.md).
+For the current storage and export pipeline, see [template formats](./TEMPLATE_FORMAT.md).
+Earlier [template generation measurements](./TEMPLATE_GENERATION.md) cover the PNG-only path.
 
 ## Template rendering settings
 
@@ -25,7 +26,7 @@ templates overlap or share one GPU layer.
 WebGL uses Canvas 2D for individual tiles with non-center subpixels or overlapping
 chunks with crosshairs. It also uses Canvas 2D if custom layers, WebGL 2 or texture
 workers are unavailable, or if the map uses terrain or a non-Mercator projection.
-These fallbacks preserve the selected renderer. Saved template PNGs stay unchanged.
+These fallbacks preserve the selected renderer. The original indexed tiles and PNGs stay unchanged.
 
 Switching the renderer releases the previous layers and replays diagnostics from
 recent board images. The switch alone keeps each tile's assignment and requires no
@@ -84,7 +85,8 @@ A saved area uses offsets from the top-left of the original template. On selecti
 the extension counts paintable dots inside the rectangle, including tiles the map
 has yet to load. It derives a view with a new map origin and intersects that view
 with each original chunk. Full chunks keep their original source. Partial chunks
-decode the intersection at the original 3× resolution. Disabling the area restores
+copy the selected indices for an indexed source or crop the original dots at 3×
+resolution for a PNG. Disabling the area restores
 the original placement and totals. Sync and JSON export keep the full image.
 
 An extended crosshair can continue outside that view, even on a neighboring board
@@ -110,7 +112,7 @@ can move a single coordinate back to a new helper.
 Transfers move ownership of the pixel, palette, history and counter buffers
 through the page. The recipient keeps the painted revision and grid, checks
 visibility again and admits only entries that still fit its share. A transfer
-can wait up to 250 ms for a reply before the next job uses the original PNG.
+can wait up to 250 ms for a reply before the next job decodes the original tile.
 The primary can continue processing other coordinates during that wait.
 Pausing, replacing the template library or disconnecting the map cancels
 outstanding transfers and clears the workers.
@@ -173,7 +175,7 @@ payload bytes each). New opaque or fully transparent dots can be indexed during
 upload. Existing and partially transparent art must pass the lossless dot check
 on first use. The renderer applies color filters after loading the palette.
 Replacement and deletion remove the associated entries. A miss, invalid record
-or failed cache write leaves the original PNG available. Disabling Smart Cache
+or failed cache write leaves the original tile available. Disabling Smart Cache
 bypasses these reads and writes. Exports only include the original art.
 
 - Moving a tile offscreen releases its samples, even if no further PNG arrives.

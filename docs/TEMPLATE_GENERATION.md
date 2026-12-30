@@ -1,5 +1,8 @@
 # Template generation
 
+These measurements cover the PNG pipeline at the commits named below. For the
+current indexed storage path, see the [template format benchmark](./TEMPLATE_FORMAT.md).
+
 [Issue #12](https://github.com/lsy7851/Wplace-MarukyuMarble/issues/12) covers
 turning an uploaded image into 3× PNG tiles and palette counts. On a 2,048 × 2,048
 image spanning nine tiles, the new generator took **154.50 ms**, down from

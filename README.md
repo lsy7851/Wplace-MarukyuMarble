@@ -31,7 +31,12 @@ Template names and saved places keep the spelling you chose.
 Export them before clearing site data, resetting the extension or moving to a new profile or device.
 Settings and favorites use the browser’s extension sync storage.
 
-JSON backups include the full original dots and any saved work areas. Files without `formatVersion` are treated as version 1 (Skirk-compatible), including files with a legacy `schemaVersion`. New exports use `formatVersion: 2`. Older backups need no conversion. Unknown versions are rejected before the library changes.
+**Templates → Manage → JSON format** applies to both single-template exports and **Export All**.
+
+- **Marukyu Marble v2** keeps the full template, saved work area, visibility and color filters. Most tiles store one 8-bit color index per source pixel before compression. Special tiles keep their original PNG layout. Previews are regenerated locally.
+- **Skirk Marble (full image)** writes an unversioned BlueMarble-compatible file with 3× PNG dots. It includes the full image and omits the Marukyu work area. Use this option when moving to Skirk or an older reader.
+
+You can import previous Blue Marble, Skirk Marble and Marukyu files directly. An absent `formatVersion` means version 1, even when a legacy `schemaVersion` exists. Early version 2 files with PNG tiles still work. Unknown versions are rejected before saving. Export leaves existing local tiles untouched. See the [format and offline measurements](./docs/TEMPLATE_FORMAT.md).
 
 ## Syncing your templates
 
