@@ -5,13 +5,15 @@
  * Storage keys use 'mm' prefix (Marukyu Marble).
  */
 
-import { CANVAS_TILE_LIMIT } from '@/utils/renderingOptions.js';
+import { CANVAS_TILE_LIMIT, CROSSHAIR_RADIUS } from '@/utils/renderingOptions.js';
 
 const KEY_PREFIX = 'mm';
 
 export const STORAGE_KEYS = {
   // Crosshair settings
   CROSSHAIR_COLOR: `${KEY_PREFIX}CrosshairColor`,
+  CROSSHAIR_SHAPE: `${KEY_PREFIX}CrosshairShape`,
+  CROSSHAIR_OVER_ART: `${KEY_PREFIX}CrosshairOverArt`,
   CROSSHAIR_BORDER: `${KEY_PREFIX}CrosshairBorder`,
   CROSSHAIR_ENHANCED_SIZE: `${KEY_PREFIX}CrosshairEnhancedSize`,
   CROSSHAIR_RADIUS: `${KEY_PREFIX}CrosshairRadius`,
@@ -24,6 +26,8 @@ export const STORAGE_KEYS = {
   DRAG_MODE: `${KEY_PREFIX}DragMode`,
 
   // Visibility settings
+  LANGUAGE: `${KEY_PREFIX}Language`,
+  SHOW_ACCOUNT_DETAILS: `${KEY_PREFIX}ShowAccountDetails`,
   SHOW_INFORMATION_HEADER: `${KEY_PREFIX}ShowInformationHeader`,
   SHOW_TEMPLATE_HEADER: `${KEY_PREFIX}ShowTemplateHeader`,
   SHOW_USERNAME: `${KEY_PREFIX}ShowUsername`,
@@ -86,9 +90,11 @@ export const DEFAULTS = {
     rgb: [255, 0, 0],
     alpha: 255,
   },
+  crosshairShape: 'cross',
   crosshairBorder: false,
+  crosshairOverArt: false,
   crosshairEnhancedSize: false,
-  crosshairRadius: 16,
+  crosshairRadius: CROSSHAIR_RADIUS.default,
 
   // UI
   miniTrackerEnabled: true,
@@ -98,6 +104,7 @@ export const DEFAULTS = {
   dragMode: true,
 
   // Visibility
+  showAccountDetails: true,
   showInformationHeader: true,
   showTemplateHeader: true,
   showUsername: true,

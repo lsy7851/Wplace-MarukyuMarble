@@ -249,3 +249,13 @@ test('temporary visibility preserves the board, the active set and saved color p
   assert.equal(await page.getByTitle('Show hidden colors').count(), 0);
   assert.equal(await page.getByTitle('Clear all highlights').count(), 0);
 });
+
+test('the expanded panel uses eight-pixel padding and a compact progress summary', async (t) => {
+  const page = await extension(t);
+  await upload(page, await png(page, 3, 1, 'black'), [1, 2, 0, 0]);
+  const body = page.locator('#bm-overlay-body');
+  assert.equal(await body.evaluate((node) => getComputedStyle(node).paddingLeft), '8px');
+  const metric = page.locator('#bm-mini-tracker strong').first();
+  assert.equal(await metric.evaluate((node) => getComputedStyle(node).fontSize), '22px');
+  assert.ok((await page.locator('#bm-mini-tracker').boundingBox()).height < 150);
+});

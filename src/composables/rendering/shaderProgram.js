@@ -8,12 +8,12 @@ import {
   tileOffset,
 } from '@/composables/rendering/templateShader.js';
 
-function link(gl) {
+export function linkProgram(gl, vertex, fragment) {
   const program = gl.createProgram();
   try {
     for (const [type, source] of [
-      [gl.VERTEX_SHADER, vertexShader],
-      [gl.FRAGMENT_SHADER, fragmentShader],
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
     ]) {
       const shader = gl.createShader(type);
       try {
@@ -57,7 +57,7 @@ export function applyMask(entry, patches) {
 }
 
 export function createProgram(gl) {
-  const program = link(gl);
+  const program = linkProgram(gl, vertexShader, fragmentShader);
   const uniforms = {};
   for (const name of [
     'clip',
@@ -71,7 +71,9 @@ export function createProgram(gl) {
     'diagnostics',
     'arm',
     'borders',
+    'overArt',
     'radius',
+    'shape',
   ]) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
@@ -133,14 +135,21 @@ export function createProgram(gl) {
       const {
         crosshairColor,
         crosshairBorder,
+        crosshairOverArt,
         crosshairEnhancedSize,
         crosshairRadius,
+        crosshairShape,
         enhanceWrongColors,
       } = tile.effects;
       const arms = enhanceWrongColors || tile.chunks[0].enhancedColors.length;
       const [r, g, b] = crosshairColor.rgb;
       gl.uniform4f(uniforms.arm, r / 255, g / 255, b / 255, crosshairColor.alpha / 255);
       gl.uniform1i(uniforms.borders, crosshairBorder);
+      gl.uniform1i(uniforms.overArt, !!crosshairOverArt);
+      gl.uniform1i(
+        uniforms.shape,
+        crosshairShape === 'diagonal' ? 1 : crosshairShape === 'circle' ? 2 : 0
+      );
       gl.uniform1i(uniforms.radius, arms ? (crosshairEnhancedSize ? crosshairRadius : 1) : 0);
     } else {
       // Both sampler types need complete textures even on the plain path.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { styleDots } from '@/composables/rendering/displayDots.js';
 import { Template } from '@/models/Template.js';
 import { useErrorMap } from '@/composables/rendering/useErrorMap.js';
 import {
@@ -46,6 +47,7 @@ export function createOverlay(effects, chunkCount) {
         apply() {
           for (const { painter, base } of painters) {
             painter.enhancement?.apply();
+            styleDots(base.image, chunk.display);
             patches.push(base);
             if (single && painter.errorMap) patches.push(painter.errorMap.rasterize());
           }

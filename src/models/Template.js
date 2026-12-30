@@ -8,6 +8,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { libraryOptions } from '@/utils/libraryOptions.js';
 import { isValidTileCoord } from '@/utils/coordinates.js';
 
 /**
@@ -21,12 +22,18 @@ export class Template {
     this.sortID = config.sortID;            // Display order (0 = highest priority)
     this.authorID = config.authorID;        // Encoded author identifier
     this.coords = config.coords;            // [tileX, tileY, pixelX, pixelY]
+    this.previousCoords = config.previousCoords ?? null;
     this.enabled = config.enabled ?? true;  // Visibility toggle
 
     // Image data
     this.imageWidth = config.imageWidth;
     this.imageHeight = config.imageHeight;
     this.thumbnail = config.thumbnail || null;
+    // Local hint only. The Blob type always controls decoding.
+    this.optimizedTiles = config.optimizedTiles === true;
+    this.workArea = config.workArea ?? null;
+    this.options = libraryOptions(config.options);
+    if(this.options?.unplaced)this.enabled=false;
     this.pixelCount = config.pixelCount || 0;    // Total pixels
     this.validPixelCount = config.validPixelCount || 0;    // Non-transparent
     this.transparentPixelCount = config.transparentPixelCount || 0;
@@ -59,10 +66,14 @@ export class Template {
       sortID: this.sortID,
       authorID: this.authorID,
       coords: this.coords,
+      ...(this.previousCoords && {previousCoords:this.previousCoords}),
       enabled: this.enabled,
       imageWidth: this.imageWidth,
       imageHeight: this.imageHeight,
       thumbnail: this.thumbnail,
+      optimizedTiles: this.optimizedTiles,
+      workArea: this.workArea,
+      ...(this.options && {options:libraryOptions(this.options)}),
       pixelCount: this.pixelCount,
       validPixelCount: this.validPixelCount,
       transparentPixelCount: this.transparentPixelCount,

@@ -30,6 +30,7 @@ async function withSkirk(page) {
 
 async function exportSingle(page) {
   await openManager(page);
+  await page.getByLabel('JSON format').selectOption({ label: 'Skirk Marble (full image)' });
   const file = await downloadFile(page, page.getByTitle('Export this template as JSON'));
   return JSON.parse(file.buffer.toString());
 }

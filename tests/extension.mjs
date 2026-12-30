@@ -16,6 +16,7 @@ async function launch() {
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
+    locale: 'en-US',
     offline: true,
     serviceWorkers: 'block',
     args: [
@@ -156,6 +157,11 @@ export async function upload(page, buffer, coords, name = 'fixture.png') {
   for (const [index, value] of coords.entries()) {
     await page.locator('#bm-contain-inputs input').nth(index).fill(String(value));
   }
+  // Many overlay fixtures use exact CSS colors (e.g. pure red). Keep their
+  // original RGB so the renderer tests remain independent of quantization.
+  await page.locator('#bm-button-create:enabled').waitFor();
+  const original = page.locator('#bm-import-colors input[value="original"]');
+  if (await original.isVisible()) await original.check();
   await page.locator('#bm-button-create').click();
   await page.waitForFunction(() => {
     const root = document.querySelector('marukyu-marble-ui').shadowRoot;

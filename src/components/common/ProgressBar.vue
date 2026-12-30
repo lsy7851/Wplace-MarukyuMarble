@@ -6,10 +6,11 @@
  *
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed } from 'vue';
 
 const props = defineProps({
-  label: { type: String, default: 'Template progress' },
+  label: { type: String, default: '' },
   percentage: {
     type: Number,
     required: true,
@@ -27,7 +28,7 @@ const value = computed(() => Math.max(0, Math.min(props.percentage, 100)));
 <template>
   <div
     role="progressbar"
-    :aria-label="label"
+    :aria-label="label || t('Template progress')"
     :aria-valuenow="value"
     class="min-w-0 overflow-hidden rounded-[3px] bg-mm-progress-track"
     :class="variant === 'inline' ? 'h-1' : 'h-1.5'"

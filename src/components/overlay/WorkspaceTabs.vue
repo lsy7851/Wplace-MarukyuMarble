@@ -1,5 +1,6 @@
 <script setup>
 // SPDX-License-Identifier: MPL-2.0
+import { t } from '@/i18n/index.js';
 import { useTemplateRef } from 'vue';
 import { useTemplateStore } from '@/stores/templateStore.js';
 
@@ -24,7 +25,11 @@ function navigate(event, index) {
 </script>
 
 <template>
-  <nav role="tablist" aria-label="Workspace" class="flex shrink-0 border-b border-mm-line px-3">
+  <nav
+    role="tablist"
+    :aria-label="t('Workspace')"
+    class="flex shrink-0 border-b border-mm-line px-2"
+  >
     <button
       v-for="(tab, index) in tabs"
       :id="'bm-tab-' + tab"
@@ -39,10 +44,10 @@ function navigate(event, index) {
       @click="active = tab"
       @keydown.stop="navigate($event, index)"
     >
-      {{ tab }}
+      {{ t(tab) }}
       <span
         v-if="tab === 'Templates' && templates.enabledTemplates.length"
-        :title="templates.enabledTemplates.length + ' active'"
+        :title="t('{n} active', { n: templates.enabledTemplates.length })"
         class="min-w-5 rounded-full bg-mm-selected px-1.5 py-0.5 text-mm-caption text-mm-on-selected tabular-nums"
       >
         {{ templates.enabledTemplates.length }}

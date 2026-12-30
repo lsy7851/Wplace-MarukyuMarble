@@ -4,86 +4,119 @@
     :close-on-esc="!saving"
     :show-close="!saving"
     :mobile-mode="mobileMode"
-    title="Settings"
+    :title="t('Settings')"
     @close="handleCancel"
   >
     <div
-      class="flex flex-col gap-4 divide-y divide-mm-line text-mm-body [&>section]:pb-4"
+      class="flex flex-col gap-2.5 divide-y divide-mm-line text-mm-body [&>section]:pb-2.5"
       :inert="saving"
     >
+      <label class="flex items-center justify-between gap-2 text-mm-label">
+        {{ t('Language') }}
+        <select id="bm-language" v-model="tempSettings.language" class="mm-field max-w-44 px-2">
+          <option value="en" lang="en">English</option>
+          <option value="ko" lang="ko">한국어</option>
+        </select>
+      </label>
       <section class="flex flex-col items-start">
-        <h3 class="mb-2 text-mm-heading">Work</h3>
-        <Checkbox id="bm-show-left-on-color" v-model="tempSettings.showLeftOnColor"
-          >Show remaining pixels on the Wplace palette</Checkbox
-        >
-        <p class="mm-caption mb-2 pl-[26px]">
-          Hold X and click a Wplace color to highlight only that color.
+        <h3 class="mb-2 text-mm-heading">{{ t('Work') }}</h3>
+        <Checkbox id="bm-show-left-on-color" v-model="tempSettings.showLeftOnColor">{{
+          t('Show remaining pixels on the Wplace palette')
+        }}</Checkbox>
+        <p v-if="tools.current.keys.highlight === 'KeyX'" class="mm-caption mb-2 pl-[26px]">
+          {{ t('Hold X and click a Wplace color to highlight only that color.') }}
         </p>
-        <Checkbox id="bm-smart-detection" v-model="tempSettings.smartDetectionEnabled"
-          >Focus on a single visible template</Checkbox
-        >
+        <Checkbox id="bm-smart-detection" v-model="tempSettings.smartDetectionEnabled">{{
+          t('Focus on a single visible template')
+        }}</Checkbox>
         <p class="mm-caption mb-2 pl-[26px]">
-          Progress, colors and pixel locations follow the only active template in view. Otherwise,
-          they cover all active templates.
+          {{
+            t(
+              'Progress, colors and pixel locations follow the only active template in view. Otherwise, they cover all active templates.'
+            )
+          }}
         </p>
-        <Checkbox id="bm-mini-tracker-enabled" v-model="tempSettings.miniTrackerEnabled"
-          >Show progress on the Work tab and logo</Checkbox
-        >
-        <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled"
-          >Show progress at the top of the map</Checkbox
-        >
-        <Checkbox id="bm-collapse-min" v-model="tempSettings.collapseMinEnabled"
-          >Hide progress numbers when minimized</Checkbox
+        <Checkbox id="bm-mini-tracker-enabled" v-model="tempSettings.miniTrackerEnabled">{{
+          t('Show progress on the Work tab and logo')
+        }}</Checkbox>
+        <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled">{{
+          t('Show progress at the top of the map')
+        }}</Checkbox>
+        <Checkbox
+          v-if="tempSettings.miniTrackerEnabled"
+          id="bm-collapse-min"
+          v-model="tempSettings.collapseMinEnabled"
+          >{{ t('Hide progress numbers when minimized') }}</Checkbox
         >
       </section>
       <section>
-        <h3 class="mb-2 text-mm-heading">Layout</h3>
-        <Checkbox id="bm-mobile-mode" v-model="tempSettings.mobileMode">Mobile mode</Checkbox>
-        <p class="mm-caption mb-2 pl-[26px]">Use larger touch targets and narrower dialogs.</p>
-        <div class="grid grid-cols-2 gap-x-2 text-mm-label">
+        <h3 class="mb-2 text-mm-heading">{{ t('Layout') }}</h3>
+        <Checkbox id="bm-mobile-mode" v-model="tempSettings.mobileMode">{{
+          t('Mobile mode')
+        }}</Checkbox>
+        <p class="mm-caption mb-2 pl-[26px]">
+          {{ t('Use larger touch targets and narrower dialogs.') }}
+        </p>
+        <div class="flex flex-col items-start">
           <Checkbox
             v-for="item in visibilityItems"
             :key="item.key"
             :model-value="tempSettings[item.key]"
             @update:model-value="updateVisibility(item.key, $event)"
           >
-            {{ item.label }}
+            {{ t(item.label) }}
           </Checkbox>
         </div>
-        <h4 class="mt-3 mb-2 text-mm-label">Drag mode</h4>
+        <h4 class="mt-3 mb-2 text-mm-label">{{ t('Drag mode') }}</h4>
         <div class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1">
           <BaseButton
             variant="toggle"
             :active="tempSettings.dragMode"
             @click="tempSettings.dragMode = true"
-            >Full Overlay</BaseButton
+            >{{ t('Full Overlay') }}</BaseButton
           >
           <BaseButton
             variant="toggle"
             :active="!tempSettings.dragMode"
             @click="tempSettings.dragMode = false"
-            >Drag Bar Only</BaseButton
+            >{{ t('Drag Bar Only') }}</BaseButton
           >
         </div>
-        <h4 class="mt-3 mb-2 text-mm-label">Navigation method</h4>
+        <h4 class="mt-3 mb-2 text-mm-label">{{ t('Navigation method') }}</h4>
         <div class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1">
           <BaseButton
             variant="toggle"
             :active="tempSettings.navigationMethod === 'flyto'"
             @click="tempSettings.navigationMethod = 'flyto'"
-            >FlyTo</BaseButton
+            >{{ t('FlyTo') }}</BaseButton
           >
           <BaseButton
             variant="toggle"
             :active="tempSettings.navigationMethod === 'openurl'"
             @click="tempSettings.navigationMethod = 'openurl'"
-            >OpenURL</BaseButton
+            >{{ t('OpenURL') }}</BaseButton
           >
         </div>
       </section>
-      <section class="flex flex-col gap-3">
-        <h3 class="text-mm-heading">Crosshairs</h3>
+      <section class="flex flex-col gap-2">
+        <h3 class="text-mm-heading">{{ t('Crosshairs') }}</h3>
+        <div
+          role="group"
+          :aria-label="t('Crosshair shape')"
+          class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1"
+        >
+          <BaseButton
+            v-for="(label, shape) in shapeLabels"
+            :key="shape"
+            variant="toggle"
+            compact
+            :active="tempSettings.crosshairShape === shape"
+            @click="tempSettings.crosshairShape = shape"
+            >{{ t(label) }}</BaseButton
+          >
+        </div>
         <CrosshairPreview
+          :shape="tempSettings.crosshairShape"
           :border="tempSettings.crosshairBorder"
           :color="tempSettings.crosshairColor"
           :enhanced-size="tempSettings.crosshairEnhancedSize"
@@ -91,36 +124,39 @@
         <CrosshairColorSection v-model="tempSettings.crosshairColor" />
         <CrosshairAlphaSection v-model="tempSettings.crosshairColor" />
         <div class="flex flex-col items-start">
-          <Checkbox id="bm-crosshair-border" v-model="tempSettings.crosshairBorder"
-            >Show corner borders</Checkbox
-          >
-          <Checkbox id="bm-crosshair-size" v-model="tempSettings.crosshairEnhancedSize"
-            >Extend crosshair arms</Checkbox
-          >
+          <Checkbox id="bm-crosshair-border" v-model="tempSettings.crosshairBorder">{{
+            t('Show corner borders')
+          }}</Checkbox>
+          <Checkbox id="bm-crosshair-over-art" v-model="tempSettings.crosshairOverArt">{{
+            t('Show crosshairs over painted pixels')
+          }}</Checkbox>
+          <Checkbox id="bm-crosshair-size" v-model="tempSettings.crosshairEnhancedSize">{{
+            t('Extend crosshair arms')
+          }}</Checkbox>
         </div>
         <label
           v-if="tempSettings.crosshairEnhancedSize"
           class="flex items-center gap-3 text-mm-label tabular-nums"
         >
-          Radius
+          {{ t('Radius') }}
           <input
             v-model.number="tempSettings.crosshairRadius"
             class="mm-slider h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-mm-line"
-            max="32"
-            aria-label="Crosshair radius"
-            min="12"
+            :max="CROSSHAIR_RADIUS.max"
+            :aria-label="t('Crosshair radius')"
+            :min="CROSSHAIR_RADIUS.min"
             type="range"
           />
           <span>{{ tempSettings.crosshairRadius }}px</span>
         </label>
       </section>
       <section>
-        <h3 class="mb-2 text-mm-heading">Performance</h3>
+        <h3 class="mb-2 text-mm-heading">{{ t('Performance') }}</h3>
         <label
           for="bm-template-render-mode"
           class="mb-2 block text-sm font-semibold text-mm-secondary"
         >
-          Template Rendering
+          {{ t('Template Rendering') }}
         </label>
         <select
           id="bm-template-render-mode"
@@ -129,26 +165,35 @@
           class="mm-field px-2"
           @change="updateRenderMode($event.target.value)"
         >
-          <option value="auto">Automatic</option>
-          <option value="independent">Independent tiles only</option>
-          <option value="composite">Composite only</option>
+          <option value="auto">{{ t('Automatic') }}</option>
+          <option value="independent">{{ t('Independent tiles only') }}</option>
+          <option value="composite">{{ t('Composite only') }}</option>
         </select>
         <p id="bm-template-render-help" class="mt-2 text-xs leading-snug text-mm-secondary">
           <template v-if="tempSettings.templateRenderMode === 'independent'">
-            Keep every visible template tile separate from the board. Large views can use a lot of
-            memory.
+            {{
+              t(
+                'Keep every visible template tile separate from the board. Large views can use a lot of memory.'
+              )
+            }}
           </template>
           <template v-else-if="tempSettings.templateRenderMode === 'composite'">
-            Draw templates into local copies of the board tiles. Your renderer and tile limit are
-            saved for later.
+            {{
+              t(
+                'Draw templates into local copies of the board tiles. Your renderer and tile limit are saved for later.'
+              )
+            }}
           </template>
           <template v-else>
-            Keep tiles separate up to the limit below. Draw extra tiles into local copies of the
-            board.
+            {{
+              t(
+                'Keep tiles separate up to the limit below. Draw extra tiles into local copies of the board.'
+              )
+            }}
           </template>
         </p>
         <label for="bm-template-renderer" class="mt-3 mb-2 block text-mm-label text-mm-secondary">
-          Independent renderer
+          {{ t('Independent renderer') }}
         </label>
         <select
           id="bm-template-renderer"
@@ -162,18 +207,20 @@
         </select>
         <p id="bm-template-renderer-help" class="mt-2 text-xs leading-snug text-mm-secondary">
           <template v-if="tempSettings.templateRenderMode === 'composite'">
-            Choose Automatic or Independent tiles only to use this renderer.
+            {{ t('Choose Automatic or Independent tiles only to use this renderer.') }}
           </template>
           <template v-else-if="tempSettings.templateRenderer === 'webgl'">
-            Share one GPU layer to save memory. Unsupported tiles and devices use Canvas 2D.
+            {{
+              t('Share one GPU layer to save memory. Unsupported tiles and devices use Canvas 2D.')
+            }}
           </template>
           <template v-else>
-            Use a canvas per tile for a faster first view of simple templates.
+            {{ t('Use a canvas per tile for a faster first view of simple templates.') }}
           </template>
         </p>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
           <label for="bm-canvas-tile-limit" class="text-mm-label text-mm-secondary">
-            Independent tile limit ({{ CANVAS_TILE_LIMIT.min }}–{{ CANVAS_TILE_LIMIT.max }})
+            {{ t('Independent tile limit ({min}–{max})', CANVAS_TILE_LIMIT) }}
           </label>
           <input
             id="bm-canvas-tile-limit"
@@ -196,69 +243,86 @@
           role="alert"
           class="mt-2 text-xs text-mm-error"
         >
-          Enter a whole number from {{ CANVAS_TILE_LIMIT.min }} to {{ CANVAS_TILE_LIMIT.max }}.
+          {{ t('Enter a whole number from {min} to {max}.', CANVAS_TILE_LIMIT) }}
         </p>
 
-        <h4 class="mt-4 mb-1 text-mm-label">Tile Cache</h4>
+        <h4 class="mt-2.5 mb-1 text-mm-label">{{ t('Tile Cache') }}</h4>
         <p class="mm-caption mb-2">
-          Reuse processed tiles when revisiting areas. Canvas changes are detected automatically.
+          {{
+            t(
+              'Reuse processed tiles when revisiting areas. Canvas changes are detected automatically.'
+            )
+          }}
         </p>
         <div id="bm-cache-toggle" class="flex gap-1 rounded-mm-medium bg-mm-subtle p-1">
           <BaseButton
             variant="toggle"
             :active="!tempSettings.smartCacheEnabled"
             @click="tempSettings.smartCacheEnabled = false"
-            >OFF</BaseButton
+            >{{ t('OFF') }}</BaseButton
           >
           <BaseButton
             variant="toggle"
             :active="tempSettings.smartCacheEnabled"
             @click="tempSettings.smartCacheEnabled = true"
-            >ON</BaseButton
+            >{{ t('ON') }}</BaseButton
           >
         </div>
         <div id="bm-cache-stats" class="mm-caption my-2 font-mono">
           <div>
-            Cache {{ cacheStats.enabled ? 'enabled' : 'disabled' }} · {{ cacheStats.size }}/{{
-              cacheStats.maxSize
+            {{
+              t(
+                cacheStats.enabled
+                  ? 'Cache enabled · {size}/{maxSize} tiles'
+                  : 'Cache disabled · {size}/{maxSize} tiles',
+                cacheStats
+              )
             }}
-            tiles
           </div>
-          <div>Session hits {{ cacheStats.hits }} · misses {{ cacheStats.misses }}</div>
+          <div>{{ t('Session hits {hits} · misses {misses}', cacheStats) }}</div>
         </div>
-        <Checkbox id="bm-debug-logging" v-model="tempSettings.debugLoggingEnabled"
-          >Log actions and tile processing times in the browser console</Checkbox
-        >
+        <Checkbox id="bm-debug-logging" v-model="tempSettings.debugLoggingEnabled">{{
+          t('Log actions and tile processing times in the browser console')
+        }}</Checkbox>
       </section>
+      <section><ToolSettings v-if="profiles" v-model="profiles" /></section>
       <section>
-        <h3 class="mb-2 text-mm-heading">Extension data</h3>
+        <h3 class="mb-2 text-mm-heading">{{ t('Extension data') }}</h3>
         <SkirkPreferences :disabled="hasChanges" @imported="onPreferencesImported" />
         <p class="mm-caption mb-2">
-          Clearing data deletes your templates, favorites, color filters and synced settings.
+          {{
+            t(
+              'Clearing data deletes your templates, browser sync copy, favorites, color filters and synced settings. Shared files are kept.'
+            )
+          }}
         </p>
         <BaseButton
           id="bm-button-clear-storage"
           variant="secondary"
           class="text-mm-error! hover:bg-mm-error-bg!"
           @click="handleClearStorage"
-          >Clear extension data</BaseButton
+          >{{ t('Clear extension data') }}</BaseButton
         >
         <p class="mm-caption mt-4">Marukyu Marble v{{ version }}</p>
       </section>
     </div>
     <template #footer>
-      <BaseButton variant="secondary" :disabled="saving" @click="handleCancel">Cancel</BaseButton>
+      <BaseButton variant="secondary" :disabled="saving" @click="handleCancel">{{
+        t('Cancel')
+      }}</BaseButton>
       <BaseButton
         variant="primary"
         :disabled="!hasChanges || invalidLimit || saving"
         @click="handleApply"
-        >Apply Settings</BaseButton
+        >{{ t('Apply Settings') }}</BaseButton
       >
     </template>
   </BaseModal>
 </template>
 
 <script setup>
+import ToolSettings from '@/components/settings/ToolSettings.vue';
+import { useToolStore } from '@/stores/toolStore.js';
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -269,6 +333,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed, ref, watch } from 'vue';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
@@ -284,7 +349,13 @@ import BaseButton from '@/components/common/BaseButton.vue';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
-import { CANVAS_TILE_LIMIT, isCanvasTileLimit } from '@/utils/renderingOptions.js';
+import {
+  CANVAS_TILE_LIMIT,
+  CROSSHAIR_RADIUS,
+  isCanvasTileLimit,
+} from '@/utils/renderingOptions.js';
+
+const shapeLabels = { cross: 'Cross', diagonal: 'X shape', circle: 'Circle' };
 
 // Props
 const props = defineProps({
@@ -319,7 +390,9 @@ const statusStore = useStatusStore();
 const handleClearStorage = async () => {
   if (
     !confirm(
-      'Clear all Marukyu Marble data? This deletes your templates, synced settings, color filters and favorites. This cannot be undone.'
+      t(
+        'Clear all Marukyu Marble data? This deletes your templates, browser sync copy, settings, color filters and favorites. Shared files are kept. This cannot be undone.'
+      )
     )
   )
     return;
@@ -332,22 +405,23 @@ const handleClearStorage = async () => {
     window.location.reload();
   } catch (error) {
     saving.value = false;
-    alert('Could not clear extension data.');
+    alert(t('Could not clear extension data.'));
     statusStore.handleDisplayError('Failed to clear storage: ' + error.message);
   }
 };
 
 // Original settings when modal opened (for change detection and Cancel restoration)
 const originalSettings = ref({});
+const tools = useToolStore();
+const profiles = ref(null);
+const originalProfiles = ref('');
+const profilesChanged = computed(
+  () => !!profiles.value && JSON.stringify(profiles.value) !== originalProfiles.value
+);
 
 const visibilityItems = [
-  { key: 'showInformationHeader', label: 'Information Header' },
-  { key: 'showTemplateHeader', label: 'Template Header' },
-  { key: 'showUsername', label: 'Username' },
-  { key: 'showDroplets', label: 'Droplets' },
-  { key: 'showNextLevel', label: 'Next Level' },
-  { key: 'showFullCharge', label: 'Full Charge' },
-  { key: 'showColorMenu', label: 'Color Menu' },
+  { key: 'showAccountDetails', label: 'Show account details under More' },
+  { key: 'showColorMenu', label: 'Show used colors on the Work tab' },
 ];
 
 function updateVisibility(key, visible) {
@@ -358,6 +432,12 @@ function updateVisibility(key, visible) {
 watch(isOpen, (open) => {
   if (open) {
     originalSettings.value = settingsStore.getCurrentSettings();
+    profiles.value = null;
+    tools.ready.then(() => {
+      if (!isOpen.value) return;
+      originalProfiles.value = JSON.stringify(tools.profiles);
+      profiles.value = JSON.parse(originalProfiles.value);
+    });
     tempSettings.value = JSON.parse(JSON.stringify(originalSettings.value));
   }
 });
@@ -367,7 +447,7 @@ const changes = computed(() =>
     ([key, value]) => JSON.stringify(value) !== JSON.stringify(originalSettings.value[key])
   )
 );
-const hasChanges = computed(() => changes.value.length > 0);
+const hasChanges = computed(() => changes.value.length > 0 || profilesChanged.value);
 const invalidLimit = computed(() => !isCanvasTileLimit(tempSettings.value.canvasTileLimit));
 
 function updateRenderMode(mode) {
@@ -384,7 +464,8 @@ function onPreferencesImported() {
 
 function handleCancel() {
   if (saving.value) return;
-  if (hasChanges.value && !confirm('Discard changes? Any unsaved settings will be lost.')) return;
+  if (hasChanges.value && !confirm(t('Discard changes? Any unsaved settings will be lost.')))
+    return;
   for (const { key } of visibilityItems) {
     if (tempSettings.value[key] !== originalSettings.value[key]) {
       settingsStore[key] = originalSettings.value[key];
@@ -398,11 +479,12 @@ async function handleApply() {
   saving.value = true;
   try {
     const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
-    await settingsStore.applySettings(Object.fromEntries(changes.value));
+    if (profilesChanged.value) await tools.save(profiles.value);
+    if (changes.value.length) await settingsStore.applySettings(Object.fromEntries(changes.value));
     if (renderingChanged) refreshTiles({ overlayOnly: true, change: 'crosshair' });
     isOpen.value = false;
   } catch {
-    alert('Failed to apply settings. Please try again.');
+    alert(t('Failed to apply settings. Please try again.'));
   } finally {
     saving.value = false;
   }

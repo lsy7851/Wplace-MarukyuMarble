@@ -31,7 +31,8 @@ Use Node 22 and install the development dependencies with `pnpm install --frozen
 
 | Command | Coverage | Browser launches |
 | --- | --- | --- |
-| `pnpm test:unit` | Coordinates, bounds, settings validation, timers, counts, tile assignment, cache and patch calculations in Node. No extension build required. | 0 |
+| `pnpm test:unit` | Coordinates, bounds, settings, timers, counters, rendering, archive codecs, image round trips and simulated IndexedDB sync in Node. No extension build required. | 0 |
+| `pnpm bench:archive` | [Compare the PNG baseline and compact v2](./TEMPLATE_FORMAT.md) in Node using local Git history and generated images. | 0 |
 | `pnpm test:browser` | Builds Chrome MV3 and exercises the extension UI, storage bridge, browser image decoding, workers, downloads and map integration. | 1 |
 | `pnpm test` | Runs both groups in order. A unit failure stops the run before the browser starts. | At most 1 |
 
@@ -49,6 +50,12 @@ readings before starting another case in the same browser. Critical pressure,
 unreadable counters or new swap writes stop the run. The swap counter covers
 the entire Mac, so work in another application can also stop the tests.
 Existing swap usage alone does not block a run.
+
+For the optional monitored profile, use `MM_MEMORY_MODE=monitored pnpm test:browser`.
+At a warning the runner waits two seconds at the test boundary and checks again,
+then continues even if the warning remains. Critical pressure, invalid readings
+or a cumulative 256 MiB of new swap writes stop this session. This profile uses
+the system page size reported by `vm_stat`. It does not change macOS settings.
 
 The extension needs a matching page URL to inject its content script. Playwright supplies
 the HTML, tiles and API responses from local fixtures. Unmatched HTTP requests and WebSockets

@@ -18,6 +18,29 @@ const TILES = 'template-tiles';
 const TEMPLATES = 'templates';
 const STATE = 'library-state';
 const TEXTURES = 'indexed-textures';
+const SYNC = 'mmTemplateSync';
+const REVIEW = 'mmReviewHistory';
+
+// Local-only review samples. Keep at most three snapshots in the entire
+// library. Loading the index never materializes the large pixel arrays.
+async function reviewHistory() {
+  return (await (await getDB()).get(STATE, REVIEW)) ?? [];
+}
+async function reviewSample(id) {
+  return (await getDB()).get(STATE, [REVIEW, id]);
+}
+async function saveReviewSample(id, scope, entries) {
+  return write([STATE], async (tx) => {
+    const next = ((await tx.store.get(REVIEW)) ?? []).filter((item) => item.id !== id);
+    if (entries) {
+      next.unshift({ id, scope, at: Date.now() });
+      await tx.store.put(entries, [REVIEW, id]);
+    } else await tx.store.delete([REVIEW, id]);
+    while (next.length > 3) await tx.store.delete([REVIEW, next.pop().id]);
+    await tx.store.put(next, REVIEW);
+    return next;
+  });
+}
 let connection;
 
 function getDB() {
@@ -99,22 +122,62 @@ async function loadTemplates() {
   return db.getAllFromIndex(TEMPLATES, 'by-order');
 }
 
-async function addTemplates(entries) {
+export function libraryRevision(records) {
+  return JSON.stringify(records.map((t) => [t.id, t.sortID, t.updatedAt]));
+}
+
+async function syncBaseline(id) {
+  return (await getDB()).get(STATE, [SYNC, id]);
+}
+
+async function addTemplates(entries, sync) {
   return write([TEMPLATES, TILES, STATE], async (tx) => {
     const records = tx.objectStore(TEMPLATES);
     const tiles = tx.objectStore(TILES);
+    if (sync) {
+      const state = tx.objectStore(STATE);
+      const key = [SYNC, sync.libraryId];
+      const current = await records.index('by-order').getAll();
+      if (
+        libraryRevision(current) !== sync.revision ||
+        (await state.get(key))?.id !== sync.previous
+      ) {
+        throw new Error('Your templates changed. Review them again before syncing.');
+      }
+      await removeTextures(tx, sync.remove);
+      for (const id of sync.remove) {
+        await records.delete(id);
+        await tiles.delete(tileRange(id));
+      }
+      await state.put(sync.baseline, key);
+    }
     const last = await records.index('by-order').openKeyCursor(null, 'prev');
     let next = (last?.key ?? -1) + 1;
     const saved = [];
-    for (const { metadata, chunks, replaceId } of entries) {
+    for (const { metadata, chunks, replaceId, movedAt } of entries) {
       if (!chunks.size) throw new Error('Template has no tiles');
       const previous = replaceId ? await records.get(replaceId) : null;
       if (replaceId) {
         if (
-          previous?.displayName !== metadata.displayName ||
+          !previous ||
+          (movedAt && previous.updatedAt !== movedAt) ||
+          previous.displayName !== metadata.displayName ||
           previous.pixelCount !== metadata.pixelCount
         ) {
           throw new Error('The template changed in another tab. Reload before replacing it.');
+        }
+        if (movedAt) {
+          // A moved template gets a fresh decode-cache identity. Preserve its
+          // sync relationship as an edit, including on a later undo.
+          const state = tx.objectStore(STATE);
+          for (const key of await state.getAllKeys(IDBKeyRange.bound([SYNC], [SYNC, []]))) {
+            const base = await state.get(key);
+            const row = base?.rows?.find((row) => row.localId === replaceId);
+            if (row) {
+              row.localId = metadata.id;
+              await state.put(base, key);
+            }
+          }
         }
         await records.delete(replaceId);
         await tiles.delete(tileRange(replaceId));
@@ -169,6 +232,9 @@ async function clearLibrary() {
     await tx.objectStore(TILES).clear();
     await tx.objectStore(STATE).delete(IDBKeyRange.bound([TEXTURES], [TEXTURES, []]));
     await tx.objectStore(STATE).delete(TEXTURES);
+    await tx.objectStore(STATE).delete(IDBKeyRange.bound([REVIEW], [REVIEW, []]));
+    await tx.objectStore(STATE).delete(REVIEW);
+    await tx.objectStore(STATE).delete(IDBKeyRange.bound([SYNC], [SYNC, []]));
     await tx.objectStore(STATE).put(true, 'migrated');
   });
 }
@@ -247,7 +313,11 @@ async function getTemplateTileKeys(id, prefix) {
 
 export function useIndexedDB() {
   return {
+    reviewHistory,
+    reviewSample,
+    saveReviewSample,
     loadTemplates,
+    syncBaseline,
     addTemplates,
     updateTemplates,
     deleteTemplates,

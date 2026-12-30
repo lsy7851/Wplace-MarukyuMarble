@@ -57,7 +57,7 @@ test('failed settings stay editable and discard restores both the preview and th
   const cancel = dialog.getByText('Cancel', { exact: true });
   const toggle = dialog.locator('#bm-top-bar-enabled');
   const renderer = dialog.getByLabel('Independent renderer');
-  const user = dialog.getByRole('checkbox', { name: 'Username' });
+  const user = dialog.getByRole('checkbox', { name: 'Show account details under More' });
   await openTools(page);
   const name = page.locator('#bm-user-name');
   const bar = page.locator('#bm-top-progress-bar');

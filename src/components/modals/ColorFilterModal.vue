@@ -2,7 +2,7 @@
   <ModalPanel
     id="bm-color-filter-overlay"
     :open="modelValue"
-    aria-label="Template Color Filter"
+    :aria-label="t('Template Color Filter')"
     class="mm-panel"
     :class="settingsStore.mobileMode ? 'w-mm-detail' : 'w-mm-dialog'"
     @escape="!savingExclusions && handleClose()"
@@ -10,37 +10,37 @@
     <div
       data-drag-handle
       :inert="savingExclusions"
-      class="flex shrink-0 cursor-grab touch-none flex-wrap items-center gap-1 border-b border-mm-line py-2 pr-2 pl-4 select-none mm-landscape:py-1"
+      class="flex shrink-0 cursor-grab touch-none flex-wrap items-center gap-1 border-b border-mm-line py-1.5 pr-2 pl-2.5 select-none mm-landscape:py-1"
     >
-      <h2 class="mr-auto text-mm-title max-[390px]:text-mm-heading">Colors</h2>
+      <h2 class="mr-auto text-mm-title max-[390px]:text-mm-heading">{{ t('Colors') }}</h2>
       <IconButton
-        :title="`Switch to ${viewMode === 'list' ? 'Grid' : 'List'} view`"
+        :title="t(viewMode === 'list' ? 'Switch to Grid view' : 'Switch to List view')"
         :icon="viewMode === 'list' ? 'overview' : 'list'"
         :disabled="savingView"
         @click="toggleView"
       />
       <IconButton
-        title="Toggle Compact Color List"
+        :title="t('Toggle Compact Color List')"
         icon="anchor"
         :active="compactOpen"
         @click="handleCompactList"
       />
-      <IconButton title="Open settings" icon="sliders" @click="handleSettings" />
-      <IconButton title="Close" icon="cross" @click="handleClose" />
+      <IconButton :title="t('Open settings')" icon="sliders" @click="handleSettings" />
+      <IconButton :title="t('Close')" icon="cross" @click="handleClose" />
     </div>
     <div
-      class="mm-scrollbar flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain p-4 max-[390px]:p-3 [&>*]:shrink-0"
+      class="mm-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-2.5 [&>*]:shrink-0"
       :inert="savingExclusions"
     >
-      <section class="flex flex-col gap-2 rounded-mm-medium bg-mm-subtle p-3">
+      <section class="flex flex-col gap-1.5 rounded-mm-medium bg-mm-subtle p-2">
         <div class="flex items-center justify-between gap-2">
           <h3 class="truncate text-mm-label" :title="tracked[0]?.displayName">
             {{
               tracked.length === 1
                 ? tracked[0].displayName
                 : tracked.length
-                  ? tracked.length + ' active templates'
-                  : 'No active templates'
+                  ? t('{n} active templates', { n: tracked.length })
+                  : t('No active templates')
             }}
           </h3>
           <strong v-if="overallProgress.totalRequired" class="text-mm-heading tabular-nums"
@@ -50,16 +50,52 @@
         <template v-if="overallProgress.totalRequired">
           <ProgressBar :percentage="overallProgress.percentage" />
           <p class="mm-caption">
-            {{ overallProgress.totalPainted.toLocaleString() }} /
-            {{ overallProgress.totalRequired.toLocaleString() }} pixels painted
+            {{
+              t('{done} / {total} pixels painted', {
+                done: overallProgress.totalPainted.toLocaleString(),
+                total: overallProgress.totalRequired.toLocaleString(),
+              })
+            }}
             <span v-if="preferences.includeWrongPixels && overallProgress.totalWrong"
-              >({{ overallProgress.totalWrong.toLocaleString() }} wrong)</span
+              >({{ t('{n} wrong', { n: overallProgress.totalWrong.toLocaleString() }) }})</span
             >
-            · {{ overallProgress.remaining.toLocaleString() }} left
+            · {{ t('{n} left', { n: overallProgress.remaining.toLocaleString() }) }}
           </p>
         </template>
         <p v-else-if="overallProgress.excludedCount" class="mm-caption">
-          All colors excluded from progress
+          {{ t('All colors excluded from progress') }}
+        </p>
+      </section>
+      <section class="flex flex-col items-start gap-0.5 border-b border-mm-line pb-2">
+        <h3 class="text-mm-label">{{ t('Progress and crosshairs') }}</h3>
+        <p class="mm-caption">
+          {{
+            t(
+              'Visibility and crosshairs change immediately. Save exclusions with Update Stats or Apply Colors.'
+            )
+          }}
+        </p>
+        <Checkbox
+          id="bm-include-wrong-progress"
+          v-model="includeWrongPixels"
+          :disabled="savingIncludeWrong"
+        >
+          {{ t('Include wrong pixels in progress') }}
+        </Checkbox>
+        <Checkbox id="bm-enhance-wrong" v-model="enhanceWrongColors" :disabled="savingEnhanceWrong">
+          {{ t('Show crosshairs on wrong pixels') }}
+        </Checkbox>
+        <BaseButton variant="secondary" compact @click="disableAllEnhanced">{{
+          t('Disable all Enhanced')
+        }}</BaseButton>
+        <p class="mm-caption mt-1">
+          {{
+            t(
+              settingsStore.showLeftOnColor
+                ? 'Palette counts are on. Change them in Settings.'
+                : 'Palette counts are off. Change them in Settings.'
+            )
+          }}
         </p>
       </section>
       <div class="grid grid-cols-2 gap-2">
@@ -68,59 +104,59 @@
           compact
           :active="!showFullPalette"
           @click="showFullPalette = false"
-          >Used ({{ usedColors.length }})</BaseButton
+          >{{ t('Used ({n})', { n: usedColors.length }) }}</BaseButton
         >
         <BaseButton
           variant="toggle"
           compact
           :active="showFullPalette"
           @click="showFullPalette = true"
-          >All colors ({{ colorData.length }})</BaseButton
+          >{{ t('All colors ({n})', { n: colorData.length }) }}</BaseButton
         >
         <BaseInput
           v-model="searchQuery"
-          aria-label="Search colors"
-          placeholder="Search colors..."
+          :aria-label="t('Search colors')"
+          :placeholder="t('Search colors...')"
           @keydown="$event.key !== 'Escape' && $event.stopPropagation()"
           @keyup.stop
         />
         <select
           v-model="sortMode"
-          aria-label="Sort colors"
+          :aria-label="t('Sort colors')"
           :disabled="savingSort"
           class="mm-field min-w-0 px-2"
         >
-          <option value="default">Default</option>
-          <option value="name-asc">Name (A-Z)</option>
-          <option value="name-desc">Name (Z-A)</option>
-          <option value="premium">Premium First</option>
-          <option value="enhanced">Enhanced Only</option>
-          <option value="wrong-desc">Most Wrong</option>
-          <option value="wrong-asc">Least Wrong</option>
-          <option value="missing-desc">Most Missing</option>
-          <option value="missing-asc">Least Missing</option>
-          <option value="total-desc">Most Total</option>
-          <option value="total-asc">Least Total</option>
-          <option value="percentage-desc">Highest %</option>
-          <option value="percentage-asc">Lowest %</option>
+          <option value="default">{{ t('Default') }}</option>
+          <option value="name-asc">{{ t('Name (A-Z)') }}</option>
+          <option value="name-desc">{{ t('Name (Z-A)') }}</option>
+          <option value="premium">{{ t('Premium First') }}</option>
+          <option value="enhanced">{{ t('Enhanced Only') }}</option>
+          <option value="wrong-desc">{{ t('Most Wrong') }}</option>
+          <option value="wrong-asc">{{ t('Least Wrong') }}</option>
+          <option value="missing-desc">{{ t('Most Missing') }}</option>
+          <option value="missing-asc">{{ t('Least Missing') }}</option>
+          <option value="total-desc">{{ t('Most Total') }}</option>
+          <option value="total-asc">{{ t('Least Total') }}</option>
+          <option value="percentage-desc">{{ t('Highest %') }}</option>
+          <option value="percentage-asc">{{ t('Lowest %') }}</option>
         </select>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-1">
-        <span class="mm-caption">{{ filteredColors.length }} matches</span>
+        <span class="mm-caption">{{ t('{n} matches', { n: filteredColors.length }) }}</span>
         <div class="flex gap-1">
           <BaseButton
             variant="quiet"
             compact
             :disabled="!filteredColors.length"
             @click="setColorsEnabled(filteredColors, true)"
-            >Show matches</BaseButton
+            >{{ t('Show matches') }}</BaseButton
           >
           <BaseButton
             variant="quiet"
             compact
             :disabled="!filteredColors.length"
             @click="setColorsEnabled(filteredColors, false)"
-            >Hide matches</BaseButton
+            >{{ t('Hide matches') }}</BaseButton
           >
         </div>
       </div>
@@ -141,57 +177,37 @@
           @enhance-only="enhanceOnly(color.colorKey)"
           @toggle-excluded="toggleColorExcluded(color.colorKey)"
         />
-        <p v-if="!filteredColors.length" class="mm-caption col-span-full py-4 text-center">
-          No matching colors
+        <p v-if="!filteredColors.length" class="mm-caption col-span-full py-2 text-center">
+          {{ t('No matching colors') }}
         </p>
       </div>
-      <section class="flex flex-col items-start gap-1 border-t border-mm-line pt-3">
-        <h3 class="text-mm-label">Progress and crosshairs</h3>
-        <p class="mm-caption">
-          Visibility and crosshairs change immediately. Save exclusions with Update Stats or Apply
-          Colors.
-        </p>
-        <Checkbox
-          id="bm-include-wrong-progress"
-          v-model="includeWrongPixels"
-          :disabled="savingIncludeWrong"
-        >
-          Include wrong pixels in progress
-        </Checkbox>
-        <Checkbox id="bm-enhance-wrong" v-model="enhanceWrongColors" :disabled="savingEnhanceWrong">
-          Show crosshairs on wrong pixels
-        </Checkbox>
-        <BaseButton variant="secondary" compact @click="disableAllEnhanced"
-          >Disable all Enhanced</BaseButton
-        >
-        <p class="mm-caption mt-1">
-          Palette counts are {{ settingsStore.showLeftOnColor ? 'on' : 'off' }}. Change them in
-          Settings.
-        </p>
-      </section>
     </div>
     <p
       v-if="exclusionError"
       role="alert"
       class="shrink-0 px-3 text-center text-mm-caption text-mm-error"
     >
-      Could not save progress exclusions. Try again or close to discard your changes.
+      {{ t('Could not save progress exclusions. Try again or close to discard your changes.') }}
     </p>
     <div
-      class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mm-line p-3 mm-landscape:py-1"
+      class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mm-line p-2 mm-landscape:py-1"
     >
-      <span v-if="pendingExclusions && !exclusionError" class="mm-caption mr-auto"
-        >Unsaved exclusions</span
-      >
-      <BaseButton variant="secondary" :disabled="savingExclusions" @click="handleUpdateStats"
-        >Update Stats</BaseButton
-      >
-      <BaseButton :disabled="savingExclusions" @click="handleApply">Apply Colors</BaseButton>
+      <span v-if="pendingExclusions && !exclusionError" class="mm-caption mr-auto">{{
+        t('Unsaved exclusions')
+      }}</span>
+      <BaseButton variant="secondary" :disabled="savingExclusions" @click="handleUpdateStats">{{
+        t('Update Stats')
+      }}</BaseButton>
+      <BaseButton :disabled="savingExclusions" @click="handleApply">{{
+        t('Apply Colors')
+      }}</BaseButton>
     </div>
   </ModalPanel>
 </template>
 
 <script setup>
+import { useToolStore } from '@/stores/toolStore.js';
+const tools = useToolStore();
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -202,6 +218,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed, ref, watch } from 'vue';
 import ModalPanel from '@/components/modals/ModalPanel.vue';
 import ColorFilterItem from '@/components/color-filter/ColorFilterItem.vue';
@@ -298,10 +315,12 @@ const exclusionError = ref(false);
 const filteredColors = computed(() => {
   const excluded = pendingExclusions.value ?? preferences.excludedColors;
   const colors = showFullPalette.value ? colorData.value : usedColors.value;
-  return filterColors(colors, searchQuery.value, sortMode.value).map((color) => ({
-    ...color,
-    isExcluded: excluded.includes(color.colorKey),
-  }));
+  return filterColors(colors.filter(tools.inView), searchQuery.value, sortMode.value).map(
+    (color) => ({
+      ...color,
+      isExcluded: excluded.includes(color.colorKey),
+    })
+  );
 });
 
 watch(

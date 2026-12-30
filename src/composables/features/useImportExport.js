@@ -37,19 +37,24 @@ export function useImportExport() {
     status.handleDisplayStatus(`Imported ${entries.length} template(s) from ${source}.`);
   }
 
-  async function exportToFile(
+  async function exportToFile({
     selection = templates.templates,
-    filename = 'MarukyuMarble-templates.json'
-  ) {
-    const archive = await encodeArchive([...selection], db);
-    const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' });
+    filename = 'MarukyuMarble-templates.json',
+    legacy = false,
+  } = {}) {
+    const archive = await encodeArchive([...selection], db, { legacy });
+    const blob = new Blob([JSON.stringify(archive)], { type: 'application/json' });
     downloadBlob(blob, filename);
     status.handleDisplayStatus(`Exported ${archive.templateCount} template(s) to ${filename}.`);
   }
 
-  function exportTemplate(template) {
+  function exportTemplate(template, legacy = false) {
     const name = template.displayName.replace(/[\\/:*?"<>|]/g, '_');
-    return exportToFile([template], (name || 'template') + '.json');
+    return exportToFile({
+      selection: [template],
+      filename: (name || 'template') + '.json',
+      legacy,
+    });
   }
 
   return { importFromFile, importArchive, exportToFile, exportTemplate };

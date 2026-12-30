@@ -59,8 +59,12 @@ export function drawTemplatePixels({ width, height, data }, dots, step, write) {
 export function mergeTileStats(stats, { colors, transparentPixelCount, validPixelCount }) {
   stats.transparentPixelCount += transparentPixelCount;
   stats.validPixelCount += validPixelCount;
+  mergePalette(stats.colorPalette, colors);
+}
+
+export function mergePalette(palette, colors) {
   for (const [rgb, count] of colors) {
     const key = `${rgb >>> 16},${(rgb >>> 8) & 255},${rgb & 255}`;
-    stats.colorPalette[key] = (stats.colorPalette[key] ?? 0) + count;
+    palette[key] = (palette[key] ?? 0) + count;
   }
 }

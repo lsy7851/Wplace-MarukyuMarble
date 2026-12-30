@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t, locationDetail, translateError } from '@/i18n/index.js';
 import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import BaseInput from '@/components/common/BaseInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
@@ -77,28 +78,30 @@ function handleKey(event) {
       v-if="!manual"
       class="rounded-lg border border-mm-line bg-mm-subtle/60 px-3 py-2 text-xs text-mm-secondary"
     >
-      <p v-if="position.secondaryInfo" class="mb-1 wrap-anywhere">{{ position.secondaryInfo }}</p>
+      <p v-if="position.secondaryInfo" class="mb-1 wrap-anywhere">
+        {{ locationDetail(position.secondaryInfo) }}
+      </p>
       <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
         <span>{{ position.lat.toFixed(6) }}, {{ position.lon.toFixed(6) }}</span>
         <span v-if="position.zoom != null" class="text-mm-info"
-          >Zoom {{ Number(position.zoom.toFixed(3)) }}</span
+          >{{ t('Zoom') }} {{ Number(position.zoom.toFixed(3)) }}</span
         >
       </p>
     </div>
     <div class="space-y-1">
-      <label for="location-name" class="text-sm font-semibold">Name</label>
+      <label for="location-name" class="text-sm font-semibold">{{ t('Name') }}</label>
       <BaseInput
         id="location-name"
         v-model="name"
         ref="nameInput"
         required
         :disabled="busy"
-        placeholder="e.g. My mural"
+        :placeholder="t('e.g. My mural')"
       />
     </div>
     <template v-if="manual">
       <div class="space-y-1">
-        <label class="text-sm font-semibold" for="location-link">Wplace link</label>
+        <label class="text-sm font-semibold" for="location-link">{{ t('Wplace link') }}</label>
         <BaseInput
           id="location-link"
           v-model="link"
@@ -108,14 +111,14 @@ function handleKey(event) {
         <p class="text-xs text-mm-secondary">
           {{
             linked
-              ? 'Clear the link to enter coordinates manually.'
-              : 'Paste a link or enter coordinates below.'
+              ? t('Clear the link to enter coordinates manually.')
+              : t('Paste a link or enter coordinates below.')
           }}
         </p>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div class="min-w-0 space-y-1">
-          <label class="text-sm font-semibold" for="location-lat">Latitude</label>
+          <label class="text-sm font-semibold" for="location-lat">{{ t('Latitude') }}</label>
           <BaseInput
             id="location-lat"
             :model-value="linked ? (position?.lat ?? '') : latitude"
@@ -126,7 +129,7 @@ function handleKey(event) {
           />
         </div>
         <div class="min-w-0 space-y-1">
-          <label class="text-sm font-semibold" for="location-lon">Longitude</label>
+          <label class="text-sm font-semibold" for="location-lon">{{ t('Longitude') }}</label>
           <BaseInput
             id="location-lon"
             :model-value="linked ? (position?.lon ?? '') : longitude"
@@ -139,14 +142,20 @@ function handleKey(event) {
       </div>
       <div class="space-y-1">
         <label class="text-sm font-semibold" for="location-zoom"
-          >Zoom <span class="text-xs font-normal text-mm-secondary">(optional)</span></label
+          >{{ t('Zoom') }}
+          <span class="text-xs font-normal text-mm-secondary">{{ t('(optional)') }}</span></label
         >
         <BaseInput
           id="location-zoom"
           :model-value="linked ? (position?.zoom ?? '') : zoom"
           :readonly="linked"
           :disabled="busy"
-          :placeholder="`Default (${WPLACE_CONSTANTS.MIN_ZOOM} to ${WPLACE_CONSTANTS.MAX_ZOOM})`"
+          :placeholder="
+            t('Default ({min} to {max})', {
+              min: WPLACE_CONSTANTS.MIN_ZOOM,
+              max: WPLACE_CONSTANTS.MAX_ZOOM,
+            })
+          "
           @update:model-value="zoom = $event"
         />
       </div>
@@ -157,12 +166,14 @@ function handleKey(event) {
       class="text-sm wrap-anywhere"
       :class="problem ? 'text-mm-warning' : 'text-mm-error'"
     >
-      {{ problem || store.error }}
+      {{ translateError(problem || store.error) }}
     </p>
     <div class="mt-1 flex flex-wrap justify-end gap-2">
-      <BaseButton variant="secondary" :disabled="busy" @click="emit('cancel')">Cancel</BaseButton>
+      <BaseButton variant="secondary" :disabled="busy" @click="emit('cancel')">{{
+        t('Cancel')
+      }}</BaseButton>
       <BaseButton type="submit" variant="primary" :disabled="!canSave">
-        {{ renaming ? 'Save name' : 'Save to Favorites' }}
+        {{ t(renaming ? 'Save name' : 'Save to Favorites') }}
       </BaseButton>
     </div>
   </form>

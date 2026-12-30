@@ -35,8 +35,6 @@ async function upload() {
     field.value = [1000, 1001, 999, 0][index];
     field.dispatchEvent(new Event('input'));
   });
-  await Promise.resolve();
-  ui.querySelector('#bm-button-create').click();
   canvas.width = canvas.height = 1000;
   ctx.fillStyle = 'white';
   ctx.fillRect(0, 0, 1000, 1000);
@@ -75,6 +73,19 @@ test(
         mime: 'image/png',
         body: { type: 'base64', value: png },
       });
+    await until(() => {
+      const ui = document.querySelector('marukyu-marble-ui').shadowRoot;
+      return (
+        !!ui.querySelector('#bm-input-file-template').files.length &&
+        !ui.querySelector('#bm-button-create').disabled
+      );
+    });
+    await evaluate(() => {
+      document
+        .querySelector('marukyu-marble-ui')
+        .shadowRoot.querySelector('#bm-button-create')
+        .click();
+    });
     await until(
       () =>
         !document

@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed, ref } from 'vue';
 import OverlayVisibility from '@/components/overlay/OverlayVisibility.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
@@ -33,9 +34,12 @@ const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
 const { viewTemplates } = useNavigation();
 const count = computed(() => templates.enabledTemplates.length);
 const title = computed(() =>
-  tracked.value.length === 1 ? tracked.value[0].displayName : `${count.value} active templates`
+  tracked.value.length === 1
+    ? tracked.value[0].displayName
+    : t('{n} active templates', { n: count.value })
 );
 const preview = computed(() => tracked.value.length === 1 && tracked.value[0].thumbnail);
+const scoped = computed(() => tracked.value.some((template) => template.workArea?.enabled));
 const complete = computed(() => progress.value.totalRequired > 0 && !progress.value.remaining);
 const moving = ref(false);
 
@@ -54,7 +58,7 @@ async function showAll() {
 <template>
   <div
     v-if="!count && !minimized"
-    class="flex flex-col items-center gap-3 rounded-mm-medium bg-mm-subtle p-4 text-center"
+    class="flex flex-col items-center gap-2 rounded-mm-medium bg-mm-subtle p-2.5 text-center"
   >
     <span
       class="grid size-10 place-items-center rounded-mm-medium bg-mm-selected text-mm-on-selected"
@@ -65,23 +69,23 @@ async function showAll() {
       <h2 class="text-mm-heading">
         {{
           templates.isLoading
-            ? 'Loading templates…'
+            ? t('Loading templates…')
             : templates.templates.length
-              ? 'No active templates'
-              : 'Add your first template'
+              ? t('No active templates')
+              : t('Add your first template')
         }}
       </h2>
       <p v-if="!templates.isLoading" class="mt-1 text-mm-body text-mm-secondary">
         {{
           templates.templates.length
-            ? 'Turn on one or more saved templates to track them here.'
-            : 'Add an image or import a backup to start tracking pixels on the map.'
+            ? t('Turn on one or more saved templates to track them here.')
+            : t('Add an image or import a backup to start tracking pixels on the map.')
         }}
       </p>
     </div>
     <BaseButton v-if="!templates.isLoading" @click="$emit('templates')">
       <MarbleIcon :name="templates.templates.length ? 'layers' : 'plus'" />
-      {{ templates.templates.length ? 'Choose templates' : 'Add template' }}
+      {{ t(templates.templates.length ? 'Choose templates' : 'Add template') }}
     </BaseButton>
   </div>
 
@@ -95,26 +99,26 @@ async function showAll() {
       <b>{{ progress.percentage }}%</b>
       <span
         class="w-full truncate text-center text-mm-secondary"
-        :title="formatNumber(progress.remaining) + ' left'"
+        :title="t('{n} left', { n: formatNumber(progress.remaining) })"
       >
-        {{ formatNumber(progress.remaining) }} left
+        {{ t('{n} left', { n: formatNumber(progress.remaining) }) }}
       </span>
     </template>
-    <span v-else class="text-center">{{ progress.excludedCount ? 'Excluded' : 'Empty' }}</span>
+    <span v-else class="text-center">{{ t(progress.excludedCount ? 'Excluded' : 'Empty') }}</span>
   </div>
 
-  <div v-else-if="!minimized" class="flex flex-col gap-2.5">
+  <div v-else-if="!minimized" class="flex flex-col gap-2">
     <div
       :id="settings.miniTrackerEnabled ? 'bm-mini-tracker' : undefined"
-      class="flex flex-col gap-3"
+      class="flex flex-col gap-1.5"
     >
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
         <button
           type="button"
-          title="Choose templates"
-          aria-label="Choose templates"
+          :title="t('Choose templates')"
+          :aria-label="t('Choose templates')"
           @click="$emit('templates')"
-          class="mm-quiet grid size-[max(40px,var(--mm-compact))] shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-subtle text-mm-secondary"
+          class="mm-quiet grid size-[max(36px,var(--mm-compact))] shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-subtle text-mm-secondary"
         >
           <img
             v-if="preview"
@@ -127,9 +131,18 @@ async function showAll() {
         <div class="min-w-0 flex-1">
           <h2 class="truncate text-mm-heading" :title="title">{{ title }}</h2>
           <p class="mm-caption mt-0.5">
-            <span v-if="templates.overlayHidden" class="text-mm-warning">Hidden on map</span>
-            <template v-else-if="focused && count > 1">1 of {{ count }} active in view</template>
-            <template v-else-if="count > 1">Combined progress</template>
+            <span v-if="templates.overlayHidden" class="text-mm-warning">{{
+              t('Hidden on map')
+            }}</span>
+            <template v-else-if="scoped && tracked.length === 1"
+              >{{ t('Work area ·') }} {{ tracked[0].imageWidth }} ×
+              {{ tracked[0].imageHeight }} px</template
+            >
+            <template v-else-if="scoped">{{ t('Includes work areas') }}</template>
+            <template v-else-if="focused && count > 1">{{
+              t('1 of {n} active in view', { n: count })
+            }}</template>
+            <template v-else-if="count > 1">{{ t('Combined progress') }}</template>
             <template v-else
               >{{ tracked[0].imageWidth }} × {{ tracked[0].imageHeight }} px</template
             >
@@ -141,29 +154,38 @@ async function showAll() {
           variant="secondary"
           :disabled="moving"
           @click="showAll"
-          >View all</BaseButton
+          >{{ t('View all') }}</BaseButton
         >
         <OverlayVisibility />
       </div>
       <template v-if="settings.miniTrackerEnabled">
         <template v-if="progress.totalRequired">
-          <div class="flex flex-col gap-2 rounded-mm-medium bg-mm-subtle p-3 tabular-nums">
-            <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
+          <div class="flex flex-col gap-1 rounded-mm-medium bg-mm-subtle px-2 py-1.5 tabular-nums">
+            <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2">
               <strong class="text-mm-metric">{{ progress.percentage }}%</strong>
               <p class="mm-caption col-span-2 row-start-2">
-                {{ formatNumber(progress.totalPainted) }} /
-                {{ formatNumber(progress.totalRequired) }} pixels painted
+                {{
+                  t('{done} / {total} pixels painted', {
+                    done: formatNumber(progress.totalPainted),
+                    total: formatNumber(progress.totalRequired),
+                  })
+                }}
               </p>
               <span
                 class="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1 text-right text-mm-label"
               >
                 <template v-if="complete">
-                  <MarbleIcon name="check" class="text-mm-success" /> Complete
+                  <MarbleIcon name="check" class="text-mm-success" /> {{ t('Complete') }}
                 </template>
-                <template v-else>{{ formatNumber(progress.remaining) }} left</template>
+                <template v-else>{{
+                  t('{n} left', { n: formatNumber(progress.remaining) })
+                }}</template>
               </span>
             </div>
-            <ProgressBar :percentage="progress.percentage" :label="title + ' progress'" />
+            <ProgressBar
+              :percentage="progress.percentage"
+              :label="t('{name} progress', { name: title })"
+            />
             <p
               v-if="progress.totalObserved < progress.totalRequired"
               class="mm-caption flex items-center gap-1.5"
@@ -171,16 +193,21 @@ async function showAll() {
               <MarbleIcon name="clock" />
               {{
                 progress.totalObserved
-                  ? formatNumber(progress.totalRequired - progress.totalObserved) +
-                    (progress.totalRequired - progress.totalObserved === 1 ? ' pixel' : ' pixels') +
-                    ' not checked yet'
-                  : 'Waiting for map tiles'
+                  ? t(
+                      progress.totalRequired - progress.totalObserved === 1
+                        ? '{n} pixel not checked yet'
+                        : '{n} pixels not checked yet',
+                      { n: formatNumber(progress.totalRequired - progress.totalObserved) }
+                    )
+                  : t('Waiting for map tiles')
               }}
             </p>
           </div>
         </template>
-        <p v-else class="rounded-mm-medium bg-mm-subtle p-3 text-mm-secondary">
-          {{ progress.excludedCount ? 'All colors excluded from progress' : 'No paintable pixels' }}
+        <p v-else class="rounded-mm-medium bg-mm-subtle p-2 text-mm-secondary">
+          {{
+            t(progress.excludedCount ? 'All colors excluded from progress' : 'No paintable pixels')
+          }}
         </p>
         <button
           v-if="progress.excludedCount || preferences.includeWrongPixels"
@@ -189,11 +216,14 @@ async function showAll() {
           class="mm-quiet flex min-h-(--mm-compact) flex-wrap items-center gap-x-2 px-2 text-left text-mm-caption"
           @click="$emit('colors')"
         >
-          <span v-if="progress.excludedCount"
-            >{{ progress.excludedCount }}
-            {{ progress.excludedCount === 1 ? 'color' : 'colors' }} excluded</span
-          >
-          <span v-if="preferences.includeWrongPixels">Wrong pixels counted as painted</span>
+          <span v-if="progress.excludedCount">{{
+            t(progress.excludedCount === 1 ? '{n} color excluded' : '{n} colors excluded', {
+              n: progress.excludedCount,
+            })
+          }}</span>
+          <span v-if="preferences.includeWrongPixels">{{
+            t('Wrong pixels counted as painted')
+          }}</span>
           <MarbleIcon name="right" class="ml-auto" />
         </button>
       </template>

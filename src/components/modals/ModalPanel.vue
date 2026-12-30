@@ -14,6 +14,12 @@ const emit = defineEmits(['escape']);
 const overlayRoot = inject('overlayRoot');
 const panel = useTemplateRef('panel');
 
+// A closing panel stays in the DOM during its fade. It must not receive
+// clicks or block Escape on a dialog opened before that animation ends.
+function setClosing(element, closing) {
+  element.inert = closing;
+}
+
 // Pinned colors and the map remain usable alongside these non-blocking dialogs.
 watch(
   () => props.open,
@@ -27,7 +33,7 @@ watch(
 
     function onKeydown(event) {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
-      const dialogs = overlayRoot.querySelectorAll('[role="dialog"]:not([data-pinned])');
+      const dialogs = overlayRoot.querySelectorAll('[role="dialog"]:not([data-pinned], [inert])');
       if (dialogs[dialogs.length - 1] !== element) return;
       event.preventDefault();
       emit('escape');
@@ -51,7 +57,11 @@ watch(
 
 <template>
   <Teleport :to="overlayRoot">
-    <Transition name="modal-fade">
+    <Transition
+      name="modal-fade"
+      @before-leave="setClosing($event, true)"
+      @before-enter="setClosing($event, false)"
+    >
       <FloatingPanel
         v-if="open"
         ref="panel"

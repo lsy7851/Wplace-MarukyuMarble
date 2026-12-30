@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t, translateError } from '@/i18n/index.js';
 import { ref, useTemplateRef, watch } from 'vue';
 import { useImportExport } from '@/composables/features/useImportExport.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
@@ -49,7 +50,10 @@ function importBackup() {
     if (!count) throw new Error('The Skirk backup contains no templates.');
     if (
       !confirm(
-        `Add ${count} template(s) from this site's Skirk backup? This adds copies even if you already imported them. The backup will stay unchanged.`
+        t(
+          "Add {count} template(s) from this site's Skirk backup? This adds copies even if you already imported them. The backup will stay unchanged.",
+          { count }
+        )
       )
     )
       return false;
@@ -78,32 +82,35 @@ async function importTemplates(action) {
 <template>
   <BaseModal
     v-model="open"
-    title="Import Templates"
+    :title="t('Import Templates')"
     :show-close="!busy"
     :close-on-esc="!busy"
     :mobile-mode="settings.mobileMode"
   >
     <p class="mb-3 text-sm text-mm-secondary">
-      Add templates from Blue Marble, Skirk Marble or Marukyu Marble. Existing templates will be
-      kept.
+      {{
+        t(
+          'Add templates from Blue Marble, Skirk Marble or Marukyu Marble. Existing templates will be kept.'
+        )
+      }}
     </p>
     <button
       id="bm-import-drop"
       type="button"
       :disabled="busy"
       :class="dragging ? 'border-mm-action bg-mm-action/10' : 'border-mm-line bg-mm-subtle'"
-      class="flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-3 py-8 text-sm text-mm-text hover:border-mm-action disabled:cursor-progress mm-landscape:py-3"
+      class="flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-2 py-5 text-sm text-mm-text hover:border-mm-action disabled:cursor-progress mm-landscape:py-3"
       @click="input.click()"
       @dragover.prevent="dragging = true"
       @dragleave="dragging = false"
       @drop.stop.prevent="importFile($event.dataTransfer.files[0])"
     >
       <span class="pointer-events-none font-bold">{{
-        busy ? 'Reading templates…' : 'Drop a JSON file here'
+        t(busy ? 'Reading templates…' : 'Drop a JSON file here')
       }}</span>
-      <span v-if="!busy" class="pointer-events-none mt-1 text-mm-secondary"
-        >or click to browse</span
-      >
+      <span v-if="!busy" class="pointer-events-none mt-1 text-mm-secondary">{{
+        t('or click to browse')
+      }}</span>
     </button>
     <input
       id="bm-import-file"
@@ -113,7 +120,9 @@ async function importTemplates(action) {
       accept=".json,application/json"
       @change="importFile($event.target.files[0])"
     />
-    <p v-if="error" role="alert" class="mt-3 text-sm break-words text-mm-error">{{ error }}</p>
+    <p v-if="error" role="alert" class="mt-3 text-sm break-words text-mm-error">
+      {{ translateError(error) }}
+    </p>
     <button
       v-if="backupAvailable"
       type="button"
@@ -121,7 +130,7 @@ async function importTemplates(action) {
       class="mm-quiet mt-3 min-h-(--mm-control) w-full px-3 text-mm-label"
       @click="importBackup"
     >
-      Import local Skirk backup
+      {{ t('Import local Skirk backup') }}
     </button>
   </BaseModal>
 </template>

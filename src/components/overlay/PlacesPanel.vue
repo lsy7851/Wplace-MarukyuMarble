@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t, translateError } from '@/i18n/index.js';
 import { nextTick, ref, useTemplateRef, watch } from 'vue';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
@@ -133,7 +134,9 @@ function visit(location) {
 function importFavorites() {
   if (
     confirm(
-      'Copy these locations to Marukyu Marble’s synced favorites? The Skirk Marble list will stay unchanged.'
+      t(
+        'Copy these locations to Marukyu Marble’s synced favorites? The Skirk Marble list will stay unchanged.'
+      )
     )
   ) {
     run(async () => {
@@ -143,38 +146,40 @@ function importFavorites() {
 }
 
 function clearFavorites() {
-  if (confirm(`Clear all ${store.count} Marukyu Marble favorites?`)) run(store.clearAllFavorites);
+  if (confirm(t('Clear all {n} Marukyu Marble favorites?', { n: store.count })))
+    run(store.clearAllFavorites);
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-3" :inert="!!draft">
+  <div class="flex flex-col gap-2" :inert="!!draft">
     <p v-if="!draft && (store.error || error)" role="alert" class="wrap-anywhere text-mm-error">
-      {{ store.error || error }}
+      {{ translateError(store.error || error) }}
     </p>
     <p v-if="!store.isLoaded && !store.error" role="status" class="text-mm-secondary">
-      Loading favorites…
+      {{ t('Loading favorites…') }}
     </p>
     <template v-if="store.isLoaded">
       <div class="grid grid-cols-2 gap-2">
-        <BaseButton aria-label="Save current view" :disabled="busy" @click="capture('view')">
-          <MarbleIcon name="location" /> Save view
+        <BaseButton :aria-label="t('Save current view')" :disabled="busy" @click="capture('view')">
+          <MarbleIcon name="location" /> {{ t('Save view') }}
         </BaseButton>
         <BaseButton
           variant="secondary"
-          aria-label="Save selected pixel"
+          :aria-label="t('Save selected pixel')"
           :disabled="busy || !coords.hasCoords"
           @click="capture('pixel')"
         >
-          <MarbleIcon name="pointer" /> Save pixel
+          <MarbleIcon name="pointer" /> {{ t('Save pixel') }}
         </BaseButton>
       </div>
       <p class="mm-caption text-center">
         <template v-if="coords.hasCoords">
-          Tile {{ coords.tileX }}, {{ coords.tileY }} · Pixel {{ coords.pixelX }},
+          {{ t('Tile') }} {{ coords.tileX }}, {{ coords.tileY }} {{ t('· Pixel') }}
+          {{ coords.pixelX }},
           {{ coords.pixelY }}
         </template>
-        <template v-else>Select a pixel on the map to save its position.</template>
+        <template v-else>{{ t('Select a pixel on the map to save its position.') }}</template>
       </p>
       <div class="flex flex-col gap-1">
         <BaseButton
@@ -184,7 +189,7 @@ function clearFavorites() {
           :disabled="busy"
           @click="edit('manual')"
         >
-          <MarbleIcon name="plus" /> Link or coordinates
+          <MarbleIcon name="plus" /> {{ t('Link or coordinates') }}
         </BaseButton>
         <BaseButton
           id="bm-go-coordinates"
@@ -195,7 +200,7 @@ function clearFavorites() {
           aria-controls="bm-destination"
           @click="showDestination = !showDestination"
         >
-          <MarbleIcon name="target" /> Go to coordinates
+          <MarbleIcon name="target" /> {{ t('Go to coordinates') }}
           <MarbleIcon name="right" class="ml-auto" :class="{ 'rotate-90': showDestination }" />
         </BaseButton>
         <div
@@ -220,19 +225,21 @@ function clearFavorites() {
         :disabled="busy"
         @click="importFavorites"
       >
-        Import Skirk favorites ({{ store.importable.length }})
+        {{ t('Import Skirk favorites ({n})', { n: store.importable.length }) }}
       </BaseButton>
     </template>
     <BaseModal
       :model-value="!!draft"
-      :title="draft ? titles[draft.kind] : ''"
+      :title="draft ? t(titles[draft.kind]) : ''"
       :mobile-mode="mobileMode"
       :close-on-esc="!busy"
       :show-close="!busy"
       @close="close"
     >
       <FavoriteEditor v-if="draft" :draft="draft" :busy="busy" @cancel="close" @save="save" />
-      <p v-if="error" role="alert" class="mt-2 wrap-anywhere text-mm-error">{{ error }}</p>
+      <p v-if="error" role="alert" class="mt-2 wrap-anywhere text-mm-error">
+        {{ translateError(error) }}
+      </p>
     </BaseModal>
   </div>
 </template>

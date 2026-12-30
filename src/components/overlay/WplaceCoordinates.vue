@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t } from '@/i18n/index.js';
 import { computed, shallowRef, watch, onScopeDispose } from 'vue';
 import { useMutationObserver } from '@vueuse/core';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
@@ -80,9 +81,13 @@ onScopeDispose(() => cancelAnimationFrame(frame));
 
 <template>
   <Teleport v-if="container && coords.hasCoords" :key="mount" :to="container">
-    <small id="bm-display-coords"
-      >(Tl X: {{ coords.tileX }}, Tl Y: {{ coords.tileY }}, Px X: {{ coords.pixelX }}, Px Y:
-      {{ coords.pixelY }})</small
-    >
+    <small id="bm-display-coords">{{
+      t('(Tl X: {x}, Tl Y: {y}, Px X: {px}, Px Y: {py})', {
+        x: coords.tileX,
+        y: coords.tileY,
+        px: coords.pixelX,
+        py: coords.pixelY,
+      })
+    }}</small>
   </Teleport>
 </template>

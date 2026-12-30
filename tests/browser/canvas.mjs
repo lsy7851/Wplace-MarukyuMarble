@@ -49,13 +49,14 @@ test('temporary visibility hides independent layers without changing activation 
   assert.deepEqual(await refreshes(page),[]);
 });
 
-test('static layers return the original response and count overlapping dots independently', async (t) => {
+test('static layers keep both images and omit conflicting dots from the combined progress', async (t) => {
   const { page, changeBoard } = await setup(t);
   await tile(page, 1024, 1024);
   await upload(page, await png(page, 2, 1, 'black'), coords);
   await upload(page, await png(page, 1, 1, 'white'), coords, 'upper.png');
   await waitForCount(page, 1);
-  await progress(page, '1 / 3 pixels');
+  await page.getByText('1 conflicts').waitFor();
+  await progress(page, '0 / 1 pixels');
   assert.deepEqual(await refreshes(page), []);
   const overlay = await page.evaluate(() => {
     const [source] = window.mmmap.canvases();
@@ -102,7 +103,7 @@ test('static layers return the original response and count overlapping dots inde
     }
   });
   assert.deepEqual(response, [true, true]);
-  await progress(page, '2 / 3 pixels');
+  await progress(page, '1 / 1 pixels');
   assert.ok(await page.evaluate(() => window.mmmap.canvases()[0].canvas === window.originalCanvas));
   assert.deepEqual(await tile(page, 1024, 1024, [[1, 1]]), { width: 1000, samples: [black] });
 });

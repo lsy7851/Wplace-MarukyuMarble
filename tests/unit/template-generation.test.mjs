@@ -72,7 +72,8 @@ function fixture(t, overrides = {}) {
   });
   const read = ({ key }) => {
     reads.push(key);
-    return { step: 3, image: { width: 1, height: 1, data: Uint8ClampedArray.of(key, 0, 0, 255) } };
+    // Exercise the PNG fallback (including a deliberately failing encoder).
+    return { step: 3, image: { width: 1, height: 1, data: Uint8ClampedArray.of(key, 0, 0, 128) } };
   };
   const regions = Array.from({ length: overrides.tiles ?? 4 }, (_, i) => ({ key: i+1 }));
   const tiles = module.exports.generateTiles(regions, read, overrides.pixels ?? 4_000_000, regions.length);

@@ -1,8 +1,8 @@
 <template>
   <label class="flex min-h-(--mm-compact) items-center gap-3 text-mm-label tabular-nums">
-    Opacity
+    {{ t('Opacity') }}
     <input
-      aria-label="Crosshair opacity"
+      :aria-label="t('Crosshair opacity')"
       :value="alpha"
       type="range"
       min="50"
@@ -25,6 +25,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed } from 'vue';
 
 const props = defineProps({

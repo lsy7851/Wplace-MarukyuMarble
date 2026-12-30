@@ -14,7 +14,7 @@ import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
 // added. Editing the library can then update progress without another fetch.
 const MAX_RECENT = 32;
 
-export function useBoardObservations(paint) {
+export function useBoardObservations(paint, onBoard) {
   const db = useIndexedDB();
   const cache = useTileCache();
   const store = useTemplateStore();
@@ -98,7 +98,7 @@ export function useBoardObservations(paint) {
       recent.get(name) === board &&
       (!tile.visible || effects === tile.effects);
     if (!current()) return;
-    const { progress, patches, id } = await cache.processTile(
+    const { progress, patches, edges, id } = await cache.processTile(
       board.blob,
       [tile.x, tile.y],
       async (blob) => ({
@@ -107,7 +107,7 @@ export function useBoardObservations(paint) {
       })
     );
     if (!current()) return;
-    if (patches) paint(tile, patches, id);
+    if (patches) paint(tile, patches, id, edges);
     store.setTileProgress(name, progress);
   }
 
@@ -129,6 +129,7 @@ export function useBoardObservations(paint) {
       .then((blob) => {
         if (recent.get(name) !== board || cache.paused.value) return;
         board.blob = blob;
+        onBoard?.(name, blob);
         // Attaching the replacement canvas will replay this board with its
         // patches. Avoid a duplicate count while MapLibre decodes the PNG.
         const tile = index.get(name);
@@ -150,7 +151,7 @@ export function useBoardObservations(paint) {
     setViewport([]);
     index = tiles;
     for (const [name, board] of recent) {
-      if (board.blob) schedule(name);
+      if (board.blob && !board.passive) schedule(name);
     }
   }
 
@@ -171,8 +172,27 @@ export function useBoardObservations(paint) {
   function replay(tile) {
     if (!tile.effects || index.get(tile.name) !== tile) return;
     cache.forget(tile.name);
-    if (recent.get(tile.name)?.blob) schedule(tile.name);
+    if (recent.get(tile.name)?.blob && !recent.get(tile.name).passive) schedule(tile.name);
   }
 
-  return { observe, setTiles, setViewport, pause, clear, discard, replay, trim };
+  function rememberComposite(blob, coords) {
+    const name = coords.join(',');
+    recent.delete(name);
+    recent.set(name, { coords, blob, passive: true });
+    trim();
+    onBoard?.(name, blob);
+  }
+
+  return {
+    observe,
+    setTiles,
+    setViewport,
+    pause,
+    clear,
+    discard,
+    replay,
+    trim,
+    rememberComposite,
+    getBlob: (name) => recent.get(name)?.blob,
+  };
 }

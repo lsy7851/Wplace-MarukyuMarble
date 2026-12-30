@@ -41,7 +41,7 @@ test('a declined discard keeps the dialog and preview open and confirming restor
   await name.waitFor();
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('checkbox', { name: 'Username' }).uncheck();
+  await settings.getByRole('checkbox', { name: 'Show account details under More' }).uncheck();
   assert.equal(await name.count(), 0);
   page.once('dialog', (dialog) => dialog.dismiss());
   await page.keyboard.press('Escape');
@@ -72,7 +72,7 @@ test('debug output is opt-in and visibility and diagnostics survive a reload', a
   assert.equal(await page.locator('#bm-overlay textarea, #bm-error-notice').count(), 0);
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('checkbox', { name: 'Username' }).uncheck();
+  await settings.getByRole('checkbox', { name: 'Show account details under More' }).uncheck();
   await settings.locator('#bm-debug-logging').check();
   await settings.getByText('Apply Settings').click();
   await settings.waitFor({ state: 'hidden' });
@@ -107,4 +107,21 @@ test('the overlay has shadow styles even when the page cannot fetch extension CS
   await page.evaluate(() => window.postMessage(null, '*'));
   await page.locator('#bm-button-settings-direct').click();
   await page.getByRole('dialog', { name: 'Settings' }).waitFor();
+});
+
+test('settings group account visibility and put progress controls above the color list', async (t) => {
+  const page = await extension(t);
+  await page.locator('#bm-button-settings-direct').click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  for (const name of ['Information Header','Template Header','Username','Droplets','Next Level','Full Charge']) {
+    assert.equal(await dialog.getByRole('checkbox', { name, exact:true }).count(),0);
+  }
+  await dialog.getByRole('checkbox', {name:'Show account details under More'}).waitFor();
+  await dialog.getByText('Cancel',{exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#bm-button-color-filter').click();
+  const filter = page.locator('#bm-color-filter-overlay');
+  const first = await filter.getByText('Progress and crosshairs').boundingBox();
+  const colors = await filter.getByRole('textbox',{name:'Search colors'}).boundingBox();
+  assert.ok(first.y < colors.y);
 });

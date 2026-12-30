@@ -10,7 +10,7 @@
       @click="selectColor(color)"
     >
       <ColorSwatch :rgb="color.rgb" />
-      {{ color.name }}
+      {{ markerColor(color.name) }}
     </button>
   </div>
   <div class="grid grid-cols-3 items-center gap-2">
@@ -43,6 +43,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { markerColor } from '@/i18n/index.js';
 import { ref, computed, watch } from 'vue';
 import { CROSSHAIR_COLORS as predefinedColors } from '@/stores/settingsStore.js';
 import ColorSwatch from '@/components/common/ColorSwatch.vue';

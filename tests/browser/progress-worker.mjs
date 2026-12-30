@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, mockTiles, png, tile, upload } from '../extension.mjs';
 import { installCanvasMap } from '../canvas-map.mjs';
-import { trackProgressWorker, trackTemplateDecodes } from '../progress-worker.mjs';
+import { trackProgressWorker } from '../progress-worker.mjs';
+import { trackTemplateDecodes } from '../worker-decodes.mjs';
 
 const coords = [1024, 1024, 0, 0];
 
@@ -51,7 +52,10 @@ test('one worker counts original layers, first errors, transparency and cached b
     ])
   );
   assert.equal((await read()).width, 1000);
-  await progress('2 / 5 pixels');
+  // The combined tracker excludes the two targets that disagree at x=0.
+  // Both original layers must still have independent statistics.
+  await progress('1 / 3 pixels');
+  await page.waitForFunction(() => window.progressWorker.results.length === 1);
   const [lower, upper] = await page.evaluate(() => window.progressWorker.results[0]);
   assert.deepEqual(lower.colorBreakdown['0,0,0'], {
     required: 3,
@@ -69,7 +73,8 @@ test('one worker counts original layers, first errors, transparency and cached b
   await page.locator('#bm-cache-stats').getByText('Session hits 1', { exact: false }).waitFor();
   setBoard(await png(page, 1000, 1000, 'black'));
   await read();
-  await progress('3 / 5 pixels');
+  await progress('2 / 3 pixels');
+  await page.waitForFunction(() => window.progressWorker.results.length === 2);
   const { started, sent, results } = await page.evaluate(() => window.progressWorker);
   assert.deepEqual([started, sent, results.length], [1, 2, 2]);
 });
@@ -151,6 +156,7 @@ test('the worker reuses template pixels only when smart caching is enabled', asy
   await read();
   await progress('0 / 1 pixels');
   assert.deepEqual(await worker.evaluate(() => self.widths), [1000]);
+  assert.deepEqual(await worker.evaluate(() => self.indexedWidths), []);
 
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
@@ -163,7 +169,8 @@ test('the worker reuses template pixels only when smart caching is enabled', asy
   setBoard(black);
   await read();
   await progress('0 / 1 pixels');
-  assert.deepEqual(await worker.evaluate(() => self.widths), [1000, 1000, 3, 1000, 3]);
+  assert.deepEqual(await worker.evaluate(() => self.widths), [1000, 1000, 1000]);
+  assert.deepEqual(await worker.evaluate(() => self.indexedWidths), [1, 1]);
 });
 
 test('editing the library cancels a pending count and pause or map removal releases the worker', async (t) => {
@@ -282,13 +289,19 @@ test('a four-way template uses a helper only while distinct boards overlap', asy
   assert.equal(await page.evaluate(() => window.progressWorker.started), 2);
   assert.equal(await page.evaluate(() => window.progressWorker.patchBytes.at(-1)), 40);
   assert.deepEqual(await worker.evaluate(() => self.widths), [1000]);
+  assert.deepEqual(await worker.evaluate(() => self.indexedWidths), []);
 
   // A second burst reassigns a warm coordinate to a new helper while the
   // primary's measurement is still pending. Both repairs stay incremental.
   await page.evaluate(() => {
     window.progressWorker.holdNext = true;
   });
-  setBoard(await png(page, 1000, 1000, 'black', [[0, 0, 'white'], [950, 900, 'white']]));
+  setBoard(
+    await png(page, 1000, 1000, 'black', [
+      [0, 0, 'white'],
+      [950, 900, 'white'],
+    ])
+  );
   await read();
   await page.waitForFunction(() => !!window.progressWorker.release);
   await tile(page, 1023, 1023);

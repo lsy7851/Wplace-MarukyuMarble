@@ -11,6 +11,11 @@
 
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { libraryOptions } from '@/utils/libraryOptions.js';
+import { chromeStorageCompat } from '@/utils/storageCompat.js';
+import { moveEntry } from '@/utils/templatePlacement.js';
+import { areaFields } from '@/utils/areaGeometry.js';
+import { measureArea, workAreaView } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
@@ -25,11 +30,42 @@ export const useTemplateStore = defineStore('template', () => {
   const db = useIndexedDB();
   const { refreshTiles } = useTileRefresh();
   const status = useStatusStore();
-  const enabledTemplates = computed(() => templates.value.filter((template) => template.enabled));
+  const soloId = ref(''),
+    lastVisit = ref('');
+  chromeStorageCompat.local
+    .get('mmLastVisit')
+    .then((data) => {
+      if (!lastVisit.value) lastVisit.value = data?.mmLastVisit ?? '';
+    })
+    .catch(() => {});
+  function remember(id) {
+    lastVisit.value = id;
+    chromeStorageCompat.local.set({ mmLastVisit: id }).catch(() => {});
+  }
+  const enabledTemplates = computed(() => {
+    const single = soloId.value && templates.value.find((t) => t.id === soloId.value);
+    return (single ? [single] : templates.value.filter((t) => t.enabled)).map(workAreaView);
+  });
+  function solo(id = '') {
+    if (id && templates.value.find((t) => t.id === id)?.options?.unplaced) return;
+    soloId.value = id;
+    libraryChanged();
+  }
   // A temporary look at the board does not edit saved activation or replace
   // the tracked set. Keep the last observations available while hidden.
   const overlayHidden = ref(false);
-  const renderTemplates = computed(() => overlayHidden.value ? [] : enabledTemplates.value);
+  const referenceId = ref('');
+  const renderTemplates = computed(() => {
+    if (overlayHidden.value) return [];
+    if (!referenceId.value) return enabledTemplates.value;
+    return [...enabledTemplates.value].sort(
+      (a, b) => Number(a.id === referenceId.value) - Number(b.id === referenceId.value)
+    );
+  });
+  function setReference(id) {
+    referenceId.value = id;
+    refreshTiles({ overlayOnly: true });
+  }
 
   function toggleOverlay() {
     overlayHidden.value = !overlayHidden.value;
@@ -57,6 +93,9 @@ export const useTemplateStore = defineStore('template', () => {
   }
 
   function libraryChanged() {
+    if (soloId.value && !templates.value.some((t) => t.id === soloId.value)) soloId.value = '';
+    if (referenceId.value && !templates.value.some((t) => t.id === referenceId.value))
+      referenceId.value = '';
     if (!enabledTemplates.value.length) overlayHidden.value = false;
     lastTile.value = null;
     tileProgress.value.clear();
@@ -69,10 +108,11 @@ export const useTemplateStore = defineStore('template', () => {
     if (error.value) throw new Error(error.value);
     if (!entries.length) return;
     const records = await db.addTemplates(
-      entries.map(({ template, tiles, replaceId }) => ({
+      entries.map(({ template, tiles, replaceId, movedAt }) => ({
         replaceId,
         metadata: template.toJSON(),
         chunks: tiles,
+        movedAt,
       }))
     );
     for (const { template, textures } of entries) {
@@ -87,6 +127,27 @@ export const useTemplateStore = defineStore('template', () => {
       .filter((template) => !replaced.has(template.id))
       .concat(records.map(Template.fromJSON))
       .sort((a, b) => a.sortID - b.sortID);
+    libraryChanged();
+  }
+
+  async function place(id, coords) {
+    const original = templates.value.find((t) => t.id === id);
+    if (!original) throw new Error('This template no longer exists.');
+    const source = Template.fromJSON(JSON.parse(JSON.stringify(original.toJSON())));
+    const entry = await moveEntry(source, coords, (key) => db.loadTile(id, key));
+    const wasReference = referenceId.value === id,
+      wasSolo = soloId.value === id;
+    await addTemplates([entry]);
+    if (wasReference) setReference(entry.template.id);
+    if (wasSolo) solo(entry.template.id);
+    if (lastVisit.value === id) remember(entry.template.id);
+    return entry.template.id;
+  }
+
+  async function applySync(entries, sync) {
+    await db.addTemplates(entries, sync);
+    if (!entries.length && !sync.remove.length) return;
+    templates.value = (await db.loadTemplates()).map(Template.fromJSON);
     libraryChanged();
   }
 
@@ -110,12 +171,72 @@ export const useTemplateStore = defineStore('template', () => {
   }
 
   async function setTemplatesEnabled(ids, enabled) {
+    if (enabled) {
+      const deferred = new Set(templates.value.filter((t) => t.options?.unplaced).map((t) => t.id));
+      ids = ids.filter((id) => !deferred.has(id));
+      if (!ids.length) return;
+    }
     const changes = { enabled, updatedAt: new Date().toISOString() };
     await db.updateTemplates(ids.map((id) => ({ id, changes })));
     for (const template of templates.value) {
       if (ids.includes(template.id)) Object.assign(template, changes);
     }
     libraryChanged();
+  }
+
+  async function organize(id, input, position) {
+    const item = templates.value.find((t) => t.id === id);
+    if (!item) throw new Error('This template no longer exists.');
+    const options = libraryOptions(input);
+    const changes = { options, updatedAt: new Date().toISOString() };
+    const updates = [{ id, changes }];
+    const order = templates.value.slice();
+    const moving =
+      Number.isSafeInteger(position) &&
+      position >= 1 &&
+      position <= order.length &&
+      order[position - 1] !== item;
+    if (moving) {
+      order.splice(order.indexOf(item), 1);
+      order.splice(position - 1, 0, item);
+      order.forEach((t, i) => {
+        if (t === item) changes.sortID = i;
+        else if (t.sortID !== i) updates.push({ id: t.id, changes: { sortID: i } });
+      });
+    }
+    await db.updateTemplates(updates);
+    Object.assign(item, changes);
+    if (moving) {
+      order.forEach((t, i) => (t.sortID = i));
+      templates.value = order;
+    }
+    if (moving || item.enabled || item.id === soloId.value) refreshTiles({ overlayOnly: true });
+  }
+
+  async function saveWorkArea(id, rect) {
+    const template = templates.value.find((t) => t.id === id);
+    if (!template) throw new Error('This template no longer exists.');
+    const saved = template.workArea;
+    let workArea = null;
+    if (
+      rect &&
+      saved &&
+      JSON.stringify({ ...areaFields(rect), enabled: true }) ===
+        JSON.stringify({ ...areaFields(saved), enabled: true })
+    ) {
+      workArea = { ...JSON.parse(JSON.stringify(saved)), enabled: rect.enabled !== false };
+    } else if (rect) {
+      workArea = await measureArea(template, rect, (key) => db.loadTile(id, key));
+    }
+    const changes = { workArea, updatedAt: new Date().toISOString() };
+    await db.updateTemplates([{ id, changes }]);
+    Object.assign(template, changes);
+    // Edits to one area must not discard observations of other templates.
+    for (const [key, layers] of tileProgress.value) {
+      layers.delete(id);
+      if (!layers.size) tileProgress.value.delete(key);
+    }
+    if (template.enabled || template.id === soloId.value) refreshTiles({ overlayOnly: true });
   }
 
   async function renameTemplateById(id, displayName) {
@@ -131,7 +252,8 @@ export const useTemplateStore = defineStore('template', () => {
   // so the most recent successful snapshot is the rollback point on failure.
   const colorWrites = new WeakMap();
   async function updateTemplateColors(targets, edit) {
-    const updates = targets.map((template) => {
+    const updates = targets.map((view) => {
+      const template = view.original ?? view;
       const { disabledColors, enhancedColors, updatedAt } = template;
       let writes = colorWrites.get(template);
       if (!writes) {
@@ -182,7 +304,14 @@ export const useTemplateStore = defineStore('template', () => {
 
   return {
     templates,
+    soloId,
+    solo,
+    lastVisit,
+    remember,
+    organize,
     enabledTemplates,
+    referenceId,
+    setReference,
     renderTemplates,
     overlayHidden,
     toggleOverlay,
@@ -193,8 +322,11 @@ export const useTemplateStore = defineStore('template', () => {
     loadTemplates,
     addTemplate,
     addTemplates,
+    applySync,
     deleteTemplates,
     renameTemplateById,
+    saveWorkArea,
+    place,
     updateTemplateState,
     setTemplatesEnabled,
     updateTemplateColors,

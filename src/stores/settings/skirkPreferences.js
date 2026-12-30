@@ -9,8 +9,13 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
-import { CROSSHAIR_COLORS, FILTER_KEYS as filter, STORAGE_KEYS as key } from './storageKeys.js';
+import {
+  CROSSHAIR_COLORS,
+  FILTER_KEYS as filter,
+  STORAGE_KEYS as key,
+} from '@/stores/settings/storageKeys.js';
 import { findColorByKey } from '@/utils/colorPalette.js';
+import { CROSSHAIR_RADIUS } from '@/utils/renderingOptions.js';
 
 function read(name) {
   let raw;
@@ -58,7 +63,7 @@ const groups = {
     [key.CROSSHAIR_COLOR, 'bmCrosshairColor', crosshair],
     [key.CROSSHAIR_BORDER, 'bmCrosshairBorder'],
     [key.CROSSHAIR_ENHANCED_SIZE, 'bmCrosshairEnhancedSize'],
-    [key.CROSSHAIR_RADIUS, 'bmCrosshairRadius', range(12, 32)],
+    [key.CROSSHAIR_RADIUS, 'bmCrosshairRadius', range(CROSSHAIR_RADIUS.min, CROSSHAIR_RADIUS.max)],
   ],
   'Overlay and trackers': [
     [key.MINI_TRACKER_ENABLED, 'bmMiniTrackerEnabled'],

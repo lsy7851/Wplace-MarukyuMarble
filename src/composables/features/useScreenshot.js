@@ -14,9 +14,9 @@ import { useServerStore } from '@/stores/serverStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { downloadBlob } from '@/utils/download.js';
+import { INDEXED_TILE, indexedHeader } from '@/utils/indexedTile.js';
 
-// Older local templates did not store image dimensions. Their chunks are PNGs
-// with three display pixels per board pixel. Read only the headers for sizing.
+// Older local templates did not store dimensions. Read only the headers.
 async function dimensions(template) {
   if (template.imageWidth && template.imageHeight) {
     return { width: template.imageWidth, height: template.imageHeight };
@@ -30,8 +30,13 @@ async function dimensions(template) {
     const blob = await db.loadTile(template.id, key);
     if (!blob) throw new Error('Template tiles are unavailable.');
     const view = new DataView(await blob.slice(0, 24).arrayBuffer());
-    const w = view.getUint32(16) / Template.SHREAD_SIZE;
-    const h = view.getUint32(20) / Template.SHREAD_SIZE;
+    const { width: w, height: h } =
+      blob.type === INDEXED_TILE
+        ? indexedHeader(new Uint8Array(view.buffer), blob.size)
+        : {
+            width: view.getUint32(16) / Template.SHREAD_SIZE,
+            height: view.getUint32(20) / Template.SHREAD_SIZE,
+          };
     width = Math.max(width, (tileX - tx) * Template.TILE_SIZE + pixelX - px + w);
     height = Math.max(height, (tileY - ty) * Template.TILE_SIZE + pixelY - py + h);
   }

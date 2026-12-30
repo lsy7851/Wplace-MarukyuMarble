@@ -14,6 +14,7 @@
  */
 import { onMounted, onUnmounted } from 'vue';
 import { until } from '@vueuse/core';
+import { usePixelLocator } from '@/composables/ui/usePixelLocator.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useDisplayedTemplates } from '@/composables/features/useDisplayedTemplates.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
@@ -31,11 +32,12 @@ const MESSAGE_SOURCE = 'marukyu-marble-main';
  * Distributes incoming messages from API Interceptor to appropriate stores
  */
 export function useApiMessages() {
+  const locator = usePixelLocator();
   const userStore = useUserStore();
   const coordStore = useCoordinateStore();
   const serverStore = useServerStore();
-  const renderer = useTemplateRenderer();
   const canvas = useMapLibreRenderer();
+  const renderer = useTemplateRenderer(canvas.extensions);
   const settings = useSettingsStore();
   const displayed = useDisplayedTemplates();
   let mounted = false;
@@ -47,6 +49,7 @@ export function useApiMessages() {
   });
 
   function connectMap() {
+    locator.connectMap();
     displayed.connectMap();
     canvas.connectMap();
   }

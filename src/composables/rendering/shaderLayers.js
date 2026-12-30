@@ -17,6 +17,9 @@ const DECODE_TIMEOUT = 10000;
 // A merged center alone cannot describe that order. Preserve those stacks,
 // non-center import pixels and unsupported map contexts with canvas layers.
 function canMerge(tile) {
+  // The point shader represents a single centre per cell. Preserve arbitrary
+  // stencils and per-layer blending on only the tiles that need them.
+  if (tile.chunks.some((c) => c.display)) return false;
   return (
     tile.chunks.length === 1 ||
     (!tile.effects?.enhanceWrongColors && !tile.chunks.some((c) => c.enhancedColors.length))
@@ -132,7 +135,8 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
     entry.timer = setTimeout(() => fallback(new Error('Template decode timeout')), DECODE_TIMEOUT);
     try {
       const single = tile.chunks.length === 1 && tile.chunks[0];
-      const cached = single && cacheEnabled() && db.loadTexture(single.id, single.key);
+      const cached =
+        single && !single.crop && cacheEnabled() && db.loadTexture(single.id, single.key);
       const chunks = await Promise.all(
         tile.chunks.map(async (chunk) => ({
           blob: await readChunk(db, tile, chunk),
@@ -159,7 +163,7 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
               incompatible.add(tile);
               update(visible, before);
             } else {
-              if (single && !data.cached && cacheEnabled()) {
+              if (single && !single.crop && !data.cached && cacheEnabled()) {
                 void db.storeTexture(single.id, single.key, packTexture(data));
               }
               if (entry.finishSample) {
@@ -265,8 +269,15 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
         continue;
       }
       entry.original = next;
-      if (change === 'crosshair') {
-        // Style is read only by the shader. Keep in-flight mask jobs valid.
+      const style = tile.effects;
+      const reshape =
+        style &&
+        (style.crosshairShape !== settings.crosshairShape ||
+          (settings.crosshairShape !== 'cross' &&
+            (style.crosshairRadius !== settings.crosshairRadius ||
+              style.crosshairEnhancedSize !== settings.crosshairEnhancedSize)));
+      if (change === 'crosshair' && !reshape) {
+        // Only geometry baked into non-axial edge strips needs a new job.
         if (tile.effects) Object.assign(tile.effects, settings);
         continue;
       }

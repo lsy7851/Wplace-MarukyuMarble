@@ -5,17 +5,20 @@
  */
 
 import { ref } from 'vue';
-import { STORAGE_KEYS, DEFAULTS } from './storageKeys.js';
+import { STORAGE_KEYS, DEFAULTS } from '@/stores/settings/storageKeys.js';
+import { CROSSHAIR_RADIUS, CROSSHAIR_SHAPES } from '@/utils/renderingOptions.js';
 
 function normalizeRadius(value) {
   const radius = Number(value);
   return Number.isFinite(radius)
-    ? Math.max(12, Math.min(32, Math.round(radius)))
+    ? Math.max(CROSSHAIR_RADIUS.min, Math.min(CROSSHAIR_RADIUS.max, Math.round(radius)))
     : DEFAULTS.crosshairRadius;
 }
 
 export function createCrosshairSettings(saveSetting) {
   const crosshairColor = ref({ ...DEFAULTS.crosshairColor });
+  const crosshairShape = ref(DEFAULTS.crosshairShape);
+  const crosshairOverArt = ref(DEFAULTS.crosshairOverArt);
   const crosshairBorder = ref(DEFAULTS.crosshairBorder);
   const crosshairEnhancedSize = ref(DEFAULTS.crosshairEnhancedSize);
   const crosshairRadius = ref(DEFAULTS.crosshairRadius);
@@ -23,6 +26,12 @@ export function createCrosshairSettings(saveSetting) {
   function loadFromStorage(result) {
     if (result[STORAGE_KEYS.CROSSHAIR_COLOR]) {
       crosshairColor.value = result[STORAGE_KEYS.CROSSHAIR_COLOR];
+    }
+    if (CROSSHAIR_SHAPES.includes(result[STORAGE_KEYS.CROSSHAIR_SHAPE])) {
+      crosshairShape.value = result[STORAGE_KEYS.CROSSHAIR_SHAPE];
+    }
+    if (typeof result[STORAGE_KEYS.CROSSHAIR_OVER_ART] === 'boolean') {
+      crosshairOverArt.value = result[STORAGE_KEYS.CROSSHAIR_OVER_ART];
     }
     if (result[STORAGE_KEYS.CROSSHAIR_BORDER] !== undefined) {
       crosshairBorder.value = result[STORAGE_KEYS.CROSSHAIR_BORDER];
@@ -39,6 +48,10 @@ export function createCrosshairSettings(saveSetting) {
     return {
       [STORAGE_KEYS.CROSSHAIR_COLOR]:
         settings.crosshairColor && JSON.parse(JSON.stringify(settings.crosshairColor)),
+      [STORAGE_KEYS.CROSSHAIR_SHAPE]: CROSSHAIR_SHAPES.includes(settings.crosshairShape)
+        ? settings.crosshairShape
+        : undefined,
+      [STORAGE_KEYS.CROSSHAIR_OVER_ART]: settings.crosshairOverArt,
       [STORAGE_KEYS.CROSSHAIR_BORDER]: settings.crosshairBorder,
       [STORAGE_KEYS.CROSSHAIR_ENHANCED_SIZE]: settings.crosshairEnhancedSize,
       [STORAGE_KEYS.CROSSHAIR_RADIUS]:
@@ -50,6 +63,8 @@ export function createCrosshairSettings(saveSetting) {
 
   function resetToDefaults() {
     crosshairColor.value = { ...DEFAULTS.crosshairColor };
+    crosshairShape.value = DEFAULTS.crosshairShape;
+    crosshairOverArt.value = DEFAULTS.crosshairOverArt;
     crosshairBorder.value = DEFAULTS.crosshairBorder;
     crosshairEnhancedSize.value = DEFAULTS.crosshairEnhancedSize;
     crosshairRadius.value = DEFAULTS.crosshairRadius;
@@ -59,6 +74,8 @@ export function createCrosshairSettings(saveSetting) {
     return {
       crosshairColor: crosshairColor.value,
       crosshairBorder: crosshairBorder.value,
+      crosshairOverArt: crosshairOverArt.value,
+      crosshairShape: crosshairShape.value,
       crosshairEnhancedSize: crosshairEnhancedSize.value,
       crosshairRadius: crosshairRadius.value,
     };
@@ -88,6 +105,8 @@ export function createCrosshairSettings(saveSetting) {
     // State
     crosshairColor,
     crosshairBorder,
+    crosshairOverArt,
+    crosshairShape,
     crosshairEnhancedSize,
     crosshairRadius,
 

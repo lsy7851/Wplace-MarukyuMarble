@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { computed } from 'vue';
 import IconButton from '@/components/common/IconButton.vue';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
@@ -20,7 +21,7 @@ defineEmits(['settings']);
 const settings = useSettingsStore();
 const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
 const toggleLabel = computed(() =>
-  minimized.value ? 'Expand Marukyu Marble' : 'Minimize Marukyu Marble'
+  t(minimized.value ? 'Expand Marukyu Marble' : 'Minimize Marukyu Marble')
 );
 const logoProgress = computed(() =>
   settings.miniTrackerEnabled && progress.value.totalRequired ? progress.value : null
@@ -28,8 +29,11 @@ const logoProgress = computed(() =>
 const progressDescription = computed(() => {
   const value = logoProgress.value;
   if (!value) return undefined;
-  if (!value.totalObserved) return 'Waiting for map tiles';
-  return `${value.percentage}% · ${formatNumber(value.remaining)} left`;
+  if (!value.totalObserved) return t('Waiting for map tiles');
+  return t('{percent}% · {n} left', {
+    percent: value.percentage,
+    n: formatNumber(value.remaining),
+  });
 });
 </script>
 
@@ -42,7 +46,7 @@ const progressDescription = computed(() => {
     >
       <span class="h-1 w-9 rounded-full bg-mm-line"></span>
     </div>
-    <div class="flex items-center gap-1" :class="minimized ? 'justify-center' : 'px-3 pt-1 pb-2'">
+    <div class="flex items-center gap-1" :class="minimized ? 'justify-center' : 'px-2 py-1'">
       <div
         id="bm-title-container"
         class="flex min-w-0 items-center gap-2"
@@ -107,11 +111,11 @@ const progressDescription = computed(() => {
       <template v-if="!minimized">
         <IconButton
           id="bm-button-settings-direct"
-          title="Settings"
+          :title="t('Settings')"
           icon="sliders"
           @click="$emit('settings')"
         />
-        <IconButton title="Collapse panel" icon="minus" @click="minimized = true" />
+        <IconButton :title="t('Collapse panel')" icon="minus" @click="minimized = true" />
       </template>
     </div>
   </div>

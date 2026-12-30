@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { crosshairEdges } from '@/composables/rendering/crosshairEdges.js';
 import { crosshairPadding } from '@/composables/rendering/useEnhancedRendering.js';
 import { createOverlay } from '@/composables/rendering/overlayPatches.js';
 import { usePixelProgress } from '@/composables/rendering/usePixelProgress.js';
@@ -93,10 +94,13 @@ export function measureSubtiles({ chunks, effects, previous, id }, prepared, ser
     effects &&
     (effects.shader ? createShaderMask(effects, chunks.length, !reset) : createOverlay(effects, 1));
   const progress = new Map();
+  const edges = [];
   for (const chunk of chunks) {
     const { sample } = prepared.get(chunk);
     sample.revision = undefined;
     const server = servers.get(chunk);
+    const edge = crosshairEdges(effects, chunk, sample.image, server, 1);
+    if (edge) edges.push(edge);
     const dirty = [];
     for (let i = 0; i < sample.grid.count; i++) {
       const block = subtileAt(sample, i);
@@ -109,5 +113,5 @@ export function measureSubtiles({ chunks, effects, previous, id }, prepared, ser
   }
   const patches = overlay?.finish();
   for (const chunk of chunks) prepared.get(chunk).sample.revision = id;
-  return { progress, patches };
+  return { progress, patches, edges };
 }

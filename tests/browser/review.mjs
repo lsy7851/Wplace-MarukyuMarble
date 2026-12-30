@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MPL-2.0
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extension, png, mockTiles, tile, upload } from '../extension.mjs';
+import { tab } from '../workspace.mjs';
+import { installCanvasMap } from '../canvas-map.mjs';
+
+async function mapped(t) {
+  const page = await extension(t);
+  await page.evaluate(installCanvasMap);
+  await page.evaluate(() => {
+    const k = (2048000 / 360) * 24;
+    Object.assign(window.mmmap, {
+      getCanvas: () => document.querySelector('#map canvas'),
+      getCenter: () => ({ lat: 0, lng: 0 }),
+      project: ({ lat, lng }) => ({ x: 520 + lng * k, y: 300 - lat * k }),
+      unproject: ([x, y]) => ({ lat: (300 - y) / k, lng: (x - 520) / k }),
+      flights: [],
+      flyTo(options) {
+        this.flights.push(options);
+      },
+    });
+  });
+  return page;
+}
+const pos = [1024, 1024, 0, 0];
+const read = (page) => tile(page, 1024, 1024);
+const count = (page, value) => page.locator('#mm-review-count').getByText(value).waitFor();
+
+test('corrections split after repainting, screen navigation reuses the view and history is local', async (t) => {
+  const page = await mapped(t);
+  let seen = 0;
+  let board = await png(page, 1000, 1000, 'white');
+  await mockTiles(page, () => {
+    seen++;
+    return board;
+  });
+  await upload(page, await png(page, 5, 1, 'black'), pos);
+  await read(page);
+  await tab(page, 'Work');
+  await page.locator('#mm-review-toggle').click();
+  await count(page, '1 groups · 5 pixels');
+  await page.locator('#mm-review-outline').waitFor();
+  await page.locator('#mm-review-screen').click();
+  await page.locator('#mm-review-screen').getByText('Screen 1/1 · 5 pixels').waitFor();
+  assert.equal(await page.evaluate(() => window.mmmap.flights.length), 0);
+  await page.locator('#mm-review-history summary').click();
+  await page.locator('#mm-review-save').click();
+  const comparison = page.locator('#mm-review-history output');
+  await comparison.getByText('5 compared · 0 changed').waitFor();
+  board = await png(page, 1000, 1000, 'white', [[2, 0, 'black']]);
+  await read(page);
+  await count(page, '2 groups · 4 pixels');
+  await comparison.getByText('5 compared · 1 changed · 1 fixed · 0 lost').waitFor();
+  await page.locator('#mm-next-group').click();
+  await page.locator('#mm-review').getByText('2 / 2', { exact: true }).waitFor();
+  await page.getByText('Group settings').click();
+  await page.locator('#mm-practice').click();
+  await page.locator('#mm-practice-grid').waitFor();
+  await page.getByLabel('Input device').selectOption('touch');
+  await page.getByLabel('Cell size').selectOption('40');
+  await page.getByRole('button', { name: 'Use 40 px' }).click();
+  await page.locator('#mm-practice').getByText('40 px').waitFor();
+  assert.equal(seen, 2);
+});
+
+test('equal targets count once, conflicts wait for a reference and never enter the wrong group', async (t) => {
+  const page = await mapped(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await upload(page, await png(page, 3, 1, 'black'), pos, 'A.png');
+  await upload(page, await png(page, 2, 1, 'black', [[1, 0, 'white']]), pos, 'B.png');
+  await read(page);
+  await tab(page, 'Work');
+  await page.locator('#mm-review-toggle').click();
+  await page.getByText('1 conflicts').waitFor();
+  await count(page, '2 groups · 2 pixels');
+  await page.locator('#bm-mini-tracker').getByText('0 / 2 pixels').waitFor();
+  await page.locator('#mm-reference').selectOption({ label: 'A' });
+  await count(page, '1 groups · 3 pixels');
+  await page.locator('#mm-reference').selectOption({ label: 'B' });
+  await count(page, '2 groups · 2 pixels');
+  await page.locator('#bm-mini-tracker').getByText('1 / 3 pixels').waitFor();
+});
+
+test('a reference drawn on observed pixels starts hidden and issues no map requests', async (t) => {
+  const page = await mapped(t);
+  const board = await png(page, 1000, 1000, 'white');
+  let requests = 0;
+  await mockTiles(page, () => {
+    requests++;
+    return board;
+  });
+  await read(page);
+  const panel = await tab(page, 'Templates');
+  await page.locator('#mm-reference-open').click();
+  await page.locator('#mm-reference-draw').click();
+  await page.locator('#mm-reference-select').waitFor();
+  await page.mouse.move(523, 303);
+  await page.mouse.down();
+  await page.mouse.move(588, 345, { steps: 3 });
+  await page.mouse.up();
+  await page.locator('#mm-reference-save').click();
+  await panel.getByText('Reference image', { exact: true }).waitFor();
+  await panel.getByText('0 of 1 active').waitFor();
+  assert.equal(requests, 1);
+});
+
+test('inspect the original tile and check an opaque preview without writing to it', async (t) => {
+  const page = await mapped(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await upload(page, await png(page, 2, 1, 'black'), pos);
+  await read(page);
+  await tab(page, 'Work');
+  await page.locator('#mm-review-toggle').click();
+  await count(page, '1 groups · 2 pixels');
+  await page.route('**/pixel/**', (route) =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: {} })
+  );
+  await page.evaluate(async () => {
+    const map = window.mmmap;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1000;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 3, 1);
+    ctx.fillStyle = 'black';
+    ctx.fillRect(1, 0, 1, 1);
+    const dx = 360 / 2048,
+      dy = (-Math.atan(Math.sinh((2 * Math.PI) / 2048)) * 180) / Math.PI;
+    map.addSource('fixture-draft', {
+      type: 'canvas',
+      getCanvas: () => canvas,
+      coordinates: [
+        [0, 0],
+        [dx, 0],
+        [dx, dy],
+        [0, dy],
+      ],
+    });
+    map.addLayer(
+      { id: 'paint-preview-0.5-1024,1024', source: 'fixture-draft', type: 'raster' },
+      'pixel-hover'
+    );
+    await fetch('https://backend.wplace.live/s0/pixel/1024/1024?x=0&y=0').then((r) => r.json());
+  });
+  const panel = page.locator('#mm-pixel-inspection');
+  await panel.locator('summary').click();
+  await panel
+    .getByText(/White · 255,255,255/)
+    .first()
+    .waitFor();
+  await panel
+    .getByText(/Black · 0,0,0/)
+    .first()
+    .waitFor();
+  await page.locator('#mm-check-draft').click();
+  await panel.getByText('Checked 3 pixels').waitFor();
+  await panel.getByText('Wrong color · 1', { exact: true }).waitFor();
+  await panel.getByText('Outside the selection · 1', { exact: true }).waitFor();
+  assert.deepEqual(
+    await page.evaluate(() => [
+      ...window.mmmap
+        .getSource('fixture-draft')
+        .getCanvas()
+        .getContext('2d')
+        .getImageData(0, 0, 1, 1).data,
+    ]),
+    [255, 255, 255, 255]
+  );
+});
+
+test('correction still works when a host denies new blob workers', async (t) => {
+  const page = await mapped(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await upload(page, await png(page, 2, 1, 'black'), pos);
+  await read(page);
+  await tab(page, 'Work');
+  await page.evaluate(() => {
+    const meta = document.createElement('meta');
+    meta.httpEquiv = 'Content-Security-Policy';
+    meta.content = "worker-src 'none'";
+    document.head.appendChild(meta);
+  });
+  await page.locator('#mm-review-toggle').click();
+  await count(page, '1 groups · 2 pixels');
+});

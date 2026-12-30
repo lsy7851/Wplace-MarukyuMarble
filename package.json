@@ -30,6 +30,7 @@
     "postinstall": "wxt prepare",
     "test": "pnpm run test:unit && pnpm run test:browser",
     "test:unit": "node --test --test-concurrency=1 tests/unit/*.test.mjs",
+    "bench:archive": "node --expose-gc --test --test-concurrency=1 tests/archive/benchmark.mjs",
     "test:browser": "wxt build && node --test tests/browser.test.mjs",
     "test:maplibre": "wxt build && node --test tests/maplibre.mjs",
     "test:skirk": "wxt build && node --test tests/skirk.mjs",
@@ -38,9 +39,11 @@
     "format:check": "prettier --check src/"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "0.1.80",
     "@tailwindcss/vite": "^4.2.2",
     "@wxt-dev/module-vue": "^1.0.3",
     "esbuild": "^0.25.0",
+    "fake-indexeddb": "6.2.4",
     "jsdoc": "^4.0.4",
     "minami": "^1.2.3",
     "playwright": "1.62.1",

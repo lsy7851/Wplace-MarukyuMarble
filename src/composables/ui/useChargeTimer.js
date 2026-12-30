@@ -9,6 +9,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t } from '@/i18n/index.js';
 import { computed, reactive, onScopeDispose } from 'vue';
 
 function emptyCharge() {
@@ -39,8 +40,10 @@ export function useChargeTimer() {
     const hours = Math.floor(remaining / 3600);
     const minutes = Math.floor((remaining % 3600) / 60);
     const seconds = remaining % 60;
-    if (hours) return `${hours}h ${minutes}m ${seconds}s`;
-    return minutes ? `${minutes}m ${seconds}s` : `${seconds}s`;
+    if (hours) return t('{hours}h {minutes}m {seconds}s', { hours, minutes, seconds });
+    return minutes
+      ? t('{minutes}m {seconds}s', { minutes, seconds })
+      : t('{seconds}s', { seconds });
   });
 
   function stopTimer() {

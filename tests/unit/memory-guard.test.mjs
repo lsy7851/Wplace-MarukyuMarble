@@ -12,7 +12,8 @@ function fixture(...samples) {
       return { pressure, swapouts };
     },
     async (ms) => waits.push(ms),
-    (message) => messages.push(message)
+    (message) => messages.push(message),
+    'strict'
   );
   return { guard, waits, messages };
 }
@@ -47,5 +48,41 @@ test('a swap write at normal pressure, critical pressure or an unreadable counte
     assert.ok(guard.check());
     assert.throws(guard.check, /[Ss]wap|pressure/);
     assert.throws(guard.check, /[Ss]wap|pressure/);
+  }
+});
+
+test('monitored mode rechecks a warning once and stops at 256 MiB of new swap writes', async () => {
+  for (const pageBytes of [4096, 16384]) {
+    const waits = [];
+    let swapouts = 300;
+    const guard = createMemoryGuard(
+      () => ({ pressure: 2, swapouts, pageBytes }),
+      async (ms) => waits.push(ms),
+      () => {},
+      'monitored'
+    );
+    await guard.ready();
+    swapouts += (256 * 1024 * 1024) / pageBytes - 1;
+    await guard.ready();
+    assert.deepEqual(waits, [2000, 2000]);
+    swapouts++;
+    assert.throws(guard.check, /256 MiB/);
+    swapouts = 300;
+    await assert.rejects(guard.ready(), /256 MiB/);
+  }
+});
+test('monitored mode still fails closed on critical pressure or missing counters', () => {
+  for (const [pressure, pageBytes, swapouts] of [
+    [4, 16384, 0],
+    [1, undefined, 0],
+    [1, 4096, NaN],
+  ]) {
+    const guard = createMemoryGuard(
+      () => ({ pressure, pageBytes, swapouts }),
+      undefined,
+      undefined,
+      'monitored'
+    );
+    assert.throws(guard.check, /pressure|swap/);
   }
 });

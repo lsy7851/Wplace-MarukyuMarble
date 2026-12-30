@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { decodeIndexed, INDEXED_TILE } from '@/utils/indexedTile.js';
 import { Template } from '@/models/Template.js';
 import { packRegions, readRegions } from '@/workers/boardRegions.js';
 import {
@@ -27,15 +28,22 @@ async function loadSample(chunk, { effects, chunks }) {
   // Offscreen progress samples have not been checked for noncentral pixels.
   const kind = shader ? 'mask' : effects ? 'dots' : 'plain';
   const single = chunks.length === 1;
-  const name = `${kind}:${single}:${chunk.id}:${chunk.key}`;
+  const name = `${kind}:${single}:${chunk.id}:${chunk.key}:${chunk.crop?.join(',') ?? ''}:${chunk.clip?.revision??0}`;
   let sample = samples.get(name);
   let original;
   if (!sample) {
-    original = chunk.sample ?? (await sampleTemplate(chunk, !!effects && !shader));
-    if (!samples.canCache(chunk.coords)) return { original };
-    const dots = effects && !shader ? compactDots(original) : original;
-    if (!dots) return { original };
-    const image = dots.indices ? dots : indexColors(dots, single ? undefined : 0);
+    let image;
+    if (!chunk.sample && chunk.blob?.type === INDEXED_TILE) {
+      // The source is already a losslessly indexed sample. Expand only
+      // the changed regions needed by a Canvas 2D overlay.
+      image = await decodeIndexed(chunk.blob);
+    } else {
+      original = chunk.sample ?? (await sampleTemplate(chunk, !!effects && !shader));
+      if (!samples.canCache(chunk.coords)) return { original };
+      const dots = effects && !shader ? compactDots(original) : original;
+      if (!dots) return { original };
+      image = dots.indices ? dots : indexColors(dots, single ? undefined : 0);
+    }
     sample = {
       image,
       trackChanges: single && !!effects,
@@ -128,9 +136,10 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ type: 'samples', id, entries }, sampleBuffers(entries));
       return;
     }
-    const { progress, patches } = await measure(data);
+    const { progress, patches, edges } = await measure(data);
     const transfers = patches?.map(({ image }) => image.data.buffer) ?? [];
-    self.postMessage({ id, progress, patches }, transfers);
+    for (const edge of edges) transfers.push(edge.buffer);
+    self.postMessage({ id, progress, patches, edges }, transfers);
   } catch {
     self.postMessage({ id, failed: true });
   }

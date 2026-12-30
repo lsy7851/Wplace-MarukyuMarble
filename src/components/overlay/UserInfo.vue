@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { t } from '@/i18n/index.js';
 import { useUserStore } from '@/stores/userStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { storeToRefs } from 'pinia';
@@ -55,28 +56,34 @@ const chargeStatus = computed(() => {
     class="mm-caption flex flex-col gap-1.5 border-t border-mm-line px-2 pt-2 pb-1 wrap-anywhere"
   >
     <h3 v-if="settingsStore.showInformationHeader" class="text-mm-label text-mm-text">
-      Information
+      {{ t('Information') }}
     </h3>
     <div v-if="showUsername" id="bm-user-name">
       <p id="bm-user-name-content">
-        Username <b>{{ userName ?? 'loading…' }}</b>
+        {{ t('Username') }} <b>{{ isLoggedIn ? (userName ?? t('loading…')) : t('Guest') }}</b>
       </p>
     </div>
     <p v-if="showDroplets" id="bm-user-droplets-content">
-      Droplets <b>{{ dropletsFormatted || 'loading…' }}</b>
+      {{ t('Droplets') }} <b>{{ dropletsFormatted || t('loading…') }}</b>
     </p>
     <p v-if="showNextLevel" id="bm-user-nextlevel-content">
-      Next level in <b>{{ isLoggedIn ? pixelsToNextLevelFormatted : 'N/A' }}</b
-      ><template v-if="isLoggedIn"> pixel{{ pixelsToNextLevel === 1 ? '' : 's' }}</template>
+      {{ t('Next level in') }}
+      <b>{{
+        isLoggedIn
+          ? t(pixelsToNextLevel === 1 ? '{n} pixel' : '{n} pixels', {
+              n: pixelsToNextLevelFormatted,
+            })
+          : t('N/A')
+      }}</b>
     </p>
     <p v-if="showFullCharge" id="bm-user-fullcharge-content">
-      Full Charge in
+      {{ t('Full Charge in') }}
       <b
         :class="{
           'text-mm-success': chargeStatus.type === 'full',
           'text-mm-warning': chargeStatus.type === 'charging',
         }"
-        >{{ chargeStatus.text }}</b
+        >{{ t(chargeStatus.text) }}</b
       >
       <span v-if="chargeStatus.info"> {{ chargeStatus.info }}</span>
     </p>

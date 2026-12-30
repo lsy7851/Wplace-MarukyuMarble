@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t } from '@/i18n/index.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 
 const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
@@ -19,10 +20,13 @@ const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
   <div
     id="bm-top-progress-bar"
     role="progressbar"
-    aria-label="Template progress"
+    :aria-label="t('Template progress')"
     :aria-valuenow="progress.percentage"
-    :aria-valuetext="`${progress.totalPainted} of ${progress.totalRequired} pixels`"
-    class="mm-panel pointer-events-none fixed top-[5px] left-1/2 z-9001 flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 px-4 py-2 text-mm-label tabular-nums select-none max-[450px]:px-3 max-[450px]:py-1.5">
+    :aria-valuetext="
+      t('{done} of {total} pixels', { done: progress.totalPainted, total: progress.totalRequired })
+    "
+    class="mm-panel pointer-events-none fixed top-[5px] left-1/2 z-9001 flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 px-2.5 py-1.5 text-mm-label tabular-nums select-none"
+  >
     <span class="text-mm-info">{{ formatNumber(progress.totalPainted) }}</span>
     <span class="text-mm-secondary">/</span>
     <span class="text-mm-secondary">{{ formatNumber(progress.totalRequired) }}</span>

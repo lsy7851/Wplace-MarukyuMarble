@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import { t } from '@/i18n/index.js';
 import BaseButton from '@/components/common/BaseButton.vue';
 import MarbleIcon from '@/components/common/MarbleIcon.vue';
 import PalettePicker from '@/components/color-filter/PalettePicker.vue';
@@ -40,7 +41,7 @@ const emit = defineEmits(['toggle-enabled', 'toggle-enhanced', 'toggle-excluded'
   >
     <button
       type="button"
-      :aria-label="'Show ' + color.colorInfo.name"
+      :aria-label="t('Show {color}', { color: t(color.colorInfo.name) })"
       :aria-pressed="color.mixedVisibility ? 'mixed' : !color.isDisabled"
       class="mm-quiet flex min-h-(--mm-control) min-w-0 flex-1 basis-28 items-center gap-2 px-1 text-left"
       @click="emit('toggle-enabled')"
@@ -58,24 +59,24 @@ const emit = defineEmits(['toggle-enabled', 'toggle-enhanced', 'toggle-excluded'
         <span
           class="block truncate text-mm-label text-mm-text"
           :class="{ 'line-through': color.isDisabled }"
-          >{{ color.colorInfo.name }}</span
+          >{{ t(color.colorInfo.name) }}</span
         >
         <span class="mm-caption block">{{
           color.stats.totalRequired
-            ? color.stats.needsCrosshair.toLocaleString() + ' left'
-            : 'Not used'
+            ? t('{n} left', { n: color.stats.needsCrosshair.toLocaleString() })
+            : t(color.held ? 'On hold due to overlap' : 'Not used')
         }}</span>
       </span>
     </button>
     <PalettePicker :color="color" />
     <span v-if="color.mixedVisibility || color.mixedEnhancement" class="mm-caption w-full px-1">
-      {{ color.mixedVisibility ? 'Hidden on some templates' : 'Enhanced on some templates' }}
+      {{ t(color.mixedVisibility ? 'Hidden on some templates' : 'Enhanced on some templates') }}
     </span>
     <div v-if="color.stats.totalRequired" class="mm-caption flex w-full items-center gap-1.5 px-1">
       <ProgressBar
         class="min-w-3 flex-1"
         :percentage="color.stats.percentage"
-        :label="color.colorInfo.name"
+        :label="t(color.colorInfo.name)"
         variant="inline"
       />
       <span
@@ -88,32 +89,34 @@ const emit = defineEmits(['toggle-enabled', 'toggle-enhanced', 'toggle-excluded'
     <div class="flex w-full flex-wrap items-center justify-between gap-1 px-1 text-mm-caption">
       <Checkbox
         :id="(listView ? 'list-enhanced-' : 'enhanced-') + color.colorKey"
-        :input-label="'Enhance ' + color.colorInfo.name"
+        :input-label="t('Enhance {color}', { color: t(color.colorInfo.name) })"
         :checked="color.isEnhanced"
         :indeterminate="color.mixedEnhancement"
         :disabled="color.isDisabled"
         @change="emit('toggle-enhanced')"
-        >Enhance</Checkbox
+        >{{ t('Enhance') }}</Checkbox
       >
       <BaseButton
         variant="quiet"
         compact
-        :title="'Highlight only ' + color.colorInfo.name"
+        :title="t('Highlight only {color}', { color: t(color.colorInfo.name) })"
         @click="emit('enhance-only')"
-        >Only</BaseButton
+        >{{ t('Only') }}</BaseButton
       >
     </div>
     <button
       type="button"
       class="mm-quiet flex min-h-(--mm-compact) w-full items-center gap-1.5 px-1 text-mm-caption"
       :class="{ 'text-mm-warning!': color.isExcluded }"
-      :aria-label="'Count ' + color.colorInfo.name + ' in progress'"
+      :aria-label="t('Count {color} in progress', { color: t(color.colorInfo.name) })"
       :aria-pressed="!color.isExcluded"
-      :title="color.isExcluded ? 'Click to include in progress' : 'Click to exclude from progress'"
+      :title="
+        t(color.isExcluded ? 'Click to include in progress' : 'Click to exclude from progress')
+      "
       @click="emit('toggle-excluded')"
     >
       <MarbleIcon :name="color.isExcluded ? 'minus' : 'checked'" />
-      {{ color.isExcluded ? 'Excluded' : 'In progress total' }}
+      {{ t(color.isExcluded ? 'Excluded' : 'In progress total') }}
     </button>
   </div>
 </template>

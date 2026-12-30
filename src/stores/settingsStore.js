@@ -138,6 +138,8 @@ export const useSettingsStore = defineStore('settings', () => {
     // State - Crosshair
     crosshairColor: crosshair.crosshairColor,
     crosshairBorder: crosshair.crosshairBorder,
+    crosshairOverArt: crosshair.crosshairOverArt,
+    crosshairShape: crosshair.crosshairShape,
     crosshairEnhancedSize: crosshair.crosshairEnhancedSize,
     crosshairRadius: crosshair.crosshairRadius,
 
@@ -147,6 +149,8 @@ export const useSettingsStore = defineStore('settings', () => {
     collapseMinEnabled: ui.collapseMinEnabled,
     mobileMode: ui.mobileMode,
     dragMode: ui.dragMode,
+    language: ui.language,
+    showAccountDetails: ui.showAccountDetails,
     showInformationHeader: ui.showInformationHeader,
     showTemplateHeader: ui.showTemplateHeader,
     showUsername: ui.showUsername,
@@ -198,7 +202,6 @@ export const useSettingsStore = defineStore('settings', () => {
     updateCollapseMinEnabled: ui.updateCollapseMinEnabled,
     updateMobileMode: ui.updateMobileMode,
     updateDragMode: ui.updateDragMode,
-    updateShowUsername: ui.updateShowUsername,
     updateNavigationMethod: ui.updateNavigationMethod,
     updateTemplateColorSort: ui.updateTemplateColorSort,
     updateCompactSort: ui.updateCompactSort,

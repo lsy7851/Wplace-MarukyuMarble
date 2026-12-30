@@ -17,14 +17,52 @@ The extension uses WXT, Vue 3 and Tailwind CSS.
 ## Getting started
 
 1. [Build the extension and load it in your browser](./docs/BUILDING.md). Disable any other template overlay on the same page, then reload Wplace.
-2. Open **Templates → Add image** and choose a PNG, JPEG, WebP, GIF or BMP file.
+2. Open **Templates → Add image** and choose a PNG, JPEG, WebP, GIF or BMP file. If some pixels use colors outside the Wplace palette, [choose how to save them](#image-colors).
 3. Select the top-left pixel on the map and choose **Use selected pixel**, or enter the tile numbers (0–2047) and pixel offsets (0–999). Select **Create**. If the name and pixel count match an existing template, you can confirm replacement or keep the original.
 4. Use the checkboxes in **Templates** to turn on one or more images. **Go** visits an image without changing its checkbox. **View all** fits the active images on the map.
 5. Choose **Templates → Manage** to rename, export or delete templates. **Export All** saves the library as one JSON file.
 
+The panel starts in Korean for browsers set to Korean and in English otherwise.
+Change it under **Settings → Language → Apply Settings** or **설정 → 언어 → 설정 적용**.
+Color search accepts both names, for example **Black** and **검정**, in either language.
+Template names and saved places keep the spelling you chose.
+
+### Image colors
+
+When an image contains unsupported colors, the panel shows how many pixels are affected and previews all three options. Select a preview and choose **Create**. The original file stays on your device unchanged.
+
+- **Closest color** (default) matches each unsupported color to the nearest free or paid Wplace color in OKLab. Converted pixels become opaque.
+- **Transparent** removes only the unsupported pixels from the template and its progress total. A warning appears if no paintable pixels would remain.
+- **Keep original** retains the colors as imported. Wplace cannot match those pixels, so progress may stay below 100%.
+
+The check skips transparent pixels (alpha below 64) and Skirk’s `#deface` guide. Existing templates and JSON imports keep their colors. For manual adjustments, open **Color converter** and use **Change image** to select the converted file. The extension opens the external tool only on request and sends it no image.
+
+### Backups
+
 **Back up your work.** Images and their metadata live in the current browser’s IndexedDB on the Wplace site.
 Export them before clearing site data, resetting the extension or moving to a new profile or device.
 Settings and favorites use the browser’s extension sync storage.
+
+**Templates → Manage → JSON format** applies to both single-template exports and **Export All**.
+
+- **Marukyu Marble v2** keeps the full template, saved work area, visibility and color filters. Most tiles store one 8-bit color index per source pixel before compression. Special tiles keep their original PNG layout. Previews are regenerated locally.
+- **Skirk Marble (full image)** writes an unversioned BlueMarble-compatible file with 3× PNG dots. It includes the full image and omits the Marukyu work area. Use this option when moving to Skirk or an older reader.
+
+You can import previous Blue Marble, Skirk Marble and Marukyu files directly. An absent `formatVersion` means version 1, even when a legacy `schemaVersion` exists. Early version 2 files with PNG tiles still work. Unknown versions are rejected before saving. Export leaves existing local tiles untouched. See the [format and offline measurements](./docs/TEMPLATE_FORMAT.md).
+
+## Syncing your templates
+
+**Templates → Sync** compares this device with one shared copy. Choose the same method on both devices. Review the proposed changes and choose **Apply sync**. Wait for the browser or folder to finish syncing before repeating on the other device. The extension does not run a background uploader.
+
+- **Browser sync** uses your browser account's extension storage. The library must fit in 8 MiB of JSON and 60,000 characters after compression and Base64 encoding. This leaves room for settings and favorites. If sync is disabled in your browser the snapshot stays on this device. A quota error leaves the local library intact.
+- **Shared file** works in browsers with a writable file picker. Create a new file in a private synced folder, then open that file on the other device. Keep it separate from ordinary JSON exports. The extension only uses the file you choose during that review.
+
+The shared copy contains images, names, coordinates, activation, filters and saved areas.
+Use a trusted account or private folder. Local progress observations stay on each device.
+If both devices edited a template differently since their last sync, both copies are kept.
+Templates deleted on one side are restored by default. To propagate deletions, uncheck
+**Restore deleted templates on both sides**, review the list and confirm. Avoid simultaneous
+writes from two devices. Keep an independent JSON backup.
 
 ## Moving from Skirk
 
@@ -40,12 +78,15 @@ The source data stays unchanged. For templates stored only in Tampermonkey, use 
 | Goal | What to use |
 | --- | --- |
 | Focus on a few colors | Open **Work → Manage colors** to search the grid or list. Switch between the colors in use and the entire palette. **More → Pin color list** keeps a separate list available across tabs. Expand **Used colors** to see a resizable list. |
-| Highlight a color | Choose **Enhance** for individual colors. Choose **Only** or hold **X** while clicking a Wplace swatch to highlight just one color. Adjust the crosshair color, opacity, corner borders and radius in **Settings**. |
+| Highlight a color | Choose **Enhance** for individual colors. Choose **Only** or hold **X** while clicking a Wplace swatch to highlight just one color. In **Settings → Crosshairs**, choose **Cross**, **X shape** or **Circle**, then adjust the color, opacity and corner borders. Turn on **Extend crosshair arms** to set a radius of 12–96 overlay pixels (4–32 map pixels). Extended arms continue beyond the template and across tile seams, using only boards already loaded by the map. Enable **Show crosshairs over painted pixels** to keep the lines visible across existing artwork. Template dots and progress stay unchanged. |
 | See remaining pixels | In Wplace's Pixel or Legacy paint panel, check the counter on each swatch. Hover or focus a shortened count for the exact value. Use **Settings → Work → Show remaining pixels on the Wplace palette** to toggle counts. The arrow beside the palette title moves the panel between the top and bottom of the map. |
-| Measure progress | Toggle inclusion in the progress calculation separately from visibility. Save exclusions with **Apply Colors** or **Update Stats**. Choose whether wrong colors count as painted. |
+| Measure progress | Open **Work → Manage colors**. **Progress and crosshairs** appears just below the summary. Toggle inclusion in the progress calculation separately from visibility. Save exclusions with **Apply Colors** or **Update Stats**. Choose whether wrong colors count as painted. |
 | Check progress on the logo | The ring around the ⑨ shows the same progress whether the panel is open or minimized. Hover over it for the percentage and remaining count. To keep both numbers visible when minimized, turn off **Settings → Work → Hide progress numbers when minimized**. |
-| Find mistakes | **Error map** marks correct pixels green and wrong pixels red. Open **Wrong** or **Missing** to jump to observed pixels, including colors excluded from progress. |
-| Follow a template | When one enabled template is in view, smart detection focuses statistics and screenshots on it. Otherwise, progress combines the pixel counts of all active templates. Unvisited pixels count toward the total. The eye button temporarily hides all active templates without clearing the selection. |
+| Find mistakes | **Error map** marks correct pixels green and wrong pixels red. Open **Wrong** or **Missing** to jump to observed pixels, including colors excluded from progress. A red (wrong) or blue (missing) ring follows the pixel as the map zooms in, leaving room around all four corners. It stays for eight seconds after arrival. Click the map or press **Esc** to dismiss it sooner. |
+| Focus on a work area | In **Templates**, choose the frame beside an image. Select one or more named rectangles, polygons or lassos. Mark cutouts with **Subtract** and choose **Use area**. **Show full template** keeps the selection for reuse. **Forget area** removes the selection. |
+| Correct a group | **Work → Correction mode** groups connected wrong or missing pixels by target color. Choose **Show group** or **Work by screen**. Resolve disagreements with **Resolve overlaps using**. |
+| Share your work | In **Templates** use the options beside an image to move it, set a folder, tag it or share a PNG. Use **Search and sort → Share matching images** for ZIP export. [작업 영역과 교정 안내](./docs/WORK_AREAS.ko.md) |
+| Follow a template | When one enabled template is in view, smart detection focuses statistics and screenshots on it. Combined progress counts identical targets once and skips disagreements until resolved. Unvisited pixels count toward the total. The eye button temporarily hides all active templates without clearing the selection. |
 | Hold the current view | **Work → More → Pause tile updates** reuses recently processed tiles. **Resume** refreshes the paint layer. **More → Screenshot** downloads a fresh PNG of the board under the template without the overlay. |
 | Choose a renderer | Open **Settings → Template Rendering → Independent renderer**. Choose **Canvas 2D (A)** for a quick first view of simple templates or **WebGL 2 (C)** to reduce memory use and speed up effect updates across many tiles. Select **Apply Settings**. |
 | Limit independent tiles | **Automatic** keeps up to 12 visible template tiles separate from the board and draws extra tiles into local copies of the board. Enter a limit from 1 to 20 or choose a fixed mode, then select **Apply Settings**. |
@@ -53,7 +94,7 @@ The source data stays unchanged. For templates stored only in Tampermonkey, use 
 | Add a shared location | Choose **Link or coordinates**. Paste a Wplace link, or enter latitude, longitude and an optional zoom level. |
 | Go to a pixel | Use **Places → Go to coordinates**. The destination fields are independent of any image you are placing. |
 | Return to a place | Filter **Saved** by name or address and click a favorite to open it. Use the pencil to rename it. Choose **FlyTo** or **OpenURL** in **Settings → Navigation Method**. |
-| Adjust the panel | Use the minus button to minimize and the ⑨ logo to expand. **Work → More** shows account information. Use **Settings** to adjust drag mode, mobile layout, information fields, tracker visibility, caching and diagnostics. |
+| Adjust the panel | Use the minus button to minimize and the ⑨ logo to expand. Use **Settings → Layout** to show or hide account details under **Work → More**, show used colors, choose drag mode or enable mobile mode. A field hidden in an earlier version stays hidden when you show account details. |
 
 Existing favorites stay in the same list. Entries without a saved zoom still open at 16 with
 **FlyTo** or 13.62 with **OpenURL**. The filter runs locally over your saved places.

@@ -412,7 +412,7 @@ testBoth('panning a cached board back into view changes just the new overflow ti
 
 testBoth('crosshair styling retains the layer and reapplies the border without fetching the board', async (t, renderer) => {
   const page = await extension(t);
-  const board = await png(page, 1000, 1000, null);
+  const board = await png(page, 1000, 1000, null, [[1, 0, 'white']]);
   let requests = 0;
   await mockTiles(page, () => {
     requests++;
@@ -434,6 +434,8 @@ testBoth('crosshair styling retains the layer and reapplies the border without f
     await page.locator('#bm-button-settings-direct').click();
     const dialog = page.getByRole('dialog', { name: 'Settings' });
     await dialog.locator('#bm-crosshair-border').setChecked(enabled);
+    await dialog.locator('#bm-crosshair-size').check();
+    await dialog.locator('#bm-crosshair-over-art').setChecked(enabled);
     await dialog.getByText('Apply Settings').click();
     await dialog.waitFor({ state: 'hidden' });
     await page.waitForFunction((enabled) => {
@@ -441,7 +443,9 @@ testBoth('crosshair styling retains the layer and reapplies the border without f
       const gl = canvas.getContext('webgl2');
       const p = new Uint8Array(4);
       gl.readPixels(canvas.width / 2, canvas.height / 2 - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
-      return enabled ? p[2] > 150 : p[2] === 0;
+      if (enabled ? p[2] <= 150 : p[2] !== 0) return false;
+      gl.readPixels(canvas.width / 2 + 3, canvas.height / 2 - 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      return p[0] === 255 && p[1] === (enabled ? 0 : 255) && p[2] === p[1];
     }, enabled);
     assert.ok(await page.evaluate(() =>
       window.originalLayer === (window.overlay() ?? window.mmmap.getSource(window.canvasIds()[0]))
@@ -697,7 +701,7 @@ test('a one-pixel board correction updates a single mask byte and keeps the 1x t
   await page.evaluate(() => window.mmmap.remove());
 });
 
-test('WebGL rebuilds the optional indexed texture from the PNG and deletes it with the template', async (t) => {
+test('WebGL rebuilds the optional indexed texture from the stored tile and deletes it with the template', async (t) => {
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, 'white'));
   await installMap(page);
@@ -808,6 +812,266 @@ test('two disjoint templates repair one shared WebGL mask in board coordinates',
       [64, 64, 32, 32, 1024],
     ]
   );
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+for (const renderer of ['canvas', 'webgl', 'composite']) {
+  test(`extended crosshairs continue across both tile axes without extra surfaces (${renderer})`, async (t) => {
+    const page = await extension(t);
+    const board = await png(page, 1000, 1000, null, [[999, 0, 'white']]);
+    await mockTiles(page, board);
+    if (renderer === 'composite') await applyRendering(page, 'composite');
+    await installMap(page, renderer);
+    await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 0, 0]);
+    await openUsedColors(page);
+    await page.locator('#bm-color-list').getByRole('checkbox').check();
+    for (const above of [false, true]) {
+      await page.locator('#bm-button-settings-direct').click();
+      const dialog = page.getByRole('dialog', { name: 'Settings' });
+      await dialog.locator('#bm-crosshair-size').check();
+      await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('96');
+      await dialog.locator('#bm-crosshair-over-art').setChecked(above);
+      await dialog.getByText('Apply Settings').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction((above) => {
+        const map = window.mmmap;
+        if (!map.getLayer('mm-template-crosshairs')) return false;
+        const c = map.getCanvas();
+        const gl = c.getContext('webgl2');
+        const p = new Uint8Array(4);
+        function red(x, y) {
+          gl.readPixels(c.width / 2 + x, c.height / 2 - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+          return p[0] > 245 && p[1] < 10 && p[2] < 10;
+        }
+        return (
+          red(-95, 1) &&
+          red(1, -95) &&
+          red(97, 1) &&
+          red(1, 97) &&
+          !red(-96, 1) &&
+          !red(98, 1) &&
+          !red(1, 1) &&
+          red(-2, 1) === above
+        );
+      }, above);
+      assert.equal(
+        await page.evaluate(() => window.canvasIds().length),
+        renderer === 'canvas' ? 1 : 0
+      );
+    }
+    await page.locator('#bm-color-list').getByRole('checkbox').uncheck();
+    await page.waitForFunction(() => !window.mmmap.getLayer('mm-template-crosshairs'));
+    assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+    await page.evaluate(() => window.mmmap.remove());
+  });
+}
+
+testBoth(
+  'diagonal and circular crosshairs change shape both inside and outside the original chunk',
+  async (t, renderer) => {
+    const page = await extension(t);
+    await mockTiles(page, await png(page, 1000, 1000, null));
+    await installMap(page, renderer);
+    await upload(page, await png(page, 10, 10, null, [[0, 0, 'black']]), [1024, 1024, 0, 0]);
+    await openUsedColors(page);
+    await page.locator('#bm-color-list').getByRole('checkbox').check();
+    await waitForLayers(page, 1, renderer);
+    for (const shape of ['X shape', 'Circle', 'Cross']) {
+      await page.locator('#bm-button-settings-direct').click();
+      const dialog = page.getByRole('dialog', { name: 'Settings' });
+      await dialog
+        .getByRole('group', { name: 'Crosshair shape' })
+        .getByRole('button', { name: shape, exact: true })
+        .click();
+      await dialog.locator('#bm-crosshair-size').check();
+      await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('12');
+      await dialog.getByText('Apply Settings').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction((shape) => {
+        const c = window.mmmap.getCanvas(),
+          gl = c.getContext('webgl2'),
+          p = new Uint8Array(4);
+        function red(x, y) {
+          gl.readPixels(
+            c.width / 2 + 1 + x,
+            c.height / 2 - 2 - y,
+            1,
+            1,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            p
+          );
+          return p[0] > 245 && p[1] < 10 && p[2] < 10;
+        }
+        return (
+          !red(0, 0) &&
+          [-1, 1].every(
+            (s) =>
+              red(12 * s, 12 * s) === (shape === 'X shape') &&
+              red(12 * s, 0) === (shape !== 'X shape') &&
+              red(8 * s, 9 * s) === (shape === 'Circle') &&
+              red(5 * s, 0) === (shape === 'Cross')
+          )
+        );
+      }, shape);
+    }
+    assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+    await page.evaluate(() => window.mmmap.remove());
+  }
+);
+
+test('a rejected crosshair layer keeps visible arms on cropped canvas sources', async (t) => {
+  const page = await extension(t);
+  await mockTiles(page, await png(page, 1000, 1000, null, [[999, 0, 'white']]));
+  await installMap(page, 'canvas');
+  await page.evaluate(() => {
+    const map = window.mmmap;
+    const addLayer = map.addLayer.bind(map);
+    map.addLayer = (layer, before) => {
+      if (layer.id === 'mm-template-crosshairs') throw new Error('No custom layers');
+      return addLayer(layer, before);
+    };
+  });
+  await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 0, 0]);
+  await openUsedColors(page);
+  await page.locator('#bm-color-list').getByRole('checkbox').check();
+  await page.locator('#bm-button-settings-direct').click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.locator('#bm-crosshair-size').check();
+  await dialog.locator('#bm-crosshair-over-art').check();
+  await dialog.getByText('Apply Settings').click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => {
+    const map = window.mmmap;
+    const c = map.getCanvas(),
+      gl = c.getContext('webgl2'),
+      p = new Uint8Array(4);
+    function red(x, y) {
+      gl.readPixels(c.width / 2 + x, c.height / 2 - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      return p[0] > 245 && p[1] < 10 && p[2] < 10;
+    }
+    return red(-14, 1) && red(1, -14) && red(17, 1) && red(1, 17) && !red(1, 1);
+  });
+  const sizes = await page.evaluate(() =>
+    window
+      .canvasIds()
+      .filter((id) => id.startsWith('mm-template-marks-'))
+      .map((id) => {
+        const canvas = window.mmmap.getSource(id).getCanvas();
+        return [canvas.width, canvas.height];
+      })
+  );
+  assert.equal(sizes.length, 3);
+  assert.ok(sizes.every(([w, h]) => w <= 18 && h <= 18));
+  await page.locator('#bm-color-list').getByRole('checkbox').uncheck();
+  await page.waitForFunction(() => window.canvasIds().length === 1);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
+testBoth(
+  'work area crops and restores the same visible chunk without refetching the board',
+  async (t, renderer) => {
+    const page = await extension(t);
+    let requests = 0;
+    const board = await png(page, 1000, 1000, 'white');
+    await mockTiles(page, () => {
+      requests++;
+      return board;
+    });
+    await installMap(page, renderer);
+    const initial = requests;
+    await upload(page, await png(page, 4, 1, 'black'), [1024, 1024, 0, 0]);
+    async function check(values) {
+      await waitForLayers(page, 1, renderer);
+      await page.waitForFunction((expected) => {
+        const canvas = window.mmmap.getCanvas();
+        const gl = canvas.getContext('webgl2');
+        const pixels = new Uint8Array(4 * 12);
+        gl.readPixels(
+          canvas.width / 2,
+          canvas.height / 2 - 2,
+          12,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixels
+        );
+        return expected.every((value, i) => pixels[4 * (3 * i + 1)] === value);
+      }, values);
+      assert.equal(requests, initial);
+    }
+    await check([0, 0, 0, 0]);
+    const templates = await tab(page, 'Templates');
+    const button = templates.getByRole('button', { name: 'Work area for fixture' });
+    await button.click();
+    const dialog = page.getByRole('dialog', { name: 'Work area', exact: true });
+    await dialog.getByLabel('Left').fill('1');
+    await dialog.getByLabel('Width').fill('2');
+    await dialog.getByText('Use area').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await check([255, 0, 0, 255]);
+    await button.click();
+    await dialog.getByText('Show full template').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await check([0, 0, 0, 0]);
+    assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+    await page.evaluate(() => window.mmmap.remove());
+  }
+);
+
+test('pixel locator follows the zoom and clears every corner on a narrow map at maximum zoom', async (t) => {
+  const page = await extension(t);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await installMap(page, 'canvas');
+  await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 20, 20]);
+  await page.locator('#bm-mini-tracker').getByText('1 left', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Minimize Marukyu Marble' }).click();
+  const center = tileToLatLng(1024, 1024, 20.5, 20.5);
+  await page.evaluate((center) => {
+    const map = window.mmmap;
+    map.getContainer().style.cssText = 'width:320px;height:520px';
+    map.resize();
+    map.setMaxZoom(19.5);
+    const start = map.getZoom();
+    const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+    window.trackedDuringZoom = false;
+    map.on('move', () => {
+      if (map.getZoom() <= start || map.getZoom() >= map.getMaxZoom()) return;
+      // Sample after Vue has applied the map event to the marker.
+      requestAnimationFrame(() => {
+        const box = root.querySelector('#bm-pixel-locator')?.getBoundingClientRect();
+        const p = map.project(center);
+        if (
+          box &&
+          map.isMoving() &&
+          Math.hypot(box.x + box.width / 2 - p.x, box.y + box.height / 2 - p.y) < 1
+        )
+          window.trackedDuringZoom = true;
+      });
+    });
+  }, center);
+  await page.locator('#bm-button-missing-pixels').click();
+  await page.getByRole('dialog').getByTitle('Go to pixel 20, 20').click();
+  await page.waitForFunction(() => {
+    const map = window.mmmap;
+    return !map.isMoving() && Math.abs(map.getZoom() - map.getMaxZoom()) < 1e-6;
+  });
+  assert.ok(await page.evaluate(() => window.trackedDuringZoom));
+  const corners = [20, 21].flatMap((x) => [20, 21].map((y) => tileToLatLng(1024, 1024, x, y)));
+  const gaps = await page.locator('#bm-pixel-locator').evaluate((ring, corners) => {
+    const box = ring.getBoundingClientRect();
+    const innerRadius = box.width / 2 - parseFloat(getComputedStyle(ring).borderWidth) - 3;
+    return corners.map((corner) => {
+      const point = window.mmmap.project(corner);
+      return (
+        innerRadius - Math.hypot(point.x - box.x - box.width / 2, point.y - box.y - box.height / 2)
+      );
+    });
+  }, corners);
+  for (const gap of gaps) assert.ok(Math.abs(gap - 6) < 0.5, JSON.stringify(gaps));
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());
 });
