@@ -23,7 +23,7 @@
         <Checkbox id="bm-show-left-on-color" v-model="tempSettings.showLeftOnColor">{{
           t('Show remaining pixels on the Wplace palette')
         }}</Checkbox>
-        <p class="mm-caption mb-2 pl-[26px]">
+        <p v-if="tools.current.keys.highlight === 'KeyX'" class="mm-caption mb-2 pl-[26px]">
           {{ t('Hold X and click a Wplace color to highlight only that color.') }}
         </p>
         <Checkbox id="bm-smart-detection" v-model="tempSettings.smartDetectionEnabled">{{
@@ -285,6 +285,7 @@
           t('Log actions and tile processing times in the browser console')
         }}</Checkbox>
       </section>
+      <section><ToolSettings v-if="profiles" v-model="profiles" /></section>
       <section>
         <h3 class="mb-2 text-mm-heading">{{ t('Extension data') }}</h3>
         <SkirkPreferences :disabled="hasChanges" @imported="onPreferencesImported" />
@@ -320,6 +321,8 @@
 </template>
 
 <script setup>
+import ToolSettings from '@/components/settings/ToolSettings.vue';
+import { useToolStore } from '@/stores/toolStore.js';
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -409,6 +412,12 @@ const handleClearStorage = async () => {
 
 // Original settings when modal opened (for change detection and Cancel restoration)
 const originalSettings = ref({});
+const tools = useToolStore();
+const profiles = ref(null);
+const originalProfiles = ref('');
+const profilesChanged = computed(
+  () => !!profiles.value && JSON.stringify(profiles.value) !== originalProfiles.value
+);
 
 const visibilityItems = [
   { key: 'showAccountDetails', label: 'Show account details under More' },
@@ -423,6 +432,12 @@ function updateVisibility(key, visible) {
 watch(isOpen, (open) => {
   if (open) {
     originalSettings.value = settingsStore.getCurrentSettings();
+    profiles.value = null;
+    tools.ready.then(() => {
+      if (!isOpen.value) return;
+      originalProfiles.value = JSON.stringify(tools.profiles);
+      profiles.value = JSON.parse(originalProfiles.value);
+    });
     tempSettings.value = JSON.parse(JSON.stringify(originalSettings.value));
   }
 });
@@ -432,7 +447,7 @@ const changes = computed(() =>
     ([key, value]) => JSON.stringify(value) !== JSON.stringify(originalSettings.value[key])
   )
 );
-const hasChanges = computed(() => changes.value.length > 0);
+const hasChanges = computed(() => changes.value.length > 0 || profilesChanged.value);
 const invalidLimit = computed(() => !isCanvasTileLimit(tempSettings.value.canvasTileLimit));
 
 function updateRenderMode(mode) {
@@ -464,7 +479,8 @@ async function handleApply() {
   saving.value = true;
   try {
     const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
-    await settingsStore.applySettings(Object.fromEntries(changes.value));
+    if (profilesChanged.value) await tools.save(profiles.value);
+    if (changes.value.length) await settingsStore.applySettings(Object.fromEntries(changes.value));
     if (renderingChanged) refreshTiles({ overlayOnly: true, change: 'crosshair' });
     isOpen.value = false;
   } catch {

@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 import { onScopeDispose, ref, watch } from 'vue';
 import { useEventListener } from '@vueuse/core';
+import { useToolStore } from '@/stores/toolStore.js';
 import { useReviewStore } from '@/stores/reviewStore.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { keys } from '@/workers/reviewPixels.js';
 
+const tools = useToolStore();
 const review = useReviewStore(),
   canvas = ref(null);
 let map, frame;
@@ -65,7 +67,10 @@ function paint() {
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#fff';
       ctx.stroke();
-      const label = (row.kind === 'missing' ? '○ ' : '× ') + row.count;
+      const label =
+        (tools.current.contrast ? '#' + row.color + ' ' : '') +
+        (row.kind === 'missing' ? '○ ' : '× ') +
+        row.count;
       ctx.lineWidth = 3;
       ctx.font = 'bold 12px system-ui';
       ctx.strokeStyle = '#11213d';
@@ -111,7 +116,11 @@ function paint() {
   ctx.lineWidth = 6;
   ctx.stroke(path);
   if (group.kind === 'missing') ctx.setLineDash([6, 3]);
-  ctx.strokeStyle = group.kind === 'missing' ? '#8ddaff' : '#ffcf63';
+  ctx.strokeStyle = tools.current.contrast
+    ? 'white'
+    : group.kind === 'missing'
+      ? '#8ddaff'
+      : '#ffcf63';
   ctx.lineWidth = 3;
   ctx.stroke(path);
   if (review.dim) {
@@ -126,10 +135,42 @@ function paint() {
   ctx.fillStyle = 'rgba(' + keys[group.color] + ',0.13)';
   ctx.fill(path);
   ctx.restore();
+  if (tools.current.contrast && cell >= 16 && flat) {
+    ctx.font = 'bold 11px system-ui';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#000';
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < runs.length; i += 3) {
+      const y = p.y + (runs[i + 1] - group.y + 0.5) * dy;
+      if (y < 0 || y > rect.height) continue;
+      const x = p.x + (runs[i] - group.x + 0.5) * dx;
+      for (
+        let j = Math.max(0, Math.floor(-x / dx));
+        j < runs[i + 2] && x + j * dx < rect.width;
+        j++
+      ) {
+        const label = (group.kind === 'missing' ? '○' : '×') + group.color;
+        ctx.strokeText(label, x + j * dx, y);
+        ctx.fillText(label, x + j * dx, y);
+      }
+    }
+  }
 }
-watch([canvas, () => review.screen, () => review.detail, () => review.dim], connect, {
-  flush: 'post',
-});
+watch(
+  [
+    canvas,
+    () => review.screen,
+    () => review.detail,
+    () => review.dim,
+    () => tools.current.contrast,
+  ],
+  connect,
+  {
+    flush: 'post',
+  }
+);
 useEventListener(window, 'message', (e) => {
   if (
     e.source === window &&

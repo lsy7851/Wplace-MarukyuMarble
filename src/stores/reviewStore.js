@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { defineStore } from 'pinia';
 import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watch } from 'vue';
+import { useToolStore } from '@/stores/toolStore.js';
 import { useBoardFeed } from '@/stores/boardFeed.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useColorFilterStore } from '@/stores/colorFilterStore.js';
@@ -45,6 +46,7 @@ function viewCenter() {
 }
 
 export const useReviewStore = defineStore('review', () => {
+  const tools = useToolStore();
   const store = useTemplateStore(),
     feed = useBoardFeed(),
     filter = useColorFilterStore(),
@@ -62,7 +64,10 @@ export const useReviewStore = defineStore('review', () => {
     color: color.value,
     diagonal: diagonal.value,
     sort: sort.value,
-    hidden: hidden.value ? filter.excludedColors.map((k) => keys.indexOf(k)) : [],
+    hidden: [
+      ...(hidden.value ? filter.excludedColors.map((k) => keys.indexOf(k)) : []),
+      ...(tools.current.hideLocked ? [...tools.locked].map((k) => keys.indexOf(k)) : []),
+    ],
   }));
   const scope = computed(() =>
     JSON.stringify([
@@ -346,6 +351,10 @@ export const useReviewStore = defineStore('review', () => {
       fail(e);
     }
   }
+  watch(enabled, (flag) => (tools.reviewing = flag), { flush: 'sync' });
+  watch([() => tools.current.follow, () => tools.selected, enabled], ([follow, index, on]) => {
+    if (on && follow) color.value = index || 0;
+  });
   watch([enabled, scope], reset, { immediate: true });
   watch(feed.recent, observe, { deep: false });
   watch(options, () => {

@@ -206,6 +206,8 @@
 </template>
 
 <script setup>
+import { useToolStore } from '@/stores/toolStore.js';
+const tools = useToolStore();
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -313,10 +315,12 @@ const exclusionError = ref(false);
 const filteredColors = computed(() => {
   const excluded = pendingExclusions.value ?? preferences.excludedColors;
   const colors = showFullPalette.value ? colorData.value : usedColors.value;
-  return filterColors(colors, searchQuery.value, sortMode.value).map((color) => ({
-    ...color,
-    isExcluded: excluded.includes(color.colorKey),
-  }));
+  return filterColors(colors.filter(tools.inView), searchQuery.value, sortMode.value).map(
+    (color) => ({
+      ...color,
+      isExcluded: excluded.includes(color.colorKey),
+    })
+  );
 });
 
 watch(

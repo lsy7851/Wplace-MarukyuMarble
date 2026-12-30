@@ -1,5 +1,6 @@
 <script setup>
 // SPDX-License-Identifier: MPL-2.0
+import { useEventBus } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import { useReviewStore } from '@/stores/reviewStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
@@ -17,6 +18,10 @@ const review = useReviewStore(),
 const navigation = useNavigation();
 const { screen, showGroup: group, screens, page, cell, device, save, clear } = usePaintingGuide();
 const practice = ref(false);
+useEventBus('mm-review-navigation').on((action) => {
+  if (action === 'nextGroup') group(1);
+  if (action === 'nextScreen') screen(screens.value ? 1 : 0);
+});
 const index = ref(-1);
 const available = computed(() =>
   colorPalette

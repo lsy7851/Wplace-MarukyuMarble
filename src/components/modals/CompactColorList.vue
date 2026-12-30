@@ -1,4 +1,6 @@
 <script setup>
+import { useToolStore } from '@/stores/toolStore.js';
+const tools = useToolStore();
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -46,7 +48,11 @@ const sortModes = {
 };
 
 const colors = computed(() => {
-  const items = filterColors(colorData.value, query.value, sortModes[sort.value] ?? sort.value);
+  const items = filterColors(
+    colorData.value.filter(tools.inView),
+    query.value,
+    sortModes[sort.value] ?? sort.value
+  );
   if (['most-missing', 'less-missing', 'less-painted'].includes(sort.value)) {
     items.sort((a, b) => Number(!a.stats.totalRequired) - Number(!b.stats.totalRequired));
   }

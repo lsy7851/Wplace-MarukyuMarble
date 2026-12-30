@@ -10,7 +10,10 @@
  */
 
 import { onScopeDispose } from 'vue';
-import { useEventListener } from '@vueuse/core';
+import { useToolStore } from '@/stores/toolStore.js';
+import { useTemplateStore } from '@/stores/templateStore.js';
+import { useReviewStore } from '@/stores/reviewStore.js';
+import { useEventBus, useEventListener } from '@vueuse/core';
 import { useColorFilter } from '@/composables/features/useColorFilter.js';
 import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
 import { useStatusStore } from '@/stores/statusStore.js';
@@ -19,6 +22,10 @@ import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
 
 export function usePaletteShortcuts() {
   const status = useStatusStore();
+  const tools = useToolStore(),
+    templates = useTemplateStore(),
+    review = useReviewStore();
+  const navigation = useEventBus('mm-review-navigation');
   const { dock } = usePaletteLayout();
   const { enhanceOnly } = useColorFilter();
   let selecting = false;
@@ -35,13 +42,14 @@ export function usePaletteShortcuts() {
     'keydown',
     (event) => {
       if (
-        event.code !== 'KeyX' ||
+        event.defaultPrevented ||
+        !event.code ||
         selecting ||
         event.repeat ||
         event.isComposing ||
         event.ctrlKey ||
         event.metaKey ||
-        event.altKey
+        (event.altKey && !event.shiftKey)
       )
         return;
       const target = event.composedPath()[0];
@@ -50,10 +58,26 @@ export function usePaletteShortcuts() {
         target?.matches?.('input, textarea, select, [role="textbox"]')
       )
         return;
-      selecting = true;
+      const code = (event.altKey && event.shiftKey ? 'AltShift+' : '') + event.code;
+      const name = Object.keys(tools.current.keys).find((key) => tools.current.keys[key] === code);
+      if (!name) return;
+      if (name !== 'highlight') {
+        if ((name === 'nextScreen' || name === 'nextGroup') && !review.detail) return;
+        event.preventDefault();
+        if (name === 'overlay') templates.toggleOverlay();
+        else if (name === 'correction') review.enabled = !review.enabled;
+        else if (name === 'quick')
+          tools
+            .set('quick', !tools.current.quick)
+            .catch((e) => status.handleDisplayError(e.message));
+        else navigation.emit(name);
+        return;
+      }
+      selecting = event.code;
       originalCursor = document.body.style.cursor;
       document.body.style.cursor = 'crosshair';
-      status.handleDisplayStatus('Hold X and click a Wplace color to highlight only that color.');
+      if (code === 'KeyX')
+        status.handleDisplayStatus('Hold X and click a Wplace color to highlight only that color.');
     },
     true
   );
@@ -61,7 +85,7 @@ export function usePaletteShortcuts() {
     document,
     'keyup',
     (event) => {
-      if (event.code === 'KeyX') release();
+      if (event.code === selecting || event.key === 'Alt' || event.key === 'Shift') release();
     },
     true
   );

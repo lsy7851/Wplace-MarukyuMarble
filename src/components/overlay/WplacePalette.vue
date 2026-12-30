@@ -13,6 +13,7 @@
 import { t } from '@/i18n/index.js';
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useElementBounding, useEventListener, useMutationObserver } from '@vueuse/core';
+import { useToolStore } from '@/stores/toolStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
@@ -26,6 +27,7 @@ import {
 import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
 
 const settings = useSettingsStore();
+const tools = useToolStore();
 const { pixelStats } = useProgressTracking();
 const { dock } = usePaletteLayout();
 const header = shallowRef(null);
@@ -56,11 +58,15 @@ function syncPalette() {
     surface;
   header.value = target ? { target, id: mountKey(target, ':scope > #bm-button-move') } : null;
 
+  const swatches = panel
+    ? [...panel.querySelectorAll(swatchSelector)]
+        .filter(isVisibleControl)
+        .map((button) => ({ button, color: swatchColor(button) }))
+    : [];
+  tools.updatePalette(swatches);
   buttons.value =
-    panel && settings.showLeftOnColor
-      ? Array.from(panel.querySelectorAll(swatchSelector)).flatMap((button) => {
-          if (!isVisibleControl(button)) return [];
-          const color = swatchColor(button);
+    panel && settings.showLeftOnColor && tools.current.labels
+      ? swatches.flatMap(({ button, color }) => {
           if (!color || color === colorPalette[0]) return [];
           const id = mountKey(button, ':scope > .bm-left-badge');
           const key = getColorKey(color.rgb);
@@ -98,6 +104,21 @@ const detailPosition = computed(() => ({
     'px',
   top: (bounds.top.value > 36 ? bounds.top.value - 32 : bounds.bottom.value + 6) + 'px',
 }));
+useEventListener(
+  dock,
+  'click',
+  (e) => {
+    const button = e.target.closest?.(swatchSelector);
+    if (!button || button.matches(':disabled,[aria-disabled="true"],[data-locked="true"]')) return;
+    const c = swatchColor(button);
+    if (c) tools.selected = colorPalette.indexOf(c);
+  },
+  true
+);
+watch(
+  () => tools.current.labels,
+  () => scheduleSync()
+);
 useEventListener(dock, ['pointerover', 'focusin'], (event) => {
   hovered.value = event.target.closest('button');
 });
@@ -134,6 +155,12 @@ useMutationObserver(panels, scheduleSync, {
     'inert',
     'aria-hidden',
     'aria-label',
+    'aria-pressed',
+    'aria-selected',
+    'data-selected',
+    'aria-disabled',
+    'disabled',
+    'data-locked',
     'title',
   ],
   subtree: true,
