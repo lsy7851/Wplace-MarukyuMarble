@@ -28,6 +28,30 @@ match. Nonstandard layouts retain their exact PNG identity. Shared snapshot
 integrity still covers the actual transmitted records. A previous sync baseline
 is translated only when its exact earlier fingerprint is available.
 
+## Work areas and library fields
+
+The v2 image remains complete even when only a few pixels are visible. These
+optional fields belong to a template record.
+
+| Field | Portable meaning |
+| --- | --- |
+| `workArea` | `x`, `y`, `width`, `height` and `enabled`. Pixel offsets start at the original image's top left. An older record without `regions` selects the single rectangle. |
+| `workArea.regions` | Up to 128 named rectangles or polygons with `selected`, `exclude` and optional `assignee`. Each has its own image-relative box. A polygon also has an array of integer `[x,y]` points. The limit is 4,096 points across the image. |
+| `options` | Optional `folder`, `tags`, `unplaced`, `opacity`, `shape` and `minZoom`. Default values can be omitted. An unplaced image must be positioned before activation. |
+
+For multiple regions the outer box bounds all selected inclusions. Union those
+inclusions, then remove selected exclusions. Test polygon membership at pixel
+centres using the even-odd rule. These rules apply to both display and counting.
+The importer rebuilds the palette from the saved artwork. A v2 reader that only
+understands the outer box may show excluded pixels. Use matching extension
+versions on both devices for multi-region sync.
+
+The separate `MarukyuMarbleAreas` v1 file contains a fingerprint of the decoded
+image dimensions and logical pixels, plus selected regions and their aliases.
+Moving or repacking the same image preserves this identity. Changing its pixels
+invalidates the assignment. No board position, original image, review history
+or keyboard profile is included. An area file does not reserve a location.
+
 ## Representation
 
 `templates[order + " " + author].tiles` retains its map-coordinate keys. A PNG
