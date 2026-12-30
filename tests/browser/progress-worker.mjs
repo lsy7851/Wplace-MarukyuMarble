@@ -100,7 +100,7 @@ test('the worker releases samples on pan and cache disable without needing more 
   assert.deepEqual(await viewports(), [['1024,1024'], [], ['1024,1024']]);
   await page.locator('#bm-button-settings-direct').click();
   await page.locator('#bm-cache-toggle').getByText('OFF').click();
-  await page.getByText('Apply Settings').click();
+  await page.getByText('Save and close').click();
   await page.waitForFunction(() => window.progressWorker.viewports.at(-1).length === 0);
   assert.equal(await page.evaluate(() => window.progressWorker.sent), 1);
 });
@@ -161,7 +161,7 @@ test('the worker reuses template pixels only when smart caching is enabled', asy
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await page.locator('#bm-cache-toggle').getByText('OFF').click();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   setBoard(white);
   await read();

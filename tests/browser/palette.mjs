@@ -223,7 +223,7 @@ test('palette positioning and optional remaining counts follow a recreated paint
     await page.locator('#bm-button-settings-direct').click();
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await page.locator('#bm-show-left-on-color').click();
-    await settings.getByText('Apply Settings').click();
+    await settings.getByText('Save and close').click();
     await settings.waitFor({ state: 'hidden' });
   };
   await toggleBadges();

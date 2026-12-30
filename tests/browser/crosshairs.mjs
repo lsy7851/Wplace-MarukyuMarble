@@ -34,7 +34,7 @@ test('custom crosshairs honor opacity, border and radius when applied to cached 
   assert.equal(await radius.inputValue(), '16');
   assert.equal(await radius.getAttribute('max'), '96');
   await radius.fill('12');
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   const [center, arm, border, edge, beyond] = await sample();
   assert.deepEqual(center, [0, 0, 0, 255]);
@@ -106,7 +106,7 @@ test('ordinary extended arms can cross artwork without changing the template dot
     await dialog.locator('#bm-crosshair-size').check();
     await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('96');
     await dialog.locator('#bm-crosshair-over-art').setChecked(enabled);
-    await dialog.getByText('Apply Settings').click();
+    await dialog.getByText('Save and close').click();
     await dialog.waitFor({ state: 'hidden' });
     assert.deepEqual(await sample(), [black, enabled ? red : [255, 255, 255, 255], red, blank]);
   }
@@ -126,7 +126,7 @@ test('composite-only hosts extend a one-pixel template into subsequent neighbori
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.locator('#bm-crosshair-size').check();
   await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('96');
-  await dialog.getByText('Apply Settings').click();
+  await dialog.getByText('Save and close').click();
   await dialog.waitFor({ state: 'hidden' });
   const red = [255, 0, 0, 255];
   const empty = [0, 0, 0, 0];

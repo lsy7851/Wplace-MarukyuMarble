@@ -83,7 +83,7 @@ test('touch palette and keyboard preferences apply to the chosen work profile on
   await toggle.selectOption('AltShift+KeyC');
   await options.getByRole('button', { name: 'Correction', exact: true }).click();
   await toggle.selectOption('AltShift+KeyW');
-  await page.getByText('Apply Settings').click();
+  await page.getByText('Save and close').click();
   await tab(page, 'Work');
   const palette = page.locator('#mm-touch-palette');
   await palette.waitFor();

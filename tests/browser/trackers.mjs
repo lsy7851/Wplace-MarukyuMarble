@@ -20,7 +20,7 @@ test('top and mini trackers follow the same progress and independent visibility 
     await page.locator('#bm-button-settings-direct').click();
     const modal = page.getByRole('dialog', { name: 'Settings' });
     for (const id of ids) await modal.locator('#bm-' + id).click();
-    await modal.getByText('Apply Settings').click();
+    await modal.getByText('Save and close').click();
     await modal.waitFor({ state: 'hidden' });
   }
   assert.equal(await top.count(), 0);

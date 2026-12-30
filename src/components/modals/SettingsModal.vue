@@ -32,7 +32,7 @@
         <p class="mm-caption mb-2 pl-[26px]">
           {{
             t(
-              'When only one active template is in view, Work shows its progress, colors and pixel locations. Correction always includes all active templates.'
+              'When only one active template is in view, Work shows its progress, colors and pixel counts. Correction always includes all active templates.'
             )
           }}
         </p>
@@ -307,20 +307,19 @@
       </section>
     </div>
     <template #footer>
-      <BaseButton variant="secondary" :disabled="saving" @click="handleCancel">{{
-        t('Cancel')
-      }}</BaseButton>
-      <BaseButton
-        variant="primary"
-        :disabled="!hasChanges || invalidLimit || saving"
-        @click="handleApply"
-        >{{ t('Apply Settings') }}</BaseButton
-      >
+      <EditActions
+        :busy="saving"
+        :disabled="!hasChanges || invalidLimit"
+        @close="handleCancel"
+        @apply="handleApply(false)"
+        @save="handleApply(true)"
+      />
     </template>
   </BaseModal>
 </template>
 
 <script setup>
+import EditActions from '@/components/modals/EditActions.vue';
 import ToolSettings from '@/components/settings/ToolSettings.vue';
 import { useToolStore } from '@/stores/toolStore.js';
 /**
@@ -410,7 +409,7 @@ const handleClearStorage = async () => {
   }
 };
 
-// Original settings when modal opened (for change detection and Cancel restoration)
+// Discard only edits made since opening the dialog or the last successful apply.
 const originalSettings = ref({});
 const tools = useToolStore();
 const profiles = ref(null);
@@ -431,16 +430,24 @@ function updateVisibility(key, visible) {
 
 watch(isOpen, (open) => {
   if (open) {
-    originalSettings.value = settingsStore.getCurrentSettings();
+    resetDraft();
     profiles.value = null;
     tools.ready.then(() => {
       if (!isOpen.value) return;
-      originalProfiles.value = JSON.stringify(tools.profiles);
-      profiles.value = JSON.parse(originalProfiles.value);
+      resetProfiles();
     });
-    tempSettings.value = JSON.parse(JSON.stringify(originalSettings.value));
   }
 });
+
+function resetDraft() {
+  originalSettings.value = settingsStore.getCurrentSettings();
+  tempSettings.value = JSON.parse(JSON.stringify(originalSettings.value));
+}
+
+function resetProfiles() {
+  originalProfiles.value = JSON.stringify(tools.profiles);
+  profiles.value = JSON.parse(originalProfiles.value);
+}
 
 const changes = computed(() =>
   Object.entries(tempSettings.value).filter(
@@ -474,15 +481,19 @@ function handleCancel() {
   isOpen.value = false;
 }
 
-async function handleApply() {
+async function handleApply(close) {
   if (saving.value || !hasChanges.value || invalidLimit.value) return;
   saving.value = true;
   try {
     const renderingChanged = changes.value.some(([key]) => key.startsWith('crosshair'));
-    if (profilesChanged.value) await tools.save(profiles.value);
+    if (profilesChanged.value) {
+      await tools.save(profiles.value);
+      resetProfiles();
+    }
     if (changes.value.length) await settingsStore.applySettings(Object.fromEntries(changes.value));
     if (renderingChanged) refreshTiles({ overlayOnly: true, change: 'crosshair' });
-    isOpen.value = false;
+    if (close) isOpen.value = false;
+    else resetDraft();
   } catch {
     alert(t('Failed to apply settings. Please try again.'));
   } finally {

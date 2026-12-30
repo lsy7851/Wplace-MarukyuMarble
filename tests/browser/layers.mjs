@@ -62,7 +62,7 @@ test('global filtering changes one color on active layers without copying unrela
   assert.ok(await panel.getByRole('checkbox', {name:'Enhance Black'}).evaluate(el => el.indeterminate));
   await black.click();
   assert.equal(await black.getAttribute('aria-pressed'), 'false');
-  await panel.getByRole('button', { name: 'Close' }).click();
+  await panel.getByText('Close', { exact: true }).click();
   await page.reload();
   await openManager(page);
   const file = await downloadFile(page, page.getByText('Export All', { exact: true }));

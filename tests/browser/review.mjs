@@ -98,7 +98,7 @@ test('correction shading and the pixel locator stay behind the expanded and mini
   await page.locator('#bm-button-settings-direct').click();
   await page
     .getByRole('dialog', { name: 'Settings' })
-    .getByRole('button', { name: 'Close' })
+    .getByText('Close', { exact: true })
     .click();
 });
 

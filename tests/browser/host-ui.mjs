@@ -71,7 +71,7 @@ test('host theme changes cannot clip coordinate inputs or hide panel controls', 
   await field.fill('999');
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('button', { name: 'Close' }).click();
+  await settings.getByText('Close', { exact: true }).click();
   await settings.waitFor({ state: 'hidden' });
   assert.equal(await field.inputValue(), '999');
   const toggle = page.locator('#bm-title-container button');

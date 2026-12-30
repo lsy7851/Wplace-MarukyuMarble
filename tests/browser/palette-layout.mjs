@@ -95,13 +95,13 @@ test('a raised palette clears the progress bar and pinned list on narrow screens
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.locator('#bm-top-bar-enabled').click();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   await upload(page, await png(page, 2, 1, 'black'), [1, 2, 0, 0]);
   await page.locator('#bm-button-color-filter').click();
   await page.getByTitle('Toggle Compact Color List').click();
   const filter = page.locator('#bm-color-filter-overlay');
-  await filter.getByRole('button', { name: 'Close' }).click();
+  await filter.getByText('Close', { exact: true }).click();
   await filter.waitFor({ state: 'hidden' });
   const ids = ['bm-overlay', 'bm-top-progress-bar', 'bmcf-compact-list'];
   await checkClear(page, 'bottom', ids);

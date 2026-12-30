@@ -14,7 +14,7 @@ Earlier [template generation measurements](./TEMPLATE_GENERATION.md) cover the P
 ## Template rendering settings
 
 Open **Settings → Template Rendering**. Choose a mode and an **Independent renderer**,
-then select **Apply Settings**. The limit counts board coordinates, even when multiple
+then select **Apply**. The limit counts board coordinates, even when multiple
 templates overlap or share one GPU layer.
 
 - **Canvas 2D (A)** is the default for new installations and existing settings without

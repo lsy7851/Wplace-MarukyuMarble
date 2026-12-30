@@ -26,7 +26,7 @@ test('drag mode controls the full overlay while inputs and the drag bar keep the
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByText('Drag Bar Only', { exact: true }).click();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   assert.equal(await drag('#bm-title-container h1'), 0);
   assert.ok((await drag('#bm-bar-drag')) > 80);
@@ -48,7 +48,7 @@ test('a declined discard keeps the dialog and preview open and confirming restor
   assert.ok(await settings.isVisible());
   assert.equal(await name.count(), 0);
   page.once('dialog', (dialog) => dialog.accept());
-  await settings.getByRole('button', { name: 'Close' }).click();
+  await settings.getByText('Close', { exact: true }).click();
   await settings.waitFor({ state: 'hidden' });
   await name.waitFor();
 });
@@ -74,7 +74,7 @@ test('debug output is opt-in and visibility and diagnostics survive a reload', a
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('checkbox', { name: 'Show account details under More' }).uncheck();
   await settings.locator('#bm-debug-logging').check();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   await page.reload();
   await page.locator('#bm-overlay').waitFor();
@@ -117,7 +117,7 @@ test('settings group account visibility and put progress controls above the colo
     assert.equal(await dialog.getByRole('checkbox', { name, exact:true }).count(),0);
   }
   await dialog.getByRole('checkbox', {name:'Show account details under More'}).waitFor();
-  await dialog.getByText('Cancel',{exact:true}).click();
+  await dialog.getByText('Close',{exact:true}).click();
   await dialog.waitFor({state:'hidden'});
   await page.locator('#bm-button-color-filter').click();
   const filter = page.locator('#bm-color-filter-overlay');

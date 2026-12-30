@@ -157,7 +157,7 @@ test(
       field.dispatchEvent(new Event('input'));
       await Promise.resolve();
       [...ui.querySelectorAll('button')]
-        .find((b) => b.textContent.trim() === 'Apply Settings')
+        .find((b) => b.textContent.trim() === 'Save and close')
         .click();
     });
     await until(() => window.mmmap.canvases().length === 1);

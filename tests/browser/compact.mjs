@@ -36,8 +36,8 @@ test('the compact list stays independent, synchronizes with the grid and restore
   assert.ok(await panel.locator('[id="enhanced-0,0,0"]').isChecked());
   await panel.getByRole('button', { name: 'Open settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('button', { name: 'Close' }).click();
-  await panel.getByRole('button', { name: 'Close' }).click();
+  await settings.getByText('Close', { exact: true }).click();
+  await panel.getByText('Close', { exact: true }).click();
   await panel.waitFor({ state: 'hidden' });
   await visible.press('Control+f');
   assert.ok(await search.evaluate((input) => input.matches(':focus') && input.selectionEnd === 5));

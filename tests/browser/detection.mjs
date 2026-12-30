@@ -47,7 +47,7 @@ test('changing viewport bounds selects observations from one layer of a shared t
   await page.locator('#bm-button-color-filter').click();
   const filters = page.locator('#bm-color-filter-overlay');
   await filters.getByRole('button', { name: 'Show Black', exact: true }).click();
-  await filters.getByRole('button', { name: 'Close' }).click();
+  await filters.getByText('Close', { exact: true }).click();
   await page.evaluate(() => window.changeView(-1, 1));
   assert.match(await progress.innerText(), /1 \/ 3 pixels/);
   await openManager(page);
@@ -72,7 +72,7 @@ test('when map bounds are unavailable cached tile visits update focus and the pr
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.locator('#bm-smart-detection').uncheck();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   assert.match(await progress.innerText(), /1 \/ 3 pixels/);
   await page.reload();

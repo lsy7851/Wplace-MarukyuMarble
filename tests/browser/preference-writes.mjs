@@ -49,12 +49,50 @@ async function fixture(t) {
   return page;
 }
 
+test('Apply keeps settings open and Close discards only the changes made since Apply', async (t) => {
+  const page = await fixture(t);
+  const open = page.locator('#bm-button-settings-direct');
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const apply = dialog.getByRole('button', { name: 'Apply', exact: true });
+  const account = dialog.getByRole('checkbox', { name: 'Show account details under More' });
+  const bar = page.locator('#bm-top-progress-bar');
+  const prompts = [];
+  page.on('dialog', async (prompt) => {
+    prompts.push(prompt.message());
+    await prompt.accept();
+  });
+  await open.click();
+  assert.ok(await apply.isDisabled());
+  await dialog.locator('#bm-top-bar-enabled').check();
+  await account.uncheck();
+  await apply.click();
+  await bar.waitFor();
+  assert.ok(await dialog.isVisible());
+  assert.ok(await apply.isDisabled());
+  await account.check();
+  await dialog.getByText('Close', { exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(prompts.length, 1);
+  await open.click();
+  assert.equal(await account.isChecked(), false);
+  await dialog.locator('#bm-top-bar-enabled').uncheck();
+  await apply.click();
+  await bar.waitFor({ state: 'hidden' });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(prompts.length, 1);
+  await page.reload();
+  await open.click();
+  assert.equal(await account.isChecked(), false);
+  assert.equal(await dialog.locator('#bm-top-bar-enabled').isChecked(), false);
+});
+
 test('failed settings stay editable and discard restores both the preview and the saved state', async (t) => {
   const page = await fixture(t);
   const open = page.locator('#bm-button-settings-direct');
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  const apply = dialog.getByText('Apply Settings');
-  const cancel = dialog.getByText('Cancel', { exact: true });
+  const apply = dialog.getByText('Save and close');
+  const cancel = dialog.getByText('Close', { exact: true });
   const toggle = dialog.locator('#bm-top-bar-enabled');
   const renderer = dialog.getByLabel('Independent renderer');
   const user = dialog.getByRole('checkbox', { name: 'Show account details under More' });
@@ -80,7 +118,7 @@ test('failed settings stay editable and discard restores both the preview and th
   assert.ok(await dialog.isVisible());
   assert.equal(await bar.count(), 0);
   await rejectWrite(page);
-  await dialog.locator('button:enabled').filter({ hasText: 'Apply Settings' }).waitFor();
+  await dialog.locator('button:enabled').filter({ hasText: 'Save and close' }).waitFor();
   assert.match(prompts[0], /Failed to apply settings/);
   assert.ok(await toggle.isChecked());
   assert.equal(await renderer.inputValue(), 'webgl');
@@ -107,7 +145,7 @@ test('retrying settings commits the draft and refreshes the board only after suc
   const page = await fixture(t);
   await page.locator('#bm-button-settings-direct').click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  const apply = dialog.getByText('Apply Settings');
+  const apply = dialog.getByText('Save and close');
   await dialog.locator('#bm-top-bar-enabled').check();
   await dialog.locator('#bm-crosshair-border').check();
   // An independent control can change while the settings dialog is open.
@@ -141,10 +179,10 @@ test('closing a failed exclusion edit restores the previously saved selection', 
   await tracker.filter({ hasText: /0 \/ 1 pixels/ }).waitFor();
   await black.getByTitle('Click to include in progress').click();
   await holdWrite(page, 'mmExcludedColors');
-  await panel.getByRole('button', { name: 'Apply Colors', exact: true }).click();
+  await panel.getByRole('button', { name: 'Save and close', exact: true }).click();
   await rejectWrite(page);
   await panel.getByRole('alert').waitFor();
-  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await panel.getByText('Close', { exact: true }).click();
   await panel.waitFor({ state: 'hidden' });
   await open.click();
   await black.getByTitle('Click to include in progress').waitFor();
@@ -187,13 +225,13 @@ test('rejected instant filter edits restore their controls and keep progress and
   await tracker.filter({ hasText: /1 \/ 2 pixels/ }).waitFor();
 });
 
-for (const action of ['Apply Colors', 'Update Stats']) {
+for (const action of ['Apply', 'Save and close', 'Update Stats']) {
   test(`${action} preserves saved progress on failure and can retry the same exclusions`, async (t) => {
     const page = await fixture(t);
     await page.locator('#bm-button-color-filter').click();
     const panel = page.locator('#bm-color-filter-overlay');
     const black = panel.getByRole('button', { name: 'Show Black', exact: true }).locator('..');
-    const apply = panel.getByRole('button', { name: 'Apply Colors', exact: true });
+    const apply = panel.getByRole('button', { name: 'Save and close', exact: true });
     const stats = panel.getByRole('button', { name: 'Update Stats', exact: true });
     const tracker = page.locator('#bm-mini-tracker');
     await black.getByTitle('Click to exclude from progress').click();
@@ -201,6 +239,8 @@ for (const action of ['Apply Colors', 'Update Stats']) {
     await panel.getByRole('button', {name: action, exact:true}).click();
     assert.ok(await apply.isDisabled());
     assert.ok(await stats.isDisabled());
+    assert.ok(await panel.getByRole('button', { name: 'Apply', exact: true }).isDisabled());
+    assert.ok(await panel.getByText('Close', { exact: true }).isDisabled());
     assert.ok(await page.locator('#bm-button-color-filter').isDisabled());
     assert.match(await tracker.innerText(), /0 \/ 2 pixels/);
     await rejectWrite(page);
@@ -212,7 +252,7 @@ for (const action of ['Apply Colors', 'Update Stats']) {
     await black.getByTitle('Click to include in progress').waitFor();
     await panel.getByRole('button', {name: action, exact:true}).click();
     await tracker.filter({ hasText: /0 \/ 1 pixels/ }).waitFor();
-    if (action === 'Apply Colors') await panel.waitFor({ state: 'hidden' });
+    if (action === 'Save and close') await panel.waitFor({ state: 'hidden' });
     else assert.ok(await panel.isVisible());
     assert.equal(await panel.getByRole('alert').count(), 0);
     assert.deepEqual(await page.evaluate(() => window.refreshes), ['pixel-art-layer']);

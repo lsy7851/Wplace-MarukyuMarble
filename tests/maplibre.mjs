@@ -24,7 +24,7 @@ async function selectRenderer(page, renderer) {
   await page.locator('#bm-button-settings-direct').click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByLabel('Independent renderer').selectOption(renderer);
-  await dialog.getByText('Apply Settings').click();
+  await dialog.getByText('Save and close').click();
   await dialog.waitFor({ state: 'hidden' });
 }
 
@@ -437,7 +437,7 @@ testBoth('crosshair styling retains the layer and reapplies the border without f
     await dialog.locator('#bm-crosshair-border').setChecked(enabled);
     await dialog.locator('#bm-crosshair-size').check();
     await dialog.locator('#bm-crosshair-over-art').setChecked(enabled);
-    await dialog.getByText('Apply Settings').click();
+    await dialog.getByText('Save and close').click();
     await dialog.waitFor({ state: 'hidden' });
     await page.waitForFunction((enabled) => {
       const canvas = window.mmmap.getCanvas();
@@ -833,7 +833,7 @@ for (const renderer of ['canvas', 'webgl', 'composite']) {
       await dialog.locator('#bm-crosshair-size').check();
       await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('96');
       await dialog.locator('#bm-crosshair-over-art').setChecked(above);
-      await dialog.getByText('Apply Settings').click();
+      await dialog.getByText('Save and close').click();
       await dialog.waitFor({ state: 'hidden' });
       await page.waitForFunction((above) => {
         const map = window.mmmap;
@@ -887,7 +887,7 @@ testBoth(
         .click();
       await dialog.locator('#bm-crosshair-size').check();
       await dialog.getByRole('slider', { name: 'Crosshair radius' }).fill('12');
-      await dialog.getByText('Apply Settings').click();
+      await dialog.getByText('Save and close').click();
       await dialog.waitFor({ state: 'hidden' });
       await page.waitForFunction((shape) => {
         const c = window.mmmap.getCanvas(),
@@ -941,7 +941,7 @@ test('a rejected crosshair layer keeps visible arms on cropped canvas sources', 
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.locator('#bm-crosshair-size').check();
   await dialog.locator('#bm-crosshair-over-art').check();
-  await dialog.getByText('Apply Settings').click();
+  await dialog.getByText('Save and close').click();
   await dialog.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => {
     const map = window.mmmap;

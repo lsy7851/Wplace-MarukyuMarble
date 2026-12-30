@@ -116,7 +116,7 @@ test('invalid backups are ignored and a local edit prevents accidental import', 
   });
   const dialog = await open(page);
   assert.equal(await dialog.getByText('Skirk Marble settings', { exact: true }).count(), 0);
-  await dialog.getByText('Cancel', { exact: true }).click();
+  await dialog.getByText('Close', { exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
   await page.evaluate(() => {
     localStorage.bmCrosshairBorder = 'true';

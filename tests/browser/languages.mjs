@@ -10,7 +10,7 @@ async function chooseLanguage(page, code) {
   const options = settings.locator('#bm-language');
   assert.deepEqual(await options.locator('option').allTextContents(), ['English', '한국어']);
   await options.selectOption(code);
-  await settings.getByRole('button', { name: korean ? 'Apply Settings' : '설정 적용' }).click();
+  await settings.getByRole('button', { name: korean ? 'Save and close' : '저장 후 닫기' }).click();
   await settings.waitFor({ state: 'hidden' });
 }
 

@@ -46,6 +46,15 @@
           <strong v-if="overallProgress.totalRequired" class="text-mm-heading tabular-nums"
             >{{ overallProgress.percentage }}%</strong
           >
+          <BaseButton
+            variant="secondary"
+            compact
+            class="shrink-0"
+            :disabled="savingExclusions"
+            @click="handleUpdateStats"
+          >
+            {{ t('Update Stats') }}
+          </BaseButton>
         </div>
         <template v-if="overallProgress.totalRequired">
           <ProgressBar :percentage="overallProgress.percentage" />
@@ -71,7 +80,7 @@
         <p class="mm-caption">
           {{
             t(
-              'Visibility and crosshairs change immediately. Save exclusions with Update Stats or Apply Colors.'
+              'Visibility and highlights change immediately. Apply saves progress exclusions without closing.'
             )
           }}
         </p>
@@ -195,17 +204,18 @@
       <span v-if="pendingExclusions && !exclusionError" class="mm-caption mr-auto">{{
         t('Unsaved exclusions')
       }}</span>
-      <BaseButton variant="secondary" :disabled="savingExclusions" @click="handleUpdateStats">{{
-        t('Update Stats')
-      }}</BaseButton>
-      <BaseButton :disabled="savingExclusions" @click="handleApply">{{
-        t('Apply Colors')
-      }}</BaseButton>
+      <EditActions
+        :busy="savingExclusions"
+        @close="handleClose"
+        @apply="handleApply(false)"
+        @save="handleApply(true)"
+      />
     </div>
   </ModalPanel>
 </template>
 
 <script setup>
+import EditActions from '@/components/modals/EditActions.vue';
 import { useToolStore } from '@/stores/toolStore.js';
 const tools = useToolStore();
 /**
@@ -308,7 +318,7 @@ const [enhanceWrongColors, savingEnhanceWrong] = filterControl(
   }
 );
 
-// Progress exclusions are staged until Apply Colors or Update Stats.
+// Visibility and highlights are live. Exclusions wait for Apply, Save or a statistics refresh.
 const pendingExclusions = ref(null);
 const savingExclusions = computed(() => preferences.savingExclusions);
 const exclusionError = ref(false);
@@ -338,7 +348,7 @@ function toggleColorExcluded(key) {
   const colors = new Set(pendingExclusions.value ?? preferences.excludedColors);
   if (!colors.delete(key)) colors.add(key);
   pendingExclusions.value = [...colors];
-  status.handleDisplayStatus('Select Apply Colors or Update Stats to save progress exclusions.');
+  status.handleDisplayStatus('Select Apply to save progress exclusions.');
 }
 
 async function applyExclusions() {
@@ -354,10 +364,10 @@ async function applyExclusions() {
   return true;
 }
 
-async function handleApply() {
+async function handleApply(close) {
   if (!(await applyExclusions())) return;
   refreshTiles({ overlayOnly: true, change: 'progress' });
-  handleClose();
+  if (close) handleClose();
 }
 
 function toggleView() {
@@ -365,7 +375,7 @@ function toggleView() {
 }
 
 function handleClose() {
-  emit('update:modelValue', false);
+  if (!savingExclusions.value) emit('update:modelValue', false);
 }
 
 async function handleUpdateStats() {

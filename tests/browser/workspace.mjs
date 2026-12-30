@@ -145,7 +145,7 @@ test('the map destination, image draft and pinned colors survive switching tabs 
   const dialog = page.locator('#bm-color-filter-overlay');
   await dialog.getByTitle('Highlight only White').click();
   await dialog.locator('[id="enhanced-255,255,255"]:checked').waitFor();
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.getByText('Close', { exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await pin.getByRole('textbox').inputValue(), 'Black');
   await page.getByRole('button', { name: 'Expand Marukyu Marble' }).click();
@@ -186,7 +186,7 @@ test('progress distinguishes pending tiles, observations, all excluded, and true
   await page.getByRole('button', { name: 'Manage colors' }).click();
   const dialog = page.locator('#bm-color-filter-overlay');
   await dialog.getByTitle('Click to exclude from progress').click();
-  await dialog.getByRole('button', { name: 'Apply Colors' }).click();
+  await dialog.getByRole('button', { name: 'Save and close' }).click();
   await dialog.waitFor({ state: 'hidden' });
   await tracker.getByText('All colors excluded from progress').waitFor();
   assert.doesNotMatch(await tracker.innerText(), /100%|Complete/);
@@ -199,7 +199,7 @@ test('narrow touch layouts keep all workspace panels and dialog controls reachab
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.locator('#bm-mobile-mode').check();
-  await settings.getByRole('button', { name: 'Apply Settings' }).click();
+  await settings.getByRole('button', { name: 'Save and close' }).click();
   await settings.waitFor({ state: 'hidden' });
   await upload(
     page,
@@ -240,7 +240,7 @@ test('narrow touch layouts keep all workspace panels and dialog controls reachab
     const colors = page.locator('#bm-color-filter-overlay');
     await colors.getByRole('button', { name: 'All colors', exact: false }).click();
     assert.ok((await colors.getByRole('button', { name: /^Show / }).count()) > 40);
-    await colors.getByRole('button', { name: 'Close', exact: true }).click();
+    await colors.getByText('Close', { exact: true }).click();
     await colors.waitFor({ state: 'hidden' });
   }
 });
@@ -264,7 +264,7 @@ test('temporary visibility preserves the board, the active set and saved color p
   const colors = page.locator('#bm-color-filter-overlay');
   await colors.getByTitle('Highlight only Black').click();
   await colors.getByRole('button', { name: 'Show Black' }).click();
-  await colors.getByRole('button', { name: 'Close' }).click();
+  await colors.getByText('Close', { exact: true }).click();
   await colors.waitFor({ state: 'hidden' });
   await page.getByTitle('Show hidden colors').click();
   await page.getByTitle('Clear all highlights').click();

@@ -10,7 +10,7 @@ test('the renderer and the 1 to 20 tile limit survive both fixed modes and cance
   const mode = settings.getByLabel('Template Rendering');
   const renderer = settings.getByLabel('Independent renderer');
   const limit = settings.getByLabel('Independent tile limit');
-  const apply = settings.getByText('Apply Settings');
+  const apply = settings.getByText('Save and close');
   const save = async () => {
     await apply.click();
     await settings.waitFor({ state: 'hidden' });
@@ -55,7 +55,7 @@ test('the renderer and the 1 to 20 tile limit survive both fixed modes and cance
   await renderer.selectOption('canvas');
   await limit.fill('7');
   page.once('dialog', (dialog) => dialog.accept());
-  await settings.getByText('Cancel', { exact: true }).click();
+  await settings.getByText('Close', { exact: true }).click();
   await settings.waitFor({ state: 'hidden' });
   await open();
   assert.equal(await mode.inputValue(), 'composite');

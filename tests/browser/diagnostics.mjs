@@ -241,7 +241,7 @@ test('OpenURL restores the locator once at the destination pixel center', async 
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByText('OpenURL', { exact: true }).click();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   const { lat, lng } = tileToLatLng(1024, 1024, 7.5, 9.5);
   const target = `https://wplace.live/?lat=${lat}&lng=${lng}&zoom=19.5`;

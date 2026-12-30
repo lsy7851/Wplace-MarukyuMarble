@@ -72,6 +72,6 @@ export async function applyRendering(page, mode, limit) {
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByLabel('Template Rendering').selectOption(mode);
   if (limit !== undefined) await dialog.getByLabel('Independent tile limit').fill(String(limit));
-  await dialog.getByText('Apply Settings').click();
+  await dialog.getByText('Save and close').click();
   await dialog.waitFor({ state: 'hidden' });
 }

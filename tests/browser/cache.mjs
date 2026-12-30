@@ -46,7 +46,7 @@ test('cache preferences, live counts and pause survive the relevant UI transitio
   const stats = page.locator('#bm-cache-stats');
   assert.match(await stats.innerText(), /Cache enabled · 1\/500 tiles\s+Session hits 1 · misses 1/);
   await page.locator('#bm-cache-toggle').getByText('OFF').click();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   assert.deepEqual(await read(), first);
   await openTools(page);

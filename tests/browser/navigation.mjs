@@ -52,7 +52,7 @@ test('OpenURL uses the current tab, including zero latitude and longitude', asyn
   await page.locator('#bm-button-settings-direct').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByText('OpenURL', { exact: true }).click();
-  await settings.getByText('Apply Settings').click();
+  await settings.getByText('Save and close').click();
   await settings.waitFor({ state: 'hidden' });
   await enter(page, [1024, 1024, 0, 0]);
   const target = 'https://wplace.live/?lat=0&lng=0&zoom=13.62';

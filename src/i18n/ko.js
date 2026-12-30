@@ -230,14 +230,16 @@ export default {
   'Filter favorites...': '즐겨찾기 검색…',
   'No favorites match your filter': '검색 결과가 없습니다',
   Close: '닫기',
+  Apply: '적용',
+  'Save and close': '저장 후 닫기',
   'Template Color Filter': '도안 색상 필터',
   Colors: '색상',
   'Toggle Compact Color List': '간단한 색상 목록 고정 전환',
   'Open settings': '설정 열기',
   'All colors excluded from progress': '진행률에 포함된 색상이 없습니다',
   'Progress and crosshairs': '진행률과 크로스헤어',
-  'Visibility and crosshairs change immediately. Save exclusions with Update Stats or Apply Colors.':
-    '표시 여부와 강조는 바로 반영됩니다. 제외할 색은 통계 갱신 또는 색상 적용을 눌러 저장하세요.',
+  'Visibility and highlights change immediately. Apply saves progress exclusions without closing.':
+    '표시와 강조는 즉시 반영됩니다. 진행률에서 제외할 색은 적용을 눌러 저장하세요.',
   'Include wrong pixels in progress': '잘못 칠한 픽셀도 진행률에 포함',
   'Show crosshairs on wrong pixels': '잘못 칠한 픽셀에 크로스헤어 표시',
   'Disable all Enhanced': '모든 강조 해제',
@@ -264,7 +266,6 @@ export default {
     '제외 목록을 저장하지 못했습니다. 다시 시도하거나 창을 닫아 변경을 취소하세요.',
   'Unsaved exclusions': '저장하지 않은 제외 항목',
   'Update Stats': '통계 갱신',
-  'Apply Colors': '색상 적용',
   'Color Toggle': '색상 표시 전환',
   'Search pinned colors': '고정한 색상 검색',
   'Clear search': '검색어 지우기',
@@ -308,8 +309,8 @@ export default {
   'Hold X and click a Wplace color to highlight only that color.':
     'X를 누른 채 Wplace 색상을 클릭하면 해당 색상만 강조합니다.',
   'Focus on a single visible template': '화면 안에 도안이 하나일 때 자동으로 선택',
-  'When only one active template is in view, Work shows its progress, colors and pixel locations. Correction always includes all active templates.':
-    '화면 안에 활성 도안이 하나면 작업 탭은 그 도안의 진행률, 색상, 픽셀 위치를 표시합니다. 교정 탭은 항상 활성 도안 전체를 확인합니다.',
+  'When only one active template is in view, Work shows its progress, colors and pixel counts. Correction always includes all active templates.':
+    '화면 안에 활성 도안이 하나면 작업 탭은 그 도안의 진행률, 색상, 픽셀 수를 표시합니다. 교정 탭은 항상 활성 도안 전체를 확인합니다.',
   'Show progress on Work, Correction and the logo': '작업·교정 탭과 로고에 진행률 표시',
   'Show progress at the top of the map': '지도 상단에 진행률 표시',
   'Hide progress numbers when minimized': '접었을 때 진행률 숫자 숨기기',
@@ -356,7 +357,6 @@ export default {
     '브라우저 콘솔에 동작과 타일 처리 시간 기록',
   'Extension data': '확장 프로그램 데이터',
   'Clear extension data': '확장 프로그램 데이터 지우기',
-  'Apply Settings': '설정 적용',
   'Sync templates': '도안 동기화',
   'Sync complete': '동기화 완료',
   'Wait for the changes to reach your other device, then sync there too.':
