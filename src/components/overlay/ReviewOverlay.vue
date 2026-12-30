@@ -31,7 +31,7 @@ function queue() {
 function paint() {
   frame = null;
   const surface = canvas.value,
-    group = review.detail;
+    group = review.screen ?? review.detail;
   if (!surface || !map?.getCanvas || !map?.project || !group) return;
   const rect = map.getCanvas().getBoundingClientRect();
   if (surface.width !== Math.round(rect.width)) surface.width = Math.round(rect.width);
@@ -127,7 +127,9 @@ function paint() {
   ctx.fill(path);
   ctx.restore();
 }
-watch([canvas, () => review.detail, () => review.dim], connect, { flush: 'post' });
+watch([canvas, () => review.screen, () => review.detail, () => review.dim], connect, {
+  flush: 'post',
+});
 useEventListener(window, 'message', (e) => {
   if (
     e.source === window &&

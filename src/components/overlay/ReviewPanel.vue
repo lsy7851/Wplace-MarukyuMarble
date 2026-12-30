@@ -4,6 +4,8 @@ import { computed, ref, watch } from 'vue';
 import { useReviewStore } from '@/stores/reviewStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
+import PracticeModal from '@/components/modals/PracticeModal.vue';
+import { usePaintingGuide } from '@/composables/ui/usePaintingGuide.js';
 import { pixelAt } from '@/workers/reviewGroups.js';
 import { keys, mapCoords } from '@/workers/reviewPixels.js';
 import { colorPalette } from '@/utils/colorPalette.js';
@@ -13,6 +15,8 @@ import { t, translateError } from '@/i18n/index.js';
 const review = useReviewStore(),
   store = useTemplateStore();
 const navigation = useNavigation();
+const { screen, showGroup: group, screens, page, cell, device, save, clear } = usePaintingGuide();
+const practice = ref(false);
 const index = ref(-1);
 const available = computed(() =>
   colorPalette
@@ -41,15 +45,16 @@ async function go(x, y) {
   }
 }
 function pixel(by) {
+  clear();
   const group = review.detail;
   if (!group) return;
   index.value = ((index.value < 0 && by < 0 ? 0 : index.value) + by + group.count) % group.count;
   const point = pixelAt(group, index.value);
   if (point) go(...point);
 }
-async function group(by) {
-  const item = by ? await review.step(by) : review.detail;
-  if (item) go(...item.point);
+function setSize(type, size) {
+  save(type, size);
+  practice.value = false;
 }
 function showConflict() {
   for (const [name, { firstConflict: p }] of review.summaries)
@@ -195,6 +200,33 @@ function showConflict() {
             >›</BaseButton
           >
         </div>
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1">
+          <BaseButton
+            compact
+            variant="secondary"
+            :aria-label="t('Previous screen')"
+            :disabled="!screens || screens < 2"
+            @click="screen(-1)"
+            >‹</BaseButton
+          >
+          <BaseButton id="mm-review-screen" compact variant="secondary" @click="screen(0)">{{
+            review.screen
+              ? t('Screen {i}/{n} · {p} pixels', {
+                  i: page + 1,
+                  n: screens,
+                  p: review.screen.count,
+                })
+              : t('Work by screen')
+          }}</BaseButton>
+          <BaseButton
+            compact
+            variant="secondary"
+            :aria-label="t('Next screen')"
+            :disabled="!screens || screens < 2"
+            @click="screen(1)"
+            >›</BaseButton
+          >
+        </div>
         <div class="flex items-center justify-between">
           <BaseButton compact variant="quiet" @click="pixel(-1)">{{
             t('Previous pixel')
@@ -209,6 +241,9 @@ function showConflict() {
       <details>
         <summary class="cursor-pointer py-1 text-mm-label">{{ t('Group settings') }}</summary>
         <div class="grid gap-1 py-1">
+          <BaseButton compact variant="secondary" id="mm-practice" @click="practice = true"
+            >{{ t('Adjust paint zoom') }} · {{ cell }} px</BaseButton
+          >
           <label
             ><input v-model="review.dim" type="checkbox" />
             {{ t('Dim surrounding artwork') }}</label
@@ -286,4 +321,11 @@ function showConflict() {
       </p>
     </div>
   </div>
+  <PracticeModal
+    v-if="practice"
+    :cell="cell"
+    :device="device"
+    @save="setSize"
+    @close="practice = false"
+  />
 </template>

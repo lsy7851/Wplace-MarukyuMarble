@@ -2,7 +2,7 @@
 import { sampleBoard } from '@/composables/rendering/usePixelProgress.js';
 import { logicalPixels } from '@/utils/workArea.js';
 import { targetGrid, boardName, keys, WRONG, MISSING, CONFLICT } from '@/workers/reviewPixels.js';
-import { findGroups, groupDetail } from '@/workers/reviewGroups.js';
+import { findGroups, groupDetail, screenTargets } from '@/workers/reviewGroups.js';
 
 function summary(g) {
   let comparable = 0,
@@ -140,6 +140,8 @@ export function createReviewSession() {
         }
         return { ...rows, comparison };
       }
+      case 'screen':
+        return screenTargets(visible(msg.kind), msg.block, msg.kind, msg.color);
       case 'detail':
         return groupDetail(visible(msg.options.kind), msg.row, msg.options);
       default:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { WORLD, WRONG, MISSING, boardName, keys } from '@/workers/reviewPixels.js';
+import { cellAt, WORLD, WRONG, MISSING, boardName, keys } from '@/workers/reviewPixels.js';
 
 const wrap = (x) => (x + WORLD) % WORLD;
 const maskFor = (kind) => (kind === 'missing' ? MISSING : WRONG);
@@ -199,6 +199,39 @@ export function closestTarget(runs, cx, cy) {
     }
   }
   return point;
+}
+
+// Slice the current type and target across all observed boards in the
+// screen. Neighbouring disconnected islands can be painted without panning.
+export function screenTargets(grids, block, kind, color) {
+  const { left, top, width, height } = block;
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    width * height > 1000000
+  )
+    throw new Error('Invalid screen size.');
+  const value = maskFor(kind) | color;
+  const points = [];
+  let count = 0;
+  for (let y = top; y < top + height; y++) {
+    let start;
+    for (let x = left; x <= left + width; x++) {
+      if (x < left + width && cellAt(grids, wrap(x), y) === value) {
+        start ??= x;
+        count++;
+      } else if (start !== undefined) {
+        points.push(start, y, x - start);
+        start = undefined;
+      }
+    }
+  }
+  if (!count) return null;
+  const runs = Int32Array.from(points);
+  const point = closestTarget(runs, left + (width - 1) / 2, top + (height - 1) / 2);
+  return { ...block, runs, point, count, x: point[0], y: point[1], kind, color };
 }
 
 export function pixelAt(group, offset) {

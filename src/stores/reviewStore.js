@@ -101,6 +101,7 @@ export const useReviewStore = defineStore('review', () => {
     );
     return summarizeProgress(stats, []);
   });
+  const screen = shallowRef(null);
   const result = shallowRef(null),
     detail = shallowRef(null),
     error = ref(''),
@@ -128,8 +129,10 @@ export const useReviewStore = defineStore('review', () => {
     const stamp = ++selection;
     selected.value = i;
     const row = result.value?.rows[i];
-    detail.value = null;
-    if (!row || !enabled.value) return;
+    if (!row || !enabled.value) {
+      detail.value = null;
+      return;
+    }
     try {
       const item = await runner.request({ type: 'detail', row, options: options.value });
       if (stamp === selection) return (detail.value = item);
@@ -384,6 +387,8 @@ export const useReviewStore = defineStore('review', () => {
     compare,
     capture,
     remove,
+    screen,
+    screenAt: (block, kind, color) => runner.request({ type: 'screen', block, kind, color }),
     inspect: (x, y) => runner.request({ type: 'inspect', x, y }),
   };
 });
