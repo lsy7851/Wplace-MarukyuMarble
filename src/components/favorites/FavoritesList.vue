@@ -15,7 +15,7 @@ import { ref, useTemplateRef, watch } from 'vue';
 import { useLocationFavoritesStore } from '@/stores/locationFavoritesStore.js';
 import BaseInput from '@/components/common/BaseInput.vue';
 import IconButton from '@/components/common/IconButton.vue';
-import MarbleIcon from '@/components/common/MarbleIcon.vue';
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 
 defineProps({ busy: Boolean });
 defineEmits(['visit', 'remove', 'clear', 'rename']);
@@ -45,23 +45,14 @@ defineExpose({ focusFavorite });
     </p>
     <template v-else>
       <div class="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          class="mm-quiet inline-flex min-h-(--mm-compact) items-center gap-1 px-1 text-mm-label"
-          :aria-expanded="!collapsed"
-          @click="collapsed = !collapsed"
-        >
-          <MarbleIcon name="right" :class="{ 'rotate-90': !collapsed }" />
+        <DisclosureHeader :expanded="!collapsed" @click="collapsed = !collapsed">
           {{ t('Saved') }}
-          <span
-            class="rounded-full bg-mm-selected px-2 py-0.5 text-mm-caption text-mm-on-selected"
-            >{{ store.count }}</span
-          >
-        </button>
+          <template #meta>{{ store.count }}</template>
+        </DisclosureHeader>
         <button
           type="button"
           :disabled="busy"
-          class="min-h-(--mm-compact) cursor-pointer rounded-mm-small px-2 text-mm-label text-mm-error hover:bg-mm-error-bg"
+          class="min-h-(--mm-compact) shrink-0 cursor-pointer rounded-mm-small px-2 text-mm-label text-mm-error hover:bg-mm-error-bg"
           @click="$emit('clear')"
         >
           {{ t('Clear All') }}

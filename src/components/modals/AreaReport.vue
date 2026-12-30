@@ -1,5 +1,6 @@
 <script setup>
 // SPDX-License-Identifier: MPL-2.0
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { t, translateError } from '@/i18n/index.js';
 import { Template } from '@/models/Template.js';
@@ -81,7 +82,7 @@ async function measure() {
 </script>
 <template>
   <details class="text-mm-caption" id="mm-area-report">
-    <summary class="cursor-pointer py-1 text-mm-label">{{ t('Compare areas') }}</summary>
+    <DisclosureHeader>{{ t('Compare areas') }}</DisclosureHeader>
     <p class="mm-caption">
       {{
         t('Each area is counted separately after subtractions. Unseen pixels count as remaining.')
@@ -113,7 +114,10 @@ async function measure() {
         {{ r.remaining - r.unknown - r.wrong }} · {{ t('{n} unobserved', { n: r.unknown }) }}</span
       >
       <details v-if="r.remaining">
-        <summary class="cursor-pointer">{{ t('Remaining by color') }} · {{ r.remaining }}</summary>
+        <DisclosureHeader
+          >{{ t('Remaining by color')
+          }}<template #meta>{{ r.remaining }}</template></DisclosureHeader
+        >
         <div class="flex flex-wrap gap-x-2 gap-y-1">
           <template v-for="(n, i) in r.colors" :key="i"
             ><span v-if="n">{{ t(i ? colorPalette[i].name : 'Custom') }} {{ n }}</span></template

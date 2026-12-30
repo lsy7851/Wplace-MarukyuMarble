@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 import { t, translateError } from '@/i18n/index.js';
 import { nextTick, ref, useTemplateRef, watch } from 'vue';
 import BaseModal from '@/components/modals/BaseModal.vue';
@@ -191,18 +192,13 @@ function clearFavorites() {
         >
           <MarbleIcon name="plus" /> {{ t('Link or coordinates') }}
         </BaseButton>
-        <BaseButton
+        <DisclosureHeader
           id="bm-go-coordinates"
-          variant="quiet"
-          compact
-          class="justify-start!"
-          :aria-expanded="showDestination"
+          :expanded="showDestination"
           aria-controls="bm-destination"
           @click="showDestination = !showDestination"
+          >{{ t('Go to coordinates') }}</DisclosureHeader
         >
-          <MarbleIcon name="target" /> {{ t('Go to coordinates') }}
-          <MarbleIcon name="right" class="ml-auto" :class="{ 'rotate-90': showDestination }" />
-        </BaseButton>
         <div
           id="bm-destination"
           v-show="showDestination"

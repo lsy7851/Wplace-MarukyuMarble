@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 import { t } from '@/i18n/index.js';
 import { computed, ref } from 'vue';
 import { useSettingsStore, readSkirkPreferences } from '@/stores/settingsStore.js';
@@ -56,7 +57,7 @@ async function importSelected() {
     v-if="groups.length"
     class="mb-2 rounded-xl border border-mm-line bg-mm-subtle p-2 text-sm text-mm-text"
   >
-    <summary class="cursor-pointer font-semibold">{{ t('Skirk Marble settings') }}</summary>
+    <DisclosureHeader>{{ t('Skirk Marble settings') }}</DisclosureHeader>
     <p class="my-2 text-xs text-mm-secondary">
       {{ t("Choose which settings to copy from this site's local backup.") }}
     </p>

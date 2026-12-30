@@ -1,5 +1,6 @@
 <script setup>
 // SPDX-License-Identifier: MPL-2.0
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 import { computed, ref } from 'vue';
 import { t } from '@/i18n/index.js';
 import { defaultProfile, useToolStore } from '@/stores/toolStore.js';
@@ -33,9 +34,9 @@ function change(action, code) {
 </script>
 <template>
   <details id="mm-tool-settings">
-    <summary class="cursor-pointer py-1 text-mm-heading">
+    <DisclosureHeader>
       {{ t('Work profiles and keyboard shortcuts') }}
-    </summary>
+    </DisclosureHeader>
     <div class="grid gap-1.5 py-2">
       <div class="flex gap-1">
         <BaseButton

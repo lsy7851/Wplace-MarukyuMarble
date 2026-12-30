@@ -1,5 +1,6 @@
 <script setup>
 // SPDX-License-Identifier: MPL-2.0
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 import { computed, ref, useTemplateRef } from 'vue';
 import { t, translateError } from '@/i18n/index.js';
 import AreaEditor from '@/components/modals/AreaEditor.vue';
@@ -206,9 +207,9 @@ async function save(rect) {
         :inert="busy"
       >
         <details>
-          <summary class="cursor-pointer py-1 text-mm-label text-mm-action">
+          <DisclosureHeader>
             {{ t('Name and assignee') }}
-          </summary>
+          </DisclosureHeader>
           <div class="grid grid-cols-2 gap-2 py-1">
             <label class="grid min-w-0 gap-1"
               >{{ t('Area name') }}
@@ -240,9 +241,9 @@ async function save(rect) {
           @focus="draft.focus"
         />
         <details>
-          <summary class="cursor-pointer py-1 text-mm-label text-mm-action">
+          <DisclosureHeader>
             {{ t('Share areas') }}
-          </summary>
+          </DisclosureHeader>
           <p class="my-1 mm-caption">
             {{
               t(

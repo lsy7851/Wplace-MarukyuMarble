@@ -1,4 +1,5 @@
 <script setup>
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 import { useToolStore } from '@/stores/toolStore.js';
 const tools = useToolStore();
 /**
@@ -83,7 +84,7 @@ const allHidden = computed(() => filteredColors.value.every((color) => color.isD
 </script>
 
 <template>
-  <div id="bm-color-menu" class="border-t border-mm-line pt-2">
+  <div id="bm-color-menu">
     <div v-if="hidden.length || highlighted.length" class="mb-1 flex flex-wrap gap-2">
       <button
         v-if="hidden.length"
@@ -106,17 +107,15 @@ const allHidden = computed(() => filteredColors.value.every((color) => color.isD
         <MarbleIcon name="cross" />
       </button>
     </div>
-    <button
-      type="button"
-      class="mm-quiet flex min-h-(--mm-compact) w-full items-center gap-2 px-1 text-mm-label"
+    <DisclosureHeader
       id="bm-toggle-color-list"
-      :aria-expanded="expanded"
+      :expanded="expanded"
       aria-controls="bm-color-list"
       @click="expanded = !expanded"
     >
-      <MarbleIcon name="right" :class="{ 'rotate-90': expanded }" /> {{ t('Used colors') }}
-      <span class="mm-caption ml-auto">{{ colorFilter.usedColors.value.length }}</span>
-    </button>
+      {{ t('Used colors') }}
+      <template #meta>{{ colorFilter.usedColors.value.length }}</template>
+    </DisclosureHeader>
     <div v-if="expanded" class="mt-2">
       <div class="mb-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5">
         <input
