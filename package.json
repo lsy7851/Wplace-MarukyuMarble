@@ -30,6 +30,7 @@
     "postinstall": "wxt prepare",
     "test": "pnpm run test:unit && pnpm run test:browser",
     "test:unit": "node --test --test-concurrency=1 tests/unit/*.test.mjs",
+    "bench:archive": "node --expose-gc --test --test-concurrency=1 tests/archive/benchmark.mjs",
     "test:browser": "wxt build && node --test tests/browser.test.mjs",
     "test:maplibre": "wxt build && node --test tests/maplibre.mjs",
     "test:skirk": "wxt build && node --test tests/skirk.mjs",
