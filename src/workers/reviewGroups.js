@@ -117,7 +117,7 @@ export function findGroups(
     for (let i = 0; i < g.flags.length; i++) {
       const flag = g.flags[i],
         target = flag & 63;
-      if ((flag & 192) !== type || !target) continue;
+      if (!target || (kind === 'both' ? flag < 64 || flag >= 192 : (flag & 192) !== type)) continue;
       numbers[target]++;
       if (color && target !== color) continue;
       if (ignore.has(target)) {
@@ -126,6 +126,7 @@ export function findGroups(
       }
       if (seen[i >> 3] & (1 << (i & 7))) continue;
       const row = visit(g, i);
+      row.kind = flag & MISSING ? 'missing' : kind === 'regressed' ? 'regressed' : 'wrong';
       total += row.count;
       groups++;
       const dx = Math.abs(row.x - center[0]);
@@ -162,6 +163,7 @@ export function groupDetail(grids, row, { kind = 'wrong', diagonal = false } = {
   if (x < grid.x || x >= grid.x + grid.width || y < grid.y || y >= grid.y + grid.height)
     return null;
   const start = (y - grid.y) * grid.width + x - grid.x;
+  if (kind === 'both') kind = row.kind;
   if (grid.flags[start] !== (maskFor(kind) | row.color)) return null;
   let runs = new Int32Array(768),
     length = 0;
@@ -175,7 +177,28 @@ export function groupDetail(grids, row, { kind = 'wrong', diagonal = false } = {
     runs[length++] = y;
     runs[length++] = w;
   });
-  return { ...group, runs: runs.slice(0, length) };
+  const point = closestTarget(
+    runs.subarray(0, length),
+    group.left + (group.width - 1) / 2,
+    group.top + (group.height - 1) / 2
+  );
+  return { ...group, kind, point, runs: runs.slice(0, length) };
+}
+
+// Never land in a hole or on an already correct neighbour of a thin outline.
+export function closestTarget(runs, cx, cy) {
+  let best = Infinity,
+    point;
+  for (let i = 0; i < runs.length; i += 3) {
+    const x = Math.max(runs[i], Math.min(Math.round(cx), runs[i] + runs[i + 2] - 1)),
+      y = runs[i + 1];
+    const d = (x - cx) ** 2 + (y - cy) ** 2;
+    if (d < best) {
+      point = [wrap(x), y];
+      best = d;
+    }
+  }
+  return point;
 }
 
 export function pixelAt(group, offset) {

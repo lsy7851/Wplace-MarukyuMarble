@@ -13,6 +13,7 @@ import { useStyleTag } from '@vueuse/core';
 import WplacePalette from '@/components/overlay/WplacePalette.vue';
 import WplaceCoordinates from '@/components/overlay/WplaceCoordinates.vue';
 import hostStyles from '@/wplace.css?inline';
+import ReviewOverlay from '@/components/overlay/ReviewOverlay.vue';
 import PixelLocator from '@/components/overlay/PixelLocator.vue';
 import Overlay from '@/components/Overlay.vue';
 import { usePaletteShortcuts } from '@/composables/ui/usePaletteShortcuts.js';
@@ -25,6 +26,7 @@ usePaletteShortcuts();
 </script>
 
 <template>
+  <ReviewOverlay />
   <PixelLocator />
   <Overlay />
   <WplacePalette />

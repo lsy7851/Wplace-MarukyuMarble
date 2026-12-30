@@ -18,6 +18,7 @@ import WorkspaceTabs from '@/components/overlay/WorkspaceTabs.vue';
 import TemplatesPanel from '@/components/overlay/TemplatesPanel.vue';
 import PlacesPanel from '@/components/overlay/PlacesPanel.vue';
 import TopProgressBar from '@/components/overlay/TopProgressBar.vue';
+import ReviewPanel from '@/components/overlay/ReviewPanel.vue';
 import MiniProgressTracker from '@/components/overlay/MiniProgressTracker.vue';
 import IconButton from '@/components/common/IconButton.vue';
 import { useStatusStore } from '@/stores/statusStore.js';
@@ -137,6 +138,7 @@ async function switchTab(tab) {
           @templates="switchTab('Templates')"
           @colors="showColors = true"
         />
+        <ReviewPanel v-show="!minimized" />
         <ActionButtons
           :minimized="minimized"
           :pinned="pinned"

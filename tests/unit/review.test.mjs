@@ -207,3 +207,16 @@ test('saved comparisons use only matching observed targets and distinguish losse
   await run({ type: 'drop', name: '7,7' });
   assert.equal((await run({ type: 'list', options: {} })).comparison.comparable, 0);
 });
+
+test('both kinds stay separate and the central target of a ring never lands inside its hole', () => {
+  const g = new Map([['0,0', grid(3, 7, 3, [65, 65, 65, 65, 129, 65, 65, 65, 65])]]);
+  const options = { kind: 'both' };
+  const { rows, total } = findGroups(g, options);
+  assert.equal(total, 9);
+  assert.deepEqual(
+    rows.map((r) => r.kind),
+    ['wrong', 'missing']
+  );
+  assert.notDeepEqual(groupDetail(g, rows[0], options).point, [4, 8]);
+  assert.deepEqual(groupDetail(g, rows[1], options).point, [4, 8]);
+});

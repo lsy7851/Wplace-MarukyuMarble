@@ -24,16 +24,14 @@ function indexSources(views) {
       const { tileX, tileY, pixelX: x, pixelY: y } = part.coords;
       const name = tileX + ',' + tileY;
       if (!index.has(name)) index.set(name, []);
-      index
-        .get(name)
-        .push({
-          id: view.id,
-          ...part,
-          x,
-          y,
-          width: part.crop?.[2] ?? rect.width,
-          height: part.crop?.[3] ?? rect.height,
-        });
+      index.get(name).push({
+        id: view.id,
+        ...part,
+        x,
+        y,
+        width: part.crop?.[2] ?? rect.width,
+        height: part.crop?.[3] ?? rect.height,
+      });
     }
   }
   return index;
@@ -57,7 +55,8 @@ export const useReviewStore = defineStore('review', () => {
     color = ref(0),
     diagonal = ref(false),
     sort = ref('size');
-  const hidden = ref(true);
+  const hidden = ref(true),
+    dim = ref(false);
   const options = computed(() => ({
     kind: kind.value,
     color: color.value,
@@ -364,6 +363,7 @@ export const useReviewStore = defineStore('review', () => {
     diagonal,
     color,
     hidden,
+    dim,
     busy,
     error,
     conflicts,
