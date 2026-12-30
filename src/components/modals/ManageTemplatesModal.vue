@@ -237,6 +237,7 @@ function formatPixelCount(template) {
         <label class="mb-2 flex items-center justify-between gap-2 text-sm">
           <span>{{ t('JSON format') }}</span>
           <select
+            id="mm-archive-format"
             v-model="legacy"
             class="mm-field w-auto! min-w-0 px-2"
             :disabled="busy"
@@ -246,6 +247,11 @@ function formatPixelCount(template) {
             <option :value="true">{{ t('Skirk Marble (full image)') }}</option>
           </select>
         </label>
+        <p v-if="legacy" class="mm-caption mb-2">
+          {{
+            t('Skirk exports the full image without work areas, folders, tags or display options.')
+          }}
+        </p>
         <div
           class="grid grid-cols-2 gap-2 text-sm @min-[400px]:grid-cols-4 mm-landscape:gap-1 *:px-2! mm-landscape:*:py-1!"
         >

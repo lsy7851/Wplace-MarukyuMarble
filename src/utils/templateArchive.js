@@ -19,8 +19,8 @@ import {
 } from '@/utils/indexedTile.js';
 import { compactPng, pngCenters, readDots, toPng } from '@/utils/tilePng.js';
 import { mergePalette } from '@/workers/templatePixels.js';
-import { areaFields,normalizeRegions,validBox } from '@/utils/areaGeometry.js';
-import { measureArea,validArea } from '@/utils/workArea.js';
+import { areaFields, normalizeRegions, validBox } from '@/utils/areaGeometry.js';
+import { measureArea, validArea } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { version } from '@@/package.json';
 
@@ -264,19 +264,26 @@ async function decodeTemplate(key, record, format, optimizedTiles) {
       typeof record.workArea.enabled !== 'boolean'
     )
       throw new Error('Invalid template work area.');
-    if (record.workArea.regions!==undefined){
-      const template={coords,imageWidth,imageHeight};
-      const geometry=normalizeRegions(template,record.workArea.regions);
-      if(!validBox(geometry,record.workArea))throw new Error('Invalid template work area.');
-      workArea=await measureArea(template,geometry,key=>tiles.get(key));
-      workArea.enabled=record.workArea.enabled;
-    }else workArea = { ...areaFields(record.workArea), colorPalette: {} };
+    if (record.workArea.regions !== undefined) {
+      const template = { coords, imageWidth, imageHeight };
+      const geometry = normalizeRegions(template, record.workArea.regions);
+      if (!validBox(geometry, record.workArea)) throw new Error('Invalid template work area.');
+      workArea = await measureArea(template, geometry, (key) => tiles.get(key));
+      workArea.enabled = record.workArea.enabled;
+    } else workArea = { ...areaFields(record.workArea), colorPalette: {} };
   }
   const preview = previewBuilder(imageWidth, imageHeight);
   const colorPalette = {};
   let painted = 0;
   for (const tile of chunks)
-    painted += await scanTile(tile, colorPalette, preview, left, top, workArea?.regions?null:workArea);
+    painted += await scanTile(
+      tile,
+      colorPalette,
+      preview,
+      left,
+      top,
+      workArea?.regions ? null : workArea
+    );
   if (workArea && !Object.keys(workArea.colorPalette).length) {
     throw new Error('This area contains no paintable pixels.');
   }
@@ -290,6 +297,7 @@ async function decodeTemplate(key, record, format, optimizedTiles) {
   const template = new Template({
     id: crypto.randomUUID(),
     optimizedTiles,
+    options: format >= 2 ? record.options : undefined,
     sortID,
     authorID,
     displayName,
@@ -388,6 +396,7 @@ export async function encodeArchive(templates, db, { legacy = false, preservePng
       enabled: t.enabled,
       disabledColors: [...t.disabledColors],
       enhancedColors: [...t.enhancedColors],
+      ...(!legacy && t.options && { options: JSON.parse(JSON.stringify(t.options)) }),
       ...(!legacy && t.workArea && { workArea: areaFields(t.workArea) }),
       tiles,
     };

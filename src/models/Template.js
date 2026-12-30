@@ -8,6 +8,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { libraryOptions } from '@/utils/libraryOptions.js';
 import { isValidTileCoord } from '@/utils/coordinates.js';
 
 /**
@@ -31,6 +32,7 @@ export class Template {
     // Local hint only. The Blob type always controls decoding.
     this.optimizedTiles = config.optimizedTiles === true;
     this.workArea = config.workArea ?? null;
+    this.options = libraryOptions(config.options);
     this.pixelCount = config.pixelCount || 0;    // Total pixels
     this.validPixelCount = config.validPixelCount || 0;    // Non-transparent
     this.transparentPixelCount = config.transparentPixelCount || 0;
@@ -70,6 +72,7 @@ export class Template {
       thumbnail: this.thumbnail,
       optimizedTiles: this.optimizedTiles,
       workArea: this.workArea,
+      ...(this.options && {options:libraryOptions(this.options)}),
       pixelCount: this.pixelCount,
       validPixelCount: this.validPixelCount,
       transparentPixelCount: this.transparentPixelCount,

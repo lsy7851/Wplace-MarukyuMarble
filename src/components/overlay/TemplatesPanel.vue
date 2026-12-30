@@ -9,6 +9,8 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import TemplateOptionsModal from '@/components/modals/TemplateOptionsModal.vue';
+import { browseLibrary } from '@/utils/libraryOptions.js';
 import PlacementModal from '@/components/modals/PlacementModal.vue';
 import { t } from '@/i18n/index.js';
 import { computed, ref, shallowRef, watch } from 'vue';
@@ -55,6 +57,10 @@ const progress = ref(0);
 const showManageModal = ref(false);
 const areaTemplate = ref(null);
 const placement = ref(null);
+const options = ref(null);
+const query = ref(''),
+  folder = ref(''),
+  order = ref('manual');
 const showSync = ref(false);
 
 const handleUploadClick = () => {
@@ -164,9 +170,39 @@ const summaries = computed(() =>
     : null
 );
 
+const previous = computed(() =>
+  templateStore.templates.find((t) => t.id === templateStore.lastVisit)
+);
+const folders = computed(() =>
+  [
+    ...new Set(
+      templateStore.templates.flatMap((t) => {
+        const parts = t.options?.folder?.split('/') ?? [];
+        return parts.map((_, i) => parts.slice(0, i + 1).join('/'));
+      })
+    ),
+  ].sort()
+);
+const visible = computed(() =>
+  browseLibrary(templateStore.templates, {
+    query: query.value,
+    folder: folder.value,
+    order: order.value,
+    summaries: summaries.value,
+  })
+);
+watch(folders, (items) => {
+  if (!items.includes(folder.value)) folder.value = '';
+});
 function describe(template) {
   const summary = summaries.value?.get(template.id);
   if (!summary) return `${template.imageWidth} × ${template.imageHeight} px`;
+  if (['wrong', 'remaining', 'unknown'].includes(order.value))
+    return t('{w} wrong · {n} left · {u} unseen', {
+      w: summary.foundWrong,
+      n: summary.remaining,
+      u: summary.totalRequired - summary.totalObserved,
+    });
   if (!summary.totalRequired) return t(summary.excludedCount ? 'Excluded' : 'No pixels');
   if (!summary.totalObserved) return t('Waiting for map');
   return t('{percent}% · {n} left', {
@@ -202,8 +238,10 @@ function setAll(value) {
 
 function visit(template) {
   run(async () => {
-    if (template) await flyToTemplate(template);
-    else await viewTemplates(templateStore.enabledTemplates);
+    if (template) {
+      await flyToTemplate(template);
+      templateStore.remember(template.id);
+    } else await viewTemplates(templateStore.enabledTemplates);
     emit('work');
   });
 }
@@ -275,11 +313,54 @@ const handleColorConverter = () => {
           <MarbleIcon name="library" /> {{ t('Import JSON') }}
         </BaseButton>
       </div>
+      <details v-if="total" id="mm-browse" class="text-mm-caption">
+        <summary class="cursor-pointer text-mm-label">
+          {{ t('Search and sort') }} · {{ visible.length }} / {{ total }}
+        </summary>
+        <div class="mt-1 grid grid-cols-2 gap-1">
+          <input
+            v-model="query"
+            type="search"
+            class="mm-field col-span-2 min-w-0"
+            :placeholder="t('Name, folder or #tag')"
+            :aria-label="t('Search templates')"
+          />
+          <select v-model="folder" :aria-label="t('Folder')" class="mm-field min-w-0">
+            <option value="">{{ t('All folders') }}</option>
+            <option v-for="f in folders" :key="f" :value="f">{{ f }}</option>
+          </select>
+          <select v-model="order" :aria-label="t('Sort templates')" class="mm-field min-w-0">
+            <option value="manual">{{ t('List order') }}</option>
+            <option value="name">{{ t('Name A-Z') }}</option>
+            <option value="recent">{{ t('Recently edited') }}</option>
+            <option value="wrong">{{ t('Most Wrong') }}</option>
+            <option value="remaining">{{ t('Most remaining') }}</option>
+            <option value="unknown">{{ t('Most unseen') }}</option>
+          </select>
+          <BaseButton
+            v-if="previous"
+            compact
+            variant="secondary"
+            class="col-span-2"
+            @click="visit(previous)"
+            ><span class="truncate">{{
+              t('Resume {name}', { name: previous.displayName })
+            }}</span></BaseButton
+          >
+        </div>
+      </details>
+      <BaseButton
+        v-if="templateStore.soloId"
+        compact
+        variant="secondary"
+        @click="templateStore.solo()"
+        >{{ t('Restore selection') }}</BaseButton
+      >
       <div class="flex items-center gap-1">
         <h2 v-if="settings.showTemplateHeader" class="mr-auto text-mm-label">
           {{ t('Templates') }}
         </h2>
-        <template v-if="total">
+        <template v-if="total && !templateStore.soloId">
           <BaseButton
             compact
             variant="quiet"
@@ -299,16 +380,22 @@ const handleColorConverter = () => {
         class="flex flex-col gap-1.5"
       >
         <div
-          v-for="template in templateStore.templates"
+          v-for="template in visible"
           :key="template.id"
           class="flex min-w-0 items-center justify-between gap-1.5 rounded-mm-medium border p-2"
-          :class="template.enabled ? 'border-mm-selected bg-mm-selected' : 'border-mm-line'"
+          :class="
+            (templateStore.soloId ? template.id === templateStore.soloId : template.enabled)
+              ? 'border-mm-selected bg-mm-selected'
+              : 'border-mm-line'
+          "
         >
           <Checkbox
             class="flex-1 [&>span:last-child]:flex-1"
             :input-label="template.displayName"
-            :model-value="template.enabled"
-            :disabled="busy"
+            :model-value="
+              templateStore.soloId ? template.id === templateStore.soloId : template.enabled
+            "
+            :disabled="busy || !!templateStore.soloId"
             @update:model-value="run(() => templateStore.updateTemplateState(template.id, $event))"
           >
             <span class="flex min-w-0 items-center gap-2">
@@ -328,6 +415,15 @@ const handleColorConverter = () => {
                 <span class="block truncate text-mm-label" :title="template.displayName">{{
                   template.displayName
                 }}</span>
+                <span
+                  v-if="template.options?.folder || template.options?.tags"
+                  class="mm-caption block truncate"
+                  >{{
+                    [template.options.folder, ...(template.options.tags ?? []).map((s) => '#' + s)]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}</span
+                >
                 <span class="mm-caption block wrap-anywhere">{{
                   template.workArea?.enabled
                     ? t('Area · {summary}', { summary: describe(template) })
@@ -340,10 +436,10 @@ const handleColorConverter = () => {
             v-if="template.imageWidth && template.imageHeight"
             compact
             variant="quiet"
-            :aria-label="t('Position {name}', { name: template.displayName })"
-            :title="t('Position')"
-            @click="placement = template"
-            ><MarbleIcon name="pointer"
+            :aria-label="t('Options for {name}', { name: template.displayName })"
+            :title="t('Template options')"
+            @click="options = template"
+            ><MarbleIcon name="more"
           /></BaseButton>
           <BaseButton
             v-if="template.imageWidth && template.imageHeight"
@@ -404,6 +500,15 @@ const handleColorConverter = () => {
     </template>
 
     <TemplateSyncModal v-model="showSync" />
+    <TemplateOptionsModal
+      v-if="options"
+      :template="options"
+      @position="
+        placement = options;
+        options = null;
+      "
+      @close="options = null"
+    />
     <PlacementModal v-if="placement" :template="placement" @close="placement = null" />
     <WorkAreaModal v-if="areaTemplate" :template="areaTemplate" @close="areaTemplate = null" />
     <ManageTemplatesModal v-model="showManageModal" @visit="emit('work')" />

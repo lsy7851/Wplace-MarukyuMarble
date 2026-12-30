@@ -11,6 +11,8 @@
 
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { libraryOptions } from '@/utils/libraryOptions.js';
+import { chromeStorageCompat } from '@/utils/storageCompat.js';
 import { moveEntry } from '@/utils/templatePlacement.js';
 import { areaFields } from '@/utils/areaGeometry.js';
 import { measureArea, workAreaView } from '@/utils/workArea.js';
@@ -28,9 +30,26 @@ export const useTemplateStore = defineStore('template', () => {
   const db = useIndexedDB();
   const { refreshTiles } = useTileRefresh();
   const status = useStatusStore();
-  const enabledTemplates = computed(() =>
-    templates.value.filter((template) => template.enabled).map(workAreaView)
-  );
+  const soloId = ref(''),
+    lastVisit = ref('');
+  chromeStorageCompat.local
+    .get('mmLastVisit')
+    .then((data) => {
+      if (!lastVisit.value) lastVisit.value = data?.mmLastVisit ?? '';
+    })
+    .catch(() => {});
+  function remember(id) {
+    lastVisit.value = id;
+    chromeStorageCompat.local.set({ mmLastVisit: id }).catch(() => {});
+  }
+  const enabledTemplates = computed(() => {
+    const single = soloId.value && templates.value.find((t) => t.id === soloId.value);
+    return (single ? [single] : templates.value.filter((t) => t.enabled)).map(workAreaView);
+  });
+  function solo(id = '') {
+    soloId.value = id;
+    libraryChanged();
+  }
   // A temporary look at the board does not edit saved activation or replace
   // the tracked set. Keep the last observations available while hidden.
   const overlayHidden = ref(false);
@@ -73,6 +92,9 @@ export const useTemplateStore = defineStore('template', () => {
   }
 
   function libraryChanged() {
+    if (soloId.value && !templates.value.some((t) => t.id === soloId.value)) soloId.value = '';
+    if (referenceId.value && !templates.value.some((t) => t.id === referenceId.value))
+      referenceId.value = '';
     if (!enabledTemplates.value.length) overlayHidden.value = false;
     lastTile.value = null;
     tileProgress.value.clear();
@@ -112,8 +134,12 @@ export const useTemplateStore = defineStore('template', () => {
     if (!original) throw new Error('This template no longer exists.');
     const source = Template.fromJSON(JSON.parse(JSON.stringify(original.toJSON())));
     const entry = await moveEntry(source, coords, (key) => db.loadTile(id, key));
+    const wasReference = referenceId.value === id,
+      wasSolo = soloId.value === id;
     await addTemplates([entry]);
-    if (referenceId.value === id) referenceId.value = entry.template.id;
+    if (wasReference) setReference(entry.template.id);
+    if (wasSolo) solo(entry.template.id);
+    if (lastVisit.value === id) remember(entry.template.id);
     return entry.template.id;
   }
 
@@ -152,6 +178,35 @@ export const useTemplateStore = defineStore('template', () => {
     libraryChanged();
   }
 
+  async function organize(id, input, position) {
+    const item = templates.value.find((t) => t.id === id);
+    if (!item) throw new Error('This template no longer exists.');
+    const options = libraryOptions(input);
+    const changes = { options, updatedAt: new Date().toISOString() };
+    const updates = [{ id, changes }];
+    const order = templates.value.slice();
+    const moving =
+      Number.isSafeInteger(position) &&
+      position >= 1 &&
+      position <= order.length &&
+      order[position - 1] !== item;
+    if (moving) {
+      order.splice(order.indexOf(item), 1);
+      order.splice(position - 1, 0, item);
+      order.forEach((t, i) => {
+        if (t === item) changes.sortID = i;
+        else if (t.sortID !== i) updates.push({ id: t.id, changes: { sortID: i } });
+      });
+    }
+    await db.updateTemplates(updates);
+    Object.assign(item, changes);
+    if (moving) {
+      order.forEach((t, i) => (t.sortID = i));
+      templates.value = order;
+    }
+    if (moving || item.enabled || item.id === soloId.value) refreshTiles({ overlayOnly: true });
+  }
+
   async function saveWorkArea(id, rect) {
     const template = templates.value.find((t) => t.id === id);
     if (!template) throw new Error('This template no longer exists.');
@@ -175,7 +230,7 @@ export const useTemplateStore = defineStore('template', () => {
       layers.delete(id);
       if (!layers.size) tileProgress.value.delete(key);
     }
-    if (template.enabled) refreshTiles({ overlayOnly: true });
+    if (template.enabled || template.id === soloId.value) refreshTiles({ overlayOnly: true });
   }
 
   async function renameTemplateById(id, displayName) {
@@ -243,6 +298,11 @@ export const useTemplateStore = defineStore('template', () => {
 
   return {
     templates,
+    soloId,
+    solo,
+    lastVisit,
+    remember,
+    organize,
     enabledTemplates,
     referenceId,
     setReference,
