@@ -8,6 +8,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import { displayStyle, styleDots } from '@/composables/rendering/displayDots.js';
 import { decodeChunk, renderChunk } from '@/utils/workArea.js';
 import { Template } from '@/models/Template';
 import { useSettingsStore } from '@/stores/settingsStore.js';
@@ -87,10 +88,10 @@ export function useTemplateRenderer(extensions) {
     const progress = new Map();
     const edges = [];
     const dots = [];
-    for (const { template, key, coords, crop,clip } of matchingTemplates) {
+    for (const { template, key, coords, crop, clip } of matchingTemplates) {
       const chunk = await db.loadTile(template.id, key);
       if (!chunk) continue;
-      const bitmap = await decodeChunk(chunk, crop,clip);
+      const bitmap = await decodeChunk(chunk, crop, clip);
       try {
         const layer = new OffscreenCanvas(bitmap.width, bitmap.height);
         const layerCtx = layer.getContext('2d', { willReadFrequently: true });
@@ -130,7 +131,9 @@ export function useTemplateRenderer(extensions) {
           enhancement,
           disabled: template.disabledColors,
         });
-        if (enhancement?.apply()) layerCtx.putImageData(image, 0, 0);
+        const changed = enhancement?.apply();
+        const display = displayStyle(template.options, window.mmmap?.getZoom?.() ?? Infinity);
+        if (styleDots(image, display) || changed) layerCtx.putImageData(image, 0, 0);
         ctx.drawImage(layer, coords.pixelX * drawMult, coords.pixelY * drawMult);
       } finally {
         bitmap.close();

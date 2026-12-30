@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { displayStyle } from '@/composables/rendering/displayDots.js';
 import { attachCanvas, detachCanvas } from '@/composables/rendering/canvasSource.js';
 import { decodeChunk, renderChunk } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
@@ -23,12 +24,14 @@ export function tileEffects(tile, settings) {
 }
 
 // Index only keys. This also works for older records without image dimensions.
-export async function indexTemplateTiles(db, templates, settings) {
+export async function indexTemplateTiles(db, templates, settings, zoom = Infinity) {
   const keys = await Promise.all(templates.map(({ id }) => db.getTemplateTileKeys(id)));
   const tiles = new Map();
   templates.forEach(({ id, disabledColors, enhancedColors }, i) => {
     // Copy Vue collections once. A board job must use a single settings revision.
     const filters = { disabledColors: [...disabledColors], enhancedColors: [...enhancedColors] };
+    const display = displayStyle(templates[i].options, zoom);
+    if (display) filters.display = display;
     for (const key of keys[i]) {
       const part = renderChunk(templates[i], key);
       if (!part) continue;
@@ -99,7 +102,7 @@ async function paintTile(db, entry, current) {
       }
       const ctx = entry.canvas.getContext('2d');
       ctx.drawImage(
-        filteredChunk(bitmap, disabledColors),
+        filteredChunk(bitmap, disabledColors, chunk.display),
         coords.pixelX * scale,
         coords.pixelY * scale
       );

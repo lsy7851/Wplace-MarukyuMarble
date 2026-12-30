@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { styleDots } from '@/composables/rendering/displayDots.js';
 import { Template } from '@/models/Template.js';
 
 // Filter each original chunk before stacking it. Erasing from a finished tile
 // would also erase visible dots in templates underneath this one.
-export function filteredChunk(bitmap, colors) {
-  if (!colors.length) return bitmap;
+export function filteredChunk(bitmap, colors, display) {
+  if (!colors.length && !display) return bitmap;
   const { width, height } = bitmap;
   const layer = new OffscreenCanvas(width, height);
   const ctx = layer.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bitmap, 0, 0);
   const image = ctx.getImageData(0, 0, width, height);
   filterDots(image, colors, Template.SHREAD_SIZE);
+  styleDots(image, display);
   ctx.putImageData(image, 0, 0);
   return layer;
 }

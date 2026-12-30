@@ -12,6 +12,16 @@ const item = props.template;
 const position = ref(store.templates.findIndex((t) => t.id === item.id) + 1);
 const folder = ref(item.options?.folder ?? ''),
   tags = ref(item.options?.tags?.join(', ') ?? '');
+const opacity = ref(item.options?.opacity ?? 100),
+  shape = ref(item.options?.shape ?? 'dot'),
+  minZoom = ref(item.options?.minZoom ?? 0);
+const shapes = {
+  dot: 'Dot',
+  square: 'Full pixel',
+  plus: 'Plus',
+  cross: 'X mark',
+  slash: 'Diagonal',
+};
 const busy = ref(false),
   error = ref('');
 async function save() {
@@ -26,7 +36,14 @@ async function save() {
       throw new Error('Invalid template options.');
     await store.organize(
       item.id,
-      { ...item.options, folder: folder.value, tags: tags.value.split(',') },
+      {
+        ...item.options,
+        opacity: opacity.value,
+        shape: shape.value,
+        minZoom: shape.value === 'dot' ? 0 : minZoom.value,
+        folder: folder.value,
+        tags: tags.value.split(','),
+      },
       position.value
     );
     emit('close');
@@ -79,6 +96,25 @@ function solo() {
         >{{ t('Tags, separated by commas')
         }}<input v-model="tags" maxlength="1536" class="mm-field min-w-0"
       /></label>
+      <label class="grid grid-cols-[1fr_auto] items-center gap-2"
+        >{{ t('Template opacity') }} · {{ opacity }}%
+        <input v-model.number="opacity" type="range" min="0" max="100" class="min-w-0 w-28" />
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="grid gap-1"
+          >{{ t('Pixel shape')
+          }}<select v-model="shape" class="mm-field min-w-0">
+            <option v-for="(label, k) in shapes" :key="k" :value="k">{{ t(label) }}</option>
+          </select></label
+        >
+        <label v-if="shape !== 'dot'" class="grid gap-1"
+          >{{ t('Use above zoom')
+          }}<input v-model.number="minZoom" type="number" min="0" max="19" class="mm-field min-w-0"
+        /></label>
+      </div>
+      <p v-if="shape !== 'dot' || opacity !== 100" class="mm-caption">
+        {{ t('Custom dots use Canvas 2D on these tiles. Counts always use the original colors.') }}
+      </p>
       <p v-if="error" class="text-mm-danger" role="alert">{{ translateError(error) }}</p>
     </fieldset>
     <template #footer>

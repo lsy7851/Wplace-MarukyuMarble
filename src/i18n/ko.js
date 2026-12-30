@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // English source messages are the stable keys. Keep named placeholders intact.
 export default {
+  "Dot": "점",
+  "Full pixel": "픽셀 전체",
+  "Plus": "십자",
+  "X mark": "X자",
+  "Diagonal": "대각선",
+  "Template opacity": "도안 불투명도",
+  "Pixel shape": "픽셀 모양",
+  "Use above zoom": "적용 시작 줌",
+  "Custom dots use Canvas 2D on these tiles. Counts always use the original colors.": "이 타일의 사용자 지정 표시는 Canvas 2D로 그립니다. 집계에는 항상 원본 색상을 씁니다.",
   "Invalid template options.": "도안 설정이 잘못되었습니다.",
   "Options for {name}": "{name} 도안 설정",
   "Restore selection": "기존 선택으로 복귀",

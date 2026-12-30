@@ -17,6 +17,9 @@ const DECODE_TIMEOUT = 10000;
 // A merged center alone cannot describe that order. Preserve those stacks,
 // non-center import pixels and unsupported map contexts with canvas layers.
 function canMerge(tile) {
+  // The point shader represents a single centre per cell. Preserve arbitrary
+  // stencils and per-layer blending on only the tiles that need them.
+  if (tile.chunks.some((c) => c.display)) return false;
   return (
     tile.chunks.length === 1 ||
     (!tile.effects?.enhanceWrongColors && !tile.chunks.some((c) => c.enhancedColors.length))

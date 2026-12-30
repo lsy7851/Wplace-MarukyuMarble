@@ -184,6 +184,13 @@ export function useMapLibreRenderer() {
     sync();
   }
 
+  function zoomSignature() {
+    const z = map?.getZoom?.() ?? Infinity;
+    return store.renderTemplates
+      .map((t) => (t.options?.minZoom && z < t.options.minZoom ? '0' : '1'))
+      .join('');
+  }
+  let activeZoom = '';
   function reload(explicit) {
     if (!layers || cache.paused.value) return false;
     // An explicit renderer change can recover a map that rejected the last one.
@@ -197,7 +204,8 @@ export function useMapLibreRenderer() {
     anchor = undefined;
     const handled = sync(explicit);
     if (!failed && store.renderTemplates.length) {
-      indexTemplateTiles(db, store.renderTemplates, effectSettings())
+      activeZoom = zoomSignature();
+      indexTemplateTiles(db, store.renderTemplates, effectSettings(), map.getZoom())
         .then((index) => {
           if (version !== revision || cache.paused.value) return;
           installIndex(index);
@@ -212,6 +220,16 @@ export function useMapLibreRenderer() {
   const events = {
     move: schedule,
     moveend: schedule,
+    zoomend() {
+      if (
+        !store.renderTemplates.some((t) => t.options?.minZoom) ||
+        zoomSignature() === activeZoom ||
+        cache.paused.value
+      )
+        return;
+      cache.invalidateForSettingsChange();
+      reload(false);
+    },
     resize: schedule,
     styledata: styleChanged,
     sourcedata: checkReplacement,
