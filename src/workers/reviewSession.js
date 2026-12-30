@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { reportAreas } from '@/workers/areaReview.js';
 import { checkDraft } from '@/utils/pixelInspection.js';
 import { sampleBoard } from '@/composables/rendering/usePixelProgress.js';
 import { logicalPixels } from '@/utils/workArea.js';
@@ -141,6 +142,8 @@ export function createReviewSession() {
         }
         return { ...rows, comparison };
       }
+      case 'areas':
+        return reportAreas(msg);
       case 'draft':
         return checkDraft(grids, msg.tiles, msg.known);
       case 'screen':

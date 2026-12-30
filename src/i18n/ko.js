@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // English source messages are the stable keys. Keep named placeholders intact.
 export default {
+  "Compare areas": "구역별 비교",
+  "Each area is counted separately after subtractions. Unseen pixels count as remaining.": "빼기 적용 후 각 구역을 따로 셉니다. 미확인 칸은 남은 수에 포함합니다.",
+  "Count areas": "구역별로 집계",
+  "Area order": "구역 정렬",
+  "Most remaining": "미완료 많은 순",
+  "Most unseen": "미확인 많은 순",
+  "Work here": "이 구역 선택",
+  "Remaining by color": "색상별 남은 칸",
   "Outside the selection": "작업 범위 밖",
   "Wrong color": "색상 불일치",
   "Already correct": "이미 맞은 칸",
