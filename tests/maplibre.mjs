@@ -971,6 +971,117 @@ test('a rejected crosshair layer keeps visible arms on cropped canvas sources', 
   await page.evaluate(() => window.mmmap.remove());
 });
 
+test('guided correction follows the expanded and raised palette while leaving the swatches clear', async (t) => {
+  const page = await extension(t, { width: 1384, height: 819 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await installMap(page, 'canvas');
+  await page.evaluate(() => {
+    document.querySelector('#map').style.cssText = 'width:100vw;height:100vh';
+    window.mmmap.resize();
+  });
+  await upload(page, await png(page, 21, 68, 'black'), [1024, 1024, 50, 50]);
+  await waitForLayers(page, 1, 'canvas');
+  const tabPanel = await tab(page, 'Correction');
+  const outline = page.locator('#mm-review-outline');
+  await outline.waitFor();
+  await tabPanel.getByText('Group settings').click();
+  await tabPanel.getByLabel('Dim surrounding artwork').check();
+  await tabPanel.locator('#mm-practice').click();
+  await page.getByLabel('Cell size').selectOption('40');
+  await page.getByRole('button', { name: 'Use 40 px' }).click();
+  await tabPanel.locator('#mm-review-screen').click();
+  const position = tabPanel.locator('#mm-review-screen');
+  await position.getByText('Screen 1/4 · 357 pixels').waitFor();
+  await tabPanel.getByRole('button', { name: 'Next screen' }).click();
+  await position.getByText('Screen 2/4 · 357 pixels').waitFor();
+
+  // The second screen's centre is the anchor, even when page numbers change.
+  const anchor = tileToLatLng(1024, 1024, 60.5, 75.5);
+  const inspect = async (pageText, above = false) => {
+    await position.getByText(pageText).waitFor();
+    await page.waitForFunction(
+      ({ anchor, above }) => {
+        const map = window.mmmap;
+        const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+        const canvas = root.querySelector('#mm-review-outline');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const dock = document
+          .querySelector('.fixture-pixel, .fixture-legacy')
+          .getBoundingClientRect();
+        const p = map.project(anchor);
+        const read = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+        if (map.isMoving() || read(dock.left + 145, dock.top + 50) || !read(500, 400)) return false;
+        if (p.x < 0 || p.x >= canvas.width || p.y < 0 || p.y >= canvas.height) return false;
+        if (Math.abs(read(p.x, p.y) - 33) > 2) return false;
+        // The target fill and outline must stop above the paint hint, even
+        // if the canvas itself happens to be clipped at the palette edge.
+        const strip = ctx.getImageData(p.x, 0, 1, canvas.height).data;
+        for (let y = 0; y < canvas.height; y++) {
+          const alpha = strip[y * 4 + 3];
+          if (alpha !== 0 && alpha !== 122 && (above ? y < dock.bottom + 50 : y > dock.top - 50))
+            return false;
+        }
+        return Math.abs((512 * 2 ** map.getZoom()) / 2048000 - 40) < 0.01;
+      },
+      { anchor, above }
+    );
+  };
+  const open = async (skin, expanded) =>
+    page.evaluate(
+      ({ html, height }) => {
+        const host = document.createElement('div');
+        host.innerHTML = html;
+        const dock = host.firstElementChild;
+        dock.style.cssText += ';bottom:18px;height:' + height + 'px;background:white';
+        dock.querySelector('.grid').style.cssText =
+          'display:grid;grid-template-columns:repeat(32,1fr)';
+        for (const b of dock.querySelectorAll('.grid button')) b.style.height = '28px';
+        document.querySelector('.fixture-pixel, .fixture-legacy')?.remove();
+        document.body.append(dock);
+      },
+      { html: paintPanel(skin, expanded), height: expanded ? 154 : 120 }
+    );
+  await open('pixel', false);
+  await inspect('Screen 2/5');
+  const dock = page.locator('.fixture-pixel, .fixture-legacy');
+  await dock.evaluate((el) => (el.style.height = '154px'));
+  await inspect('Screen 3/6');
+  await page.getByRole('button', { name: 'Move palette up' }).click();
+  await inspect('Screen 3/6', true);
+  await page.getByRole('button', { name: 'Move palette down' }).click();
+  await inspect('Screen 3/6');
+  await open('legacy', false);
+  await inspect('Screen 2/5');
+  await dock.evaluate((el) => el.remove());
+  await position.getByText('Screen 2/4 · 357 pixels').waitFor();
+  await tabPanel.locator('#mm-review-go').click();
+  await position.getByText('Work by screen').waitFor();
+  const edge = tileToLatLng(1024, 1024, 60, 118);
+  await page.waitForFunction((p) => {
+    const map = window.mmmap;
+    return !map.isMoving() && Math.abs(map.project(p).y - 739) < 1;
+  }, edge);
+  await open('pixel', true);
+  await page.waitForFunction((p) => {
+    const map = window.mmmap;
+    const palette = document.querySelector('.fixture-pixel').getBoundingClientRect();
+    return !map.isMoving() && Math.abs(map.project(p).y - (palette.top - 56)) < 1;
+  }, edge);
+  // A manual pan hands control back to the painter, even if they subsequently
+  // close the palette or leave Correction.
+  const center = await page.evaluate(() => {
+    const map = window.mmmap;
+    map.panBy([0, 25], { duration: 0 }, { originalEvent: new MouseEvent('mousemove') });
+    return map.getCenter().toArray();
+  });
+  await dock.evaluate((el) => el.remove());
+  await page.waitForTimeout(220);
+  assert.deepEqual(await page.evaluate(() => window.mmmap.getCenter().toArray()), center);
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
+
 test('work area captures only the unobstructed MapLibre pixels and uses the same screen size as Correction', async (t) => {
   const page = await extension(t, {
     html: paintPanel('pixel') + '<style>.fixture-pixel{height:158px}</style>',
@@ -1009,7 +1120,7 @@ test('work area captures only the unobstructed MapLibre pixels and uses the same
   const picker = dialog.getByLabel('Block size');
   await picker.selectOption('screen');
   const cols = Math.floor((1200 - left) / 24) - 2;
-  const rows = Math.min(cols, Math.floor((dock.y - top) / 24) - 2);
+  const rows = Math.min(cols, Math.floor((dock.y - 56 - top - 24) / 24));
   assert.equal(
     await picker.locator('option:checked').innerText(),
     'One screen · ' + cols + ' × ' + rows

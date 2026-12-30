@@ -89,6 +89,47 @@ test('edge clearance is independent of zoom and does not stack on top of a panel
   }
 });
 
+test('the active cell survives opening, expanding, raising and closing the paint palette', () => {
+  const view = { left: 0, top: 0, right: 1384, bottom: 819 };
+  const panel = { left: 80, top: 10, right: 408, bottom: 603 };
+  const group = {
+    left: 50,
+    top: 50,
+    width: 21,
+    height: 68,
+    runs: Array.from({ length: 68 }, (_, i) => [50, 50 + i, 21]).flat(),
+  };
+  const anchor = [60, 75];
+  for (const [top, bottom, rows, pages, index] of [
+    [0, 0, 17, 4, 1],
+    [681, 801, 14, 5, 1],
+    [647, 801, 13, 6, 2],
+    [0, 154, 13, 6, 2],
+    [0, 0, 17, 4, 1],
+  ]) {
+    const palette = bottom ? { top, bottom, left: 12, right: 1372 } : null;
+    const frame = paintingFrame(usableSpace(view, [panel, palette]), 40, 1384, 819, palette);
+    const cap = capacity(frame, 40);
+    assert.deepEqual(cap, { cols: 21, rows });
+    const plan = screenPlan(group, cap, anchor);
+    assert.equal(plan.count, pages);
+    assert.equal(plan.index, index);
+    const area = plan.at(plan.index);
+    assert.ok(area.top <= anchor[1] && area.top + area.height > anchor[1]);
+    if (top) assert.ok(frame.bottom <= top - 56);
+    else if (bottom) assert.ok(frame.top >= bottom + 56);
+  }
+});
+
+test('a resized screen keeps the same cell on reversed rows, through gaps and across the world seam', () => {
+  const left = 2047996;
+  const group = { left, top: 0, width: 12, height: 8, runs: [left, 0, 1, left, 4, 12] };
+  const cap = { cols: 4, rows: 4 };
+  assert.equal(screenPlan(group, cap, [4, 5]).index, 1);
+  assert.equal(screenPlan(group, cap, [0, 5]).index, 2);
+  assert.equal(screenPlan(group, cap, [left, 5]).index, 3);
+});
+
 test('128 by 80 occupies 6 by 4 evenly split screens in alternating rows', () => {
   const group = {
     left: 200,

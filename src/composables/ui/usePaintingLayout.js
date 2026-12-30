@@ -32,14 +32,13 @@ const useCellSize = createSharedComposable(() => {
 
 export function usePaintingLayout() {
   const root = inject('overlayRoot');
-  const { dock } = usePaletteLayout();
+  const { bounds: palette } = usePaletteLayout();
   const sizes = useCellSize();
   function layout() {
     const map = window.mmmap;
     if (!map?.getCanvas) throw new Error('The map is not ready yet.');
     const view = map.getCanvas().getBoundingClientRect();
     const panels = [
-      dock.value,
       ...root.querySelectorAll(
         '#bm-overlay,#bmcf-compact-list,#bm-top-progress-bar,[data-mm-palette]'
       ),
@@ -49,6 +48,7 @@ export function usePaintingLayout() {
         (el) => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
       )
       .map((el) => el.getBoundingClientRect());
+    if (palette.value) obstacles.push(palette.value);
     const space = usableSpace(
       {
         left: Math.max(0, view.left),
@@ -60,8 +60,8 @@ export function usePaintingLayout() {
     );
     if (!space) throw new Error('Make more room on the map or minimize the panel.');
     // Current view still captures the visible map. Only painting uses the inset.
-    const frame = paintingFrame(space, sizes.cell.value, innerWidth, innerHeight);
+    const frame = paintingFrame(space, sizes.cell.value, innerWidth, innerHeight, palette.value);
     return { view, space, frame, map };
   }
-  return { ...sizes, layout };
+  return { ...sizes, layout, palette };
 }

@@ -4,10 +4,12 @@ import { onScopeDispose, ref, watch } from 'vue';
 import { useEventListener } from '@vueuse/core';
 import { useToolStore } from '@/stores/toolStore.js';
 import { useReviewStore } from '@/stores/reviewStore.js';
+import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { keys } from '@/workers/reviewPixels.js';
 
 const tools = useToolStore();
+const { bounds: palette } = usePaletteLayout();
 const review = useReviewStore(),
   canvas = ref(null);
 let map, frame;
@@ -42,6 +44,22 @@ function paint() {
   surface.style.top = rect.top + 'px';
   const ctx = surface.getContext('2d');
   ctx.clearRect(0, 0, surface.width, surface.height);
+  drawGroup(ctx, rect, group);
+  // The canvas sits above Wplace. Keep the controls clear even while the
+  // palette animates, the user drags the map or no guided view is active.
+  const dock = palette.value;
+  if (dock) {
+    const x = Math.floor(dock.left - rect.left),
+      y = Math.floor(dock.top - rect.top);
+    ctx.clearRect(
+      x,
+      y,
+      Math.ceil(dock.right - rect.left) - x,
+      Math.ceil(dock.bottom - rect.top) - y
+    );
+  }
+}
+function drawGroup(ctx, rect, group) {
   const project = (x, y) => map.project(tileToLatLng(0, 0, x, y));
   const p = project(group.x, group.y),
     edge = project(group.x + 1, group.y);
@@ -161,6 +179,7 @@ function paint() {
 watch(
   [
     canvas,
+    palette,
     () => review.screen,
     () => review.detail,
     () => review.dim,

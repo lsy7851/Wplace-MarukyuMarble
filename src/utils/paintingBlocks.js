@@ -52,11 +52,17 @@ export const paintZoom = (cell) => Math.log2((cell * WORLD) / 512);
 // pixels into the viewport. Leave 12px for the outline and a little space.
 // An open panel or palette already covers that edge, so count it only once.
 const controlInset = 80;
-export function paintingFrame(space, cell, viewportWidth, viewportHeight) {
+// Wplace floats a one-line painting hint just outside the palette.
+const paletteInset = 56;
+export function paintingFrame(space, cell, viewportWidth, viewportHeight, palette) {
   const left = Math.max(space.left + cell, controlInset);
   const right = Math.min(space.right - cell, viewportWidth - controlInset);
-  const top = space.top + cell;
-  const bottom = Math.min(space.bottom - cell, viewportHeight - controlInset);
+  let top = space.top + cell;
+  let bottom = Math.min(space.bottom - cell, viewportHeight - controlInset);
+  if (palette && left < palette.right && right > palette.left) {
+    if (space.bottom <= palette.top) bottom = Math.min(bottom, palette.top - paletteInset);
+    if (space.top >= palette.bottom) top = Math.max(top, palette.bottom + paletteInset);
+  }
   return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
 
@@ -70,7 +76,7 @@ export function capacity(frame, cell) {
 // Partition exactly, distributing a partial last column among its neighbours.
 // Keep only occupied ranges in each row. Never build an array the size of the
 // whole world when a thin diagonal spans boards.
-export function screenPlan(group, cap) {
+export function screenPlan(group, cap, anchor) {
   const { cols, rows } = cap;
   if (cols < 1 || rows < 1) throw new Error('Make more room on the map or minimize the panel.');
   const { left, top, width, height, runs } = group;
@@ -85,8 +91,29 @@ export function screenPlan(group, cap) {
     bands.get(row).fill(1, start, end + 1);
   }
   const order = [...bands.keys()].sort((a, b) => a - b);
-  let count = 0;
-  for (const band of bands.values()) for (const occupied of band) count += occupied;
+  // Page numbers change when the palette changes height. Follow the same
+  // target across partitions, including groups crossing the antimeridian.
+  const x = anchor && anchor[0] + WORLD * Math.round((left + width / 2 - anchor[0]) / WORLD);
+  const col = anchor && Math.floor(((x - left) * nx) / width);
+  const row = anchor && Math.floor(((anchor[1] - top) * ny) / height);
+  let count = 0,
+    index = 0,
+    nearest = Infinity;
+  for (const r of order) {
+    const band = bands.get(r);
+    for (let j = 0; j < nx; j++) {
+      const c = r % 2 ? nx - j - 1 : j;
+      if (!band[c]) continue;
+      if (anchor && nearest) {
+        const d = (r - row) ** 2 + (c - col) ** 2;
+        if (d < nearest) {
+          nearest = d;
+          index = count;
+        }
+      }
+      count++;
+    }
+  }
   function at(index) {
     let n = ((index % count) + count) % count;
     for (const r of order) {
@@ -111,7 +138,7 @@ export function screenPlan(group, cap) {
       }
     }
   }
-  return { count, at };
+  return { count, at, index };
 }
 
 // Screen subdivisions may include empty space to pick up nearby targets.
