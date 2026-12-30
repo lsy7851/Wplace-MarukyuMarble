@@ -91,8 +91,11 @@ export async function encodeIndexed({ width, height, data, indices }) {
   let flags = runs ? RUNS : 0;
   let body = runs ?? indices;
   if (body.length >= 256 && typeof CompressionStream === 'function') {
-    const stream = new Blob([body]).stream().pipeThrough(new CompressionStream('deflate'));
-    const compressed = await new Response(stream).arrayBuffer();
+    const codec = new CompressionStream('deflate');
+    const [, compressed] = await Promise.all([
+      writeBytes(codec, body),
+      new Response(codec.readable).arrayBuffer(),
+    ]);
     if (compressed.byteLength < body.length) {
       flags |= DEFLATE;
       body = compressed;
@@ -115,11 +118,24 @@ export function indexedHeader(bytes, length = bytes.length) {
   return { width, height, colors, start, flags: bytes[1] };
 }
 
+// Feed typed arrays directly. Start the reader alongside the writer so
+// backpressure cannot stall a full tile, and bound each inflate input.
+async function writeBytes(codec, bytes, step = bytes.length) {
+  const writer = codec.writable.getWriter();
+  for (let i = 0; i < bytes.length; i += step) await writer.write(bytes.subarray(i, i + step));
+  await writer.close();
+}
+
 async function inflate(bytes, limit) {
-  const reader = new Blob([bytes])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate'))
-    .getReader();
+  const codec = new DecompressionStream('deflate');
+  const [, result] = await Promise.all([
+    writeBytes(codec, bytes, 64 * 1024),
+    readBounded(codec.readable.getReader(), limit),
+  ]);
+  return result;
+}
+
+async function readBounded(reader, limit) {
   const output = new Uint8Array(limit);
   let end = 0;
   for (;;) {

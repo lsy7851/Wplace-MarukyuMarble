@@ -108,3 +108,14 @@ test('reject malformed packets, out-of-range indices, runs and overlong decompre
   ])
     await assert.rejects(decodeIndexed(Uint8Array.from(bytes)), /Invalid indexed/);
 });
+
+test('bounded stream writes reconstruct multiple input chunks and reject a missing final chunk', async () => {
+  const image = fixture({ width: 402, height: 477, pattern: 'noise' });
+  const tile = indexTile(image);
+  const blob = await encodeIndexed(tile);
+  assert.ok(blob.size > 128 * 1024);
+  const data = new Uint8Array(await blob.arrayBuffer());
+  assert.ok(data[1] & 2);
+  assert.deepEqual(await decodeIndexed(blob), tile);
+  await assert.rejects(decodeIndexed(data.slice(0, -4)), /Invalid indexed/);
+});
