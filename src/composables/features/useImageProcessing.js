@@ -10,6 +10,7 @@
  */
 
 import { Template } from '@/models/Template.js';
+import { applyImportColors, countImportColors } from '@/utils/templateImportColors.js';
 import { generateTiles } from '@/composables/features/templateGeneration.js';
 import { mergeTileStats } from '@/workers/templatePixels.js';
 import { MAX_TEXTURES } from '@/workers/textureCache.js';
@@ -30,8 +31,32 @@ async function decodeImage(file) {
   }
 }
 
+// Use the same readback for the preflight and for each independently encoded tile.
+// Release the decoded source while the user chooses a color mode and coordinates.
+async function withSource(file, maxHeight, use, signal) {
+  signal?.throwIfAborted();
+  const bitmap = await decodeImage(file);
+  let canvas;
+  try {
+    signal?.throwIfAborted();
+    const width = Math.min(Template.TILE_SIZE, bitmap.width);
+    const height = Math.min(maxHeight, bitmap.height);
+    canvas = new OffscreenCanvas(width, height);
+    const input = canvas.getContext('2d', { willReadFrequently: true });
+    function readPixels(x, y, w, h) {
+      input.clearRect(0, 0, w, h);
+      input.drawImage(bitmap, x, y, w, h, 0, 0, w, h);
+      return input.getImageData(0, 0, w, h).data;
+    }
+    return await use(bitmap, readPixels);
+  } finally {
+    bitmap.close?.();
+    if (canvas) canvas.width = 0;
+  }
+}
+
 // Keep only a small, locally generated preview in the library metadata.
-export function makeThumbnail(image) {
+export function makeThumbnail(image, colorMode = 'original') {
   const canvas = document.createElement('canvas');
   const scale = Math.min(1, 128 / Math.max(image.width, image.height));
   canvas.width = Math.max(1, Math.round(image.width * scale));
@@ -39,14 +64,60 @@ export function makeThumbnail(image) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (colorMode !== 'original') {
+    const preview = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    applyImportColors(preview.data, colorMode);
+    ctx.putImageData(preview, 0, 0);
+  }
   return canvas.toDataURL('image/png');
 }
 
+// Inspect every pixel, even when it won't appear in a 128px preview. Read at
+// most 1000 × 256 pixels at a time and let the user cancel a large image.
+async function inspectTemplateColors(file, { signal } = {}) {
+  const rows = 256;
+  return withSource(
+    file,
+    rows,
+    async (bitmap, readPixels) => {
+      const result = { supportedPixels: 0, unsupportedPixels: 0, hasPartialAlpha: false };
+      let deadline = performance.now() + 8;
+      for (let y = 0; y < bitmap.height; y += rows) {
+        const h = Math.min(rows, bitmap.height - y);
+        for (let x = 0; x < bitmap.width; x += Template.TILE_SIZE) {
+          if (performance.now() >= deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            signal?.throwIfAborted();
+            deadline = performance.now() + 8;
+          }
+          const w = Math.min(Template.TILE_SIZE, bitmap.width - x);
+          const counts = countImportColors(readPixels(x, y, w, h));
+          result.supportedPixels += counts.supportedPixels;
+          result.unsupportedPixels += counts.unsupportedPixels;
+          result.hasPartialAlpha ||= counts.hasPartialAlpha;
+        }
+      }
+      if (result.unsupportedPixels) {
+        result.previews = {
+          original: makeThumbnail(bitmap),
+          nearest: makeThumbnail(bitmap, 'nearest'),
+          transparent: makeThumbnail(bitmap, 'transparent'),
+        };
+      }
+      return result;
+    },
+    signal
+  );
+}
+
 export function useImageProcessing() {
-  async function createTemplateTiles(file, coords, { onProgress, prepareTextures } = {}) {
+  async function createTemplateTiles(
+    file,
+    coords,
+    { onProgress, prepareTextures, colorMode = 'original' } = {}
+  ) {
     if (!Template.validateCoordinates(...coords)) throw new Error('Invalid template coordinates');
-    const bitmap = await decodeImage(file);
-    try {
+    return withSource(file, Template.TILE_SIZE, async (bitmap, readPixels) => {
       const { width, height } = bitmap;
       const size = Template.TILE_SIZE;
       const columns = Math.ceil((coords[2] + width) / size);
@@ -64,18 +135,14 @@ export function useImageProcessing() {
         validPixelCount: 0,
         transparentPixelCount: 0,
         colorPalette: {},
-        thumbnail: makeThumbnail(bitmap),
+        thumbnail: makeThumbnail(bitmap, colorMode),
       };
       const chunks = new Map();
       const textures = prepareTextures ? new Map() : undefined;
-      const source = new OffscreenCanvas(Math.min(size, width), Math.min(size, height));
-      const input = source.getContext('2d', { willReadFrequently: true });
       function read({ x, y, width: w, height: h }) {
-        input.clearRect(0, 0, w, h);
-        input.drawImage(bitmap, x, y, w, h, 0, 0, w, h);
-        const { data } = input.getImageData(0, 0, w, h);
         return {
-          image: { data, width: w, height: h },
+          image: { data: readPixels(x, y, w, h), width: w, height: h },
+          colorMode,
           step: Template.SHREAD_SIZE,
           prepareTexture: !!textures && textures.size < MAX_TEXTURES,
         };
@@ -92,10 +159,8 @@ export function useImageProcessing() {
         onProgress?.(Math.round((100 * chunks.size) / count));
       }
       return { tiles: chunks, textures, ...stats };
-    } finally {
-      bitmap.close?.();
-    }
+    });
   }
 
-  return { createTemplateTiles };
+  return { inspectTemplateColors, createTemplateTiles };
 }

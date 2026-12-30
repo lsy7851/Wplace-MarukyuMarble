@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
+import { applyImportColors } from '@/utils/templateImportColors.js';
 import { drawTemplatePixels } from '@/workers/templatePixels.js';
 import { packTexture } from '@/workers/textureCache.js';
 import { encodeIndexed, indexedStats, indexTile } from '@/utils/indexedTile.js';
 
 // Encode a regular tile directly from the source before allocating a 3×
 // canvas. The optional texture cache and the archive see the same palette.
-export async function encodeTemplateTile({ image, step, prepareTexture }) {
+export async function encodeTemplateTile({ image, step, prepareTexture, colorMode }) {
+  applyImportColors(image.data, colorMode);
   const indexed = step === 3 && indexTile(image);
   if (indexed) {
     const stats = indexedStats(indexed);
