@@ -9,6 +9,7 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import DisclosureHeader from '@/components/common/DisclosureHeader.vue';
 import ShareImagesModal from '@/components/modals/ShareImagesModal.vue';
 import ReferenceModal from '@/components/modals/ReferenceModal.vue';
 import BatchImagesModal from '@/components/modals/BatchImagesModal.vue';
@@ -43,7 +44,7 @@ const props = defineProps({ active: Boolean });
 const emit = defineEmits(['work']);
 const showImport = ref(false);
 const busy = ref(false);
-const { viewTemplates, flyToTemplate } = useNavigation();
+const { flyToTemplate } = useNavigation();
 const templateStore = useTemplateStore();
 const userStore = useUserStore();
 const coordinateStore = useCoordinateStore();
@@ -221,6 +222,43 @@ const visible = computed(() =>
     summaries: summaries.value,
   })
 );
+const previewRows = 4;
+const list = ref(null);
+const expanded = ref(false);
+const listHeight = ref(null);
+const canExpand = computed(() => visible.value.length > previewRows);
+watch([query, folder, order], () => {
+  expanded.value = false;
+  if (list.value) list.value.scrollTop = 0;
+});
+// Row heights vary with tags, longer progress text and touch mode. Measure
+// only the first four; the remaining templates stay reachable by scrolling.
+watch(
+  [
+    list,
+    expanded,
+    canExpand,
+    () =>
+      visible.value
+        .slice(0, previewRows)
+        .map((t) => t.id)
+        .join(','),
+  ],
+  ([element, full, overflow], _, onCleanup) => {
+    if (!element || full || !overflow) return;
+    const rows = Array.from(element.children).slice(0, previewRows);
+    const measure = () => {
+      const height =
+        rows.at(-1).getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top;
+      if (height > 0) listHeight.value = Math.ceil(height) + 'px';
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const row of rows) observer.observe(row);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: 'post' }
+);
 watch(folders, (items) => {
   if (!items.includes(folder.value)) folder.value = '';
 });
@@ -273,10 +311,8 @@ function visit(template) {
     return;
   }
   run(async () => {
-    if (template) {
-      await flyToTemplate(template);
-      templateStore.remember(template.id);
-    } else await viewTemplates(templateStore.enabledTemplates);
+    await flyToTemplate(template);
+    templateStore.remember(template.id);
     emit('work');
   });
 }
@@ -368,62 +404,51 @@ const handleColorConverter = () => {
       </div>
     </div>
     <template v-if="!selectedFile">
-      <div class="grid grid-cols-2 gap-2">
-        <BaseButton id="bm-button-upload" :title="t('Upload Template')" @click="handleUploadClick">
-          <MarbleIcon name="plus" /> {{ t('Add image') }}
+      <div
+        id="mm-template-sources"
+        class="grid grid-cols-[1.04fr_1.05fr_1.13fr] gap-1 [&>button]:gap-1! [&>button]:px-0.5! [&>button]:whitespace-nowrap max-[360px]:[&>button]:text-[12px]! max-[390px]:[&_svg]:hidden"
+      >
+        <BaseButton id="bm-button-upload" @click="handleUploadClick">
+          <MarbleIcon name="plus" /> {{ t('Upload image') }}
         </BaseButton>
         <BaseButton id="bm-button-import" variant="secondary" @click="showImport = true">
           <MarbleIcon name="library" /> {{ t('Import JSON') }}
         </BaseButton>
+        <BaseButton
+          id="mm-reference-open"
+          variant="secondary"
+          :title="t('Create a reference from the map')"
+          @click="reference = true"
+        >
+          <MarbleIcon name="map" /> {{ t('Capture map') }}
+        </BaseButton>
       </div>
-      <BaseButton id="mm-reference-open" compact variant="quiet" @click="reference = true">{{
-        t('Create a reference from the map')
-      }}</BaseButton>
       <p class="mm-caption">{{ t('Select multiple images or a ZIP to add a batch.') }}</p>
-      <details v-if="total" id="mm-browse" class="text-mm-caption">
-        <summary class="cursor-pointer text-mm-label">
-          {{ t('Search and sort') }} · {{ visible.length }} / {{ total }}
-        </summary>
-        <div class="mt-1 grid grid-cols-2 gap-1">
-          <input
-            v-model="query"
-            type="search"
-            class="mm-field col-span-2 min-w-0"
-            :placeholder="t('Name, folder or #tag')"
-            :aria-label="t('Search templates')"
-          />
-          <select v-model="folder" :aria-label="t('Folder')" class="mm-field min-w-0">
-            <option value="">{{ t('All folders') }}</option>
-            <option v-for="f in folders" :key="f" :value="f">{{ f }}</option>
-          </select>
-          <select v-model="order" :aria-label="t('Sort templates')" class="mm-field min-w-0">
-            <option value="manual">{{ t('List order') }}</option>
-            <option value="name">{{ t('Name A-Z') }}</option>
-            <option value="recent">{{ t('Recently edited') }}</option>
-            <option value="wrong">{{ t('Most Wrong') }}</option>
-            <option value="remaining">{{ t('Most remaining') }}</option>
-            <option value="unknown">{{ t('Most unseen') }}</option>
-          </select>
-          <BaseButton
-            compact
-            variant="secondary"
-            :disabled="!visible.length"
-            class="col-span-2"
-            @click="sharing = visible"
-            >{{ t('Share matching images') }} · {{ visible.length }}</BaseButton
-          >
-          <BaseButton
-            v-if="previous"
-            compact
-            variant="secondary"
-            class="col-span-2"
-            @click="visit(previous)"
-            ><span class="truncate">{{
-              t('Resume {name}', { name: previous.displayName })
-            }}</span></BaseButton
-          >
+      <div v-if="total" id="mm-browse" class="grid grid-cols-2 gap-1.5 text-mm-caption">
+        <div class="col-span-2 flex items-center justify-between">
+          <h2 class="text-mm-label">{{ t('Search and sort') }}</h2>
+          <span class="mm-caption">{{ visible.length }} / {{ total }}</span>
         </div>
-      </details>
+        <input
+          v-model="query"
+          type="search"
+          class="mm-field col-span-2 min-w-0"
+          :placeholder="t('Name, folder or #tag')"
+          :aria-label="t('Search templates')"
+        />
+        <select v-model="folder" :aria-label="t('Folder')" class="mm-field min-w-0">
+          <option value="">{{ t('All folders') }}</option>
+          <option v-for="f in folders" :key="f" :value="f">{{ f }}</option>
+        </select>
+        <select v-model="order" :aria-label="t('Sort templates')" class="mm-field min-w-0">
+          <option value="manual">{{ t('List order') }}</option>
+          <option value="name">{{ t('Name A-Z') }}</option>
+          <option value="recent">{{ t('Recently edited') }}</option>
+          <option value="wrong">{{ t('Most Wrong') }}</option>
+          <option value="remaining">{{ t('Most remaining') }}</option>
+          <option value="unknown">{{ t('Most unseen') }}</option>
+        </select>
+      </div>
       <BaseButton
         v-if="templateStore.soloId"
         compact
@@ -449,15 +474,19 @@ const handleColorConverter = () => {
         </template>
       </div>
       <div
-        v-if="total"
+        v-if="visible.length"
+        ref="list"
+        id="mm-template-list"
         role="group"
         :aria-label="t('Active templates')"
-        class="flex flex-col gap-1.5"
+        class="mm-scrollbar flex flex-col gap-1.5"
+        :class="{ 'overflow-y-auto': canExpand && !expanded }"
+        :style="{ maxHeight: canExpand && !expanded ? listHeight : undefined }"
       >
         <div
           v-for="template in visible"
           :key="template.id"
-          class="flex min-w-0 items-center justify-between gap-1.5 rounded-mm-medium border p-2"
+          class="flex min-w-0 shrink-0 items-center justify-between gap-1.5 rounded-mm-medium border p-2 max-[390px]:gap-0.5 max-[390px]:px-1.5"
           :class="
             (templateStore.soloId ? template.id === templateStore.soloId : template.enabled)
               ? 'border-mm-selected bg-mm-selected'
@@ -473,9 +502,9 @@ const handleColorConverter = () => {
             :disabled="busy || !!templateStore.soloId || !!template.options?.unplaced"
             @update:model-value="run(() => templateStore.updateTemplateState(template.id, $event))"
           >
-            <span class="flex min-w-0 items-center gap-2">
+            <span class="flex min-w-0 items-center gap-2 max-[390px]:gap-1.5">
               <span
-                class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-surface"
+                class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-mm-small border border-mm-line bg-mm-surface max-[390px]:size-8"
               >
                 <img
                   v-if="template.thumbnail"
@@ -499,7 +528,7 @@ const handleColorConverter = () => {
                       .join(' · ')
                   }}</span
                 >
-                <span class="mm-caption block wrap-anywhere">{{
+                <span class="mm-caption block text-balance break-keep wrap-anywhere">{{
                   template.workArea?.enabled
                     ? t('Area · {summary}', { summary: describe(template) })
                     : describe(template)
@@ -539,20 +568,51 @@ const handleColorConverter = () => {
             "
             @click="visit(template)"
           >
-            <MarbleIcon name="location" /> {{ t(template.options?.unplaced ? 'Place' : 'Go') }}
+            <MarbleIcon name="location" class="max-[390px]:hidden" />
+            {{ t(template.options?.unplaced ? 'Place' : 'Go') }}
           </BaseButton>
         </div>
       </div>
       <p v-else class="rounded-mm-medium bg-mm-subtle p-2.5 text-center text-mm-secondary">
-        {{ t(templateStore.isLoading ? 'Loading templates…' : 'No templates yet') }}
+        {{
+          t(
+            templateStore.isLoading
+              ? 'Loading templates…'
+              : total
+                ? 'No matching templates'
+                : 'No templates yet'
+          )
+        }}
       </p>
-      <div v-if="total" class="flex items-center justify-between gap-2">
-        <span class="text-mm-label tabular-nums">{{
-          t('{n} of {total} active', { n: enabled, total })
-        }}</span>
-        <BaseButton variant="secondary" :disabled="busy || !enabled" @click="visit()">
-          <MarbleIcon name="map" /> {{ t(enabled > 1 ? 'View all' : 'View on map') }}
-        </BaseButton>
+      <DisclosureHeader
+        v-if="canExpand"
+        :expanded="expanded"
+        aria-controls="mm-template-list"
+        @click="expanded = !expanded"
+      >
+        {{ t(expanded ? 'Collapse list' : 'Show all templates') }}
+        <template #meta>{{ visible.length }}</template>
+      </DisclosureHeader>
+      <p v-if="total" class="mm-caption">{{ t('{n} of {total} active', { n: enabled, total }) }}</p>
+      <div v-if="total" class="flex items-center gap-1.5">
+        <BaseButton
+          compact
+          variant="secondary"
+          :disabled="!visible.length"
+          class="flex-1"
+          @click="sharing = visible"
+          >{{ t('Share matching images') }} · {{ visible.length }}</BaseButton
+        >
+        <BaseButton
+          v-if="previous"
+          compact
+          variant="secondary"
+          class="flex-1"
+          @click="visit(previous)"
+          ><span class="truncate">{{
+            t('Resume {name}', { name: previous.displayName })
+          }}</span></BaseButton
+        >
       </div>
       <div class="flex flex-wrap justify-between gap-1 border-t border-mm-line pt-2">
         <BaseButton

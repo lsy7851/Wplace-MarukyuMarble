@@ -190,7 +190,7 @@ testBoth('MapLibre aligns four template corners and preserves the board, hover a
   await page.evaluate(() => window.mmmap.remove());
 });
 
-test('View all fits both active template extents using the MapLibre camera', async (t) => {
+test('individual template visits leave both templates selected without a fit-all shortcut', async (t) => {
   const page = await extension(t);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockTiles(page, await png(page, 1000, 1000, 'white'));
@@ -199,14 +199,14 @@ test('View all fits both active template extents using the MapLibre camera', asy
   await upload(page, image, [1024, 1024, 0, 0], 'West.png');
   await upload(page, image, [1024, 1024, 600, 300], 'East.png');
   await page.locator('#bm-mini-tracker').getByText('1 of 2 active in view').waitFor();
-  await page.getByRole('button', { name: 'View all' }).click();
-  await page.locator('#bm-mini-tracker').getByText('Combined progress').waitFor();
-  const corners = [tileToLatLng(1024, 1024, 0, 0), tileToLatLng(1024, 1024, 645, 335)];
-  await page.waitForFunction((points) => {
-    const map = window.mmmap;
-    return !map.isMoving() && points.every(point => map.getBounds().contains(point));
-  }, corners);
+  assert.equal(await page.getByRole('button', { name: 'View all' }).count(), 0);
   const library = await tab(page, 'Templates');
+  await library.getByRole('button', {name: 'Go to East'}).click();
+  await page.waitForFunction((target) => {
+    const map = window.mmmap;
+    return !map.isMoving() && map.getBounds().contains(target);
+  }, tileToLatLng(1024, 1024, 600, 300));
+  await tab(page, 'Templates');
   assert.equal(await library.getByRole('checkbox', { checked: true }).count(), 2);
   assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
   await page.evaluate(() => window.mmmap.remove());

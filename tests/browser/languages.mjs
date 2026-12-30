@@ -14,6 +14,32 @@ async function chooseLanguage(page, code) {
   await settings.waitFor({ state: 'hidden' });
 }
 
+async function checkTemplateButtons(page, labels) {
+  const buttons = page.locator('#mm-template-sources > button');
+  assert.deepEqual(await buttons.allInnerTexts(), labels);
+  for (const width of [320, 390, 1384]) {
+    await page.setViewportSize({ width, height: 740 });
+    // The overlay measures the new viewport on the next animation frame.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    const fits = await buttons.evaluateAll((items) => {
+      const first = items[0].getBoundingClientRect();
+      return items.every((item) => {
+        const rect = item.getBoundingClientRect();
+        return (
+          rect.y === first.y &&
+          rect.height === first.height &&
+          item.clientWidth > 0 &&
+          item.scrollWidth === item.clientWidth
+        );
+      });
+    });
+    assert.ok(fits, `source buttons should fit on one row at ${width}px`);
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+}
+
 test('switch languages without relabeling a template, persist across reload and search both palettes', async (t) => {
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, null));
@@ -48,6 +74,7 @@ test('switch languages without relabeling a template, persist across reload and 
       name
     );
   }
+  await checkTemplateButtons(page, ['이미지 업로드', 'JSON 가져오기', '맵에서 도안 추출']);
   await page.getByRole('button', { name: 'Black 작업 영역' }).click();
   const area = page.getByRole('dialog', { name: '작업 영역' });
   await area.getByRole('spinbutton', { name: '너비' }).fill('3');
@@ -69,4 +96,5 @@ test('switch languages without relabeling a template, persist across reload and 
   await chooseLanguage(page, 'en');
   await page.getByRole('tab', { name: 'Templates' }).click();
   await page.getByRole('button', { name: 'Work area for Black' }).waitFor();
+  await checkTemplateButtons(page, ['Upload image', 'Import JSON', 'Capture map']);
 });

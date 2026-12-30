@@ -9,6 +9,7 @@ export default {
   "Pick a painted pixel inside the image.": "이미지 안에서 색칠된 칸을 선택하세요.",
   "Drag a rectangle on the map.": "지도 위에서 사각형을 드래그하세요.",
   "Create a reference from the map": "지도에서 참고 도안 만들기",
+  "Capture map": "맵에서 도안 추출",
   "Uses recently seen map tiles only. The reference starts hidden.": "최근 본 지도 타일만 사용합니다. 참고 도안은 숨김 상태로 저장합니다.",
   "Select rectangle": "사각형 선택",
   "Unseen pixels will stay transparent. Count {n}": "미확인 {n}칸은 투명하게 남습니다.",
@@ -66,6 +67,9 @@ export default {
   "List order": "목록 순서",
   "Tags, separated by commas": "태그 (쉼표로 구분)",
   "Search and sort": "검색 및 정렬",
+  "Show all templates": "전체 보기",
+  "Collapse list": "목록 접기",
+  "No matching templates": "조건에 맞는 도안이 없습니다.",
   "Name, folder or #tag": "이름, 폴더 또는 #태그",
   "Search templates": "도안 검색",
   "All folders": "모든 폴더",
@@ -453,7 +457,6 @@ export default {
   'Hidden on map': '지도에서 숨김',
   'Work area ·': '작업 영역 ·',
   'Combined progress': '전체 진행률',
-  'View all': '전체 보기',
   'Wrong pixels counted as painted': '오류 픽셀도 칠한 것으로 집계',
   'Loading favorites…': '즐겨찾기 불러오는 중…',
   'Save current view': '현재 지도 화면 저장',
@@ -479,8 +482,7 @@ export default {
   'These colors cannot be painted in Wplace. Progress may never reach 100%.':
     '이 색은 Wplace에서 칠할 수 없어 진행률이 100%에 도달하지 못할 수 있습니다.',
   'After conversion, use Change image.': '변환한 파일은 ‘이미지 변경’으로 선택하세요.',
-  'Upload Template': '도안 업로드',
-  'Add image': '이미지 추가',
+  'Upload image': '이미지 업로드',
   'JSON format': 'JSON 형식',
   'Skirk Marble (full image)': 'Skirk Marble (전체 도안)',
   'Import JSON': 'JSON 가져오기',
@@ -667,7 +669,6 @@ export default {
   Create: '만들기',
   'Work area for {name}': '{name} 작업 영역',
   'Go to {name}': '{name} 위치로 이동',
-  'View on map': '지도에서 보기',
   '{n} of {total} active': '전체 {total}개 중 {n}개 활성화',
   'Add location': '장소 추가',
   'Rename favorite': '즐겨찾기 이름 변경',
@@ -848,8 +849,6 @@ export default {
   'The image extends beyond the edge of the map.': '이미지가 지도 범위를 벗어납니다.',
   'The image tiles do not start at the template coordinates':
     '이미지 타일 시작 위치가 도안 좌표와 다릅니다.',
-  'The map cannot fit these templates yet. Try again after it loads.':
-    '지도를 불러온 후 도안 전체 보기를 다시 시도하세요.',
   'The screenshot is too large for this browser.':
     '이 브라우저에서 처리하기에 캡처할 이미지가 너무 큽니다.',
   'The shared library changed. Review it again before syncing.':

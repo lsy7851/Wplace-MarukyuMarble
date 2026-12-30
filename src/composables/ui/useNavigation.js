@@ -88,43 +88,5 @@ export function useNavigation() {
     await flyToCoordinates(template.coords);
   }
 
-  // Use MapLibre's projection and the user's existing navigation method. Visiting
-  // several layers must not toggle them or replace the placement coordinates.
-  async function viewTemplates(templates) {
-    if (!templates.length) return;
-    if (templates.length === 1) return flyToCoordinates(templates[0].coords);
-    let west = Infinity,
-      south = Infinity,
-      east = -Infinity,
-      north = -Infinity;
-    for (const template of templates) {
-      const [tx, ty, px, py] = template.coords;
-      const start = tileToLatLng(tx, ty, px, py);
-      const end = tileToLatLng(
-        tx,
-        ty,
-        px + (template.imageWidth || 1),
-        py + (template.imageHeight || 1)
-      );
-      west = Math.min(west, start.lng);
-      south = Math.min(south, end.lat);
-      east = Math.max(east, end.lng);
-      north = Math.max(north, start.lat);
-    }
-    const camera = window.mmmap?.cameraForBounds?.(
-      [
-        [west, south],
-        [east, north],
-      ],
-      {
-        padding: 32,
-        maxZoom: 19.5,
-      }
-    );
-    if (!camera)
-      throw new Error('The map cannot fit these templates yet. Try again after it loads.');
-    await navigateToLocation(camera.center.lat, camera.center.lng, camera.zoom);
-  }
-
-  return { navigateToLocation, flyToCoordinates, flyToTemplate, viewTemplates };
+  return { navigateToLocation, flyToCoordinates, flyToTemplate };
 }

@@ -52,7 +52,7 @@ test('workspace follows the system theme and supports keyboard tabs and nested d
   assert.ok(await colors.evaluate((el) => el.matches(':focus')));
 });
 
-test('templates can be enabled independently, visited while off and fit without changing selection', async (t) => {
+test('template visits use each row without changing the enabled set or fitting the world', async (t) => {
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, null, [[0, 0, 'black']]));
   await page.getByRole('button', { name: 'Add template', exact: true }).click();
@@ -78,10 +78,6 @@ test('templates can be enabled independently, visited while off and fit without 
   await page.evaluate(() => {
     window.visits = [];
     window.mmmap = {
-      cameraForBounds: (bounds) => {
-        window.fitBounds = bounds;
-        return { center: { lat: 0, lng: 0.05 }, zoom: 14 };
-      },
       flyTo: (options) => window.visits.push(options),
     };
   });
@@ -92,14 +88,12 @@ test('templates can be enabled independently, visited while off and fit without 
   assert.ok(!(await east.isChecked()));
   await library.getByText('All on').click();
   await library.getByText('2 of 2 active').waitFor();
-  await library.getByRole('button', { name: 'View all' }).click();
+  assert.equal(await library.getByRole('button', { name: /^View (all|on map)$/ }).count(), 0);
+  await library.getByRole('button', { name: 'Go to West' }).click();
   await mini.waitFor();
-  const { visits, fitBounds } = await page.evaluate(() => ({
-    visits: window.visits,
-    fitBounds: window.fitBounds,
-  }));
-  assert.deepEqual(visits[1], { center: [0.05, 0], zoom: 14 });
-  assert.ok(fitBounds[0][0] <= 0 && fitBounds[1][0] > visits[0].center[0]);
+  const visits = await page.evaluate(() => window.visits);
+  assert.equal(visits.length, 2);
+  assert.ok(visits[0].center[0] > visits[1].center[0]);
   await page.reload();
   await tab(page, 'Templates');
   await library.getByText('2 of 2 active').waitFor();
@@ -130,7 +124,7 @@ test('the map destination, image draft and pinned colors survive switching tabs 
   const library = await tab(page, 'Templates');
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    library.getByRole('button', { name: 'Add image' }).click(),
+    library.getByRole('button', { name: 'Upload image' }).click(),
   ]);
   await chooser.setFiles({
     name: 'draft.png',
@@ -154,7 +148,7 @@ test('the map destination, image draft and pinned colors survive switching tabs 
   await library.getByText('draft.png').waitFor();
   assert.equal(await library.locator('#bm-input-tx').inputValue(), '123');
   await library.getByRole('button', { name: 'Cancel' }).click();
-  await library.getByRole('button', { name: 'Add image' }).waitFor();
+  await library.getByRole('button', { name: 'Upload image' }).waitFor();
 });
 
 test('switching tabs keeps an open favorite editor and its draft intact', async (t) => {

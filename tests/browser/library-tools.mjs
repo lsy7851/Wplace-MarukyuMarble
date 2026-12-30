@@ -4,6 +4,53 @@ import assert from 'node:assert/strict';
 import { extension, png, upload, mockTiles, tile, downloadFile } from '../extension.mjs';
 import { tab } from '../workspace.mjs';
 
+test('the library scrolls at four rows and expands without moving the map', async (t) => {
+  const page = await extension(t, { width: 390, height: 810 });
+  const panel = await tab(page, 'Templates');
+  const image = await png(page, 1, 1, 'black');
+  await panel.locator('#bm-input-file-template').setInputFiles(
+    Array.from({ length: 6 }, (_, i) => ({
+      name: 'Pattern-' + i + '.png',
+      buffer: image,
+      mimeType: 'image/png',
+    }))
+  );
+  await page.locator('#mm-save-batch').click();
+  await page.locator('#mm-save-batch').waitFor({ state: 'hidden' });
+  await tab(page, 'Templates');
+  await panel.getByLabel('Sort templates').selectOption('name');
+  const list = panel.locator('#mm-template-list');
+  const metrics = () =>
+    list.evaluate((el) => {
+      const top = el.firstElementChild.getBoundingClientRect().top;
+      return {
+        visible: Array.from(el.children).filter(
+          (row) => row.getBoundingClientRect().bottom - top <= el.clientHeight + 1
+        ).length,
+        scroll: el.scrollHeight > el.clientHeight + 1,
+      };
+    });
+  const all = panel.getByRole('button', { name: /Show all templates/ });
+  await all.waitFor();
+  assert.deepEqual(await metrics(), { visible: 4, scroll: true });
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  assert.ok(await list.evaluate((el) => el.scrollTop > 0));
+  await all.click();
+  assert.deepEqual(await metrics(), { visible: 6, scroll: false });
+  await panel.getByRole('button', { name: /Collapse list/ }).click();
+  assert.deepEqual(await metrics(), { visible: 4, scroll: true });
+  const query = panel.getByLabel('Search templates');
+  await query.fill('Pattern-2');
+  assert.equal(await all.count(), 0);
+  assert.deepEqual(await metrics(), { visible: 1, scroll: false });
+  await query.fill('not-a-match');
+  await panel.getByText('No matching templates').waitFor();
+  await query.fill('');
+  assert.deepEqual(await metrics(), { visible: 4, scroll: true });
+});
+
 const position = [10, 20, 999, 0];
 async function options(page) {
   const panel = await tab(page, 'Templates');
@@ -21,7 +68,7 @@ test('place a template over an edge, undo, filter by tags, and export the origin
   await dialog.waitFor({ state: 'hidden' });
   await page.reload();
   const panel = await tab(page, 'Templates');
-  await panel.locator('#mm-browse summary').click();
+  await panel.getByLabel('Search templates').waitFor();
   await panel.getByLabel('Search templates').fill('#cloud');
   await panel.getByText('1 / 1').waitFor();
   const move = async (undo = false) => {
@@ -60,7 +107,7 @@ test('batch images stay unplaced, export to ZIP and import again without coordin
   await save.waitFor({ state: 'hidden' });
   await tab(page, 'Templates');
   await panel.getByText('0 of 2 active').waitFor();
-  await panel.locator('#mm-browse summary').click();
+  await panel.getByLabel('Search templates').waitFor();
   await panel.getByText('Share matching images').click();
   const { name, buffer } = await downloadFile(page, page.locator('#mm-share-images'));
   assert.equal(buffer.subarray(0, 2).toString(), 'PK');
