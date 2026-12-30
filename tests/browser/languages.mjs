@@ -38,8 +38,11 @@ test('switch languages without relabeling a template, persist across reload and 
   await colors.waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.reload();
-  for (const name of ['작업', '장소', '도안']) {
+  for (const name of ['작업', '교정', '장소', '도안']) {
     await page.getByRole('tab', { name }).click();
+    if (name === '교정') {
+      await page.getByRole('tabpanel', { name }).getByText('교정 설정').waitFor();
+    }
     assert.ok(
       await page.locator('#bm-overlay').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       name

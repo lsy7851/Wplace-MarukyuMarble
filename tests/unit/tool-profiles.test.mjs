@@ -17,7 +17,7 @@ const {
  export {colorPalette} from '@/utils/colorPalette.js';
  export {chromeStorageCompat} from '@/utils/storageCompat.js';
 `);
-test('normal and correction modes have independent, optional shortcuts; duplicates are never executed twice', async () => {
+test('Work and Correction tabs have independent, optional shortcuts; duplicates are never executed twice', async () => {
   const p = readProfile({
     follow: 1,
     keys: { highlight: '', nextGroup: 'AltShift+KeyN', overlay: 'AltShift+KeyN', quick: 'Delete' },

@@ -13,11 +13,22 @@ test('workspace follows the system theme and supports keyboard tabs and nested d
   assert.equal(await background(), 'rgb(255, 255, 255)');
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await background(), 'rgb(19, 37, 63)');
-  assert.equal(await page.getByRole('tab').count(), 3);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), [
+    'Work',
+    'Correction',
+    'Templates',
+    'Places',
+  ]);
   assert.equal(await selected.innerText(), 'Work');
   await selected.press('ArrowLeft');
   assert.equal(await selected.innerText(), 'Places');
   await selected.press('Home');
+  await selected.press('ArrowRight');
+  assert.equal(await selected.innerText(), 'Correction');
+  assert.equal(await selected.getAttribute('aria-controls'), 'bm-pane-Correction');
+  assert.ok(await selected.evaluate((button) => button.matches(':focus')));
+  const correction = page.getByRole('tabpanel', { name: 'Correction' });
+  await correction.getByRole('button', { name: 'Add template', exact: true }).waitFor();
   await selected.press('ArrowRight');
   assert.equal(await selected.innerText(), 'Templates');
   await selected.press('End');
@@ -94,6 +105,14 @@ test('templates can be enabled independently, visited while off and fit without 
   await library.getByText('2 of 2 active').waitFor();
   await library.getByText('All off').click();
   await library.getByText('0 of 2 active').waitFor();
+  const correction = await tab(page, 'Correction');
+  await correction.getByText('No active templates').waitFor();
+  await correction
+    .getByText('Activate a template to find wrong and missing pixels by color.')
+    .waitFor();
+  assert.equal(await correction.locator('#mm-review-go').count(), 0);
+  await correction.getByRole('button', { name: 'Choose templates' }).click();
+  assert.equal(await library.getByRole('checkbox', { checked: true }).count(), 0);
   const work = await tab(page, 'Work');
   await work.getByText('No active templates').waitFor();
   await work.getByRole('button', { name: 'Choose templates' }).click();
@@ -193,19 +212,25 @@ test('narrow touch layouts keep all workspace panels and dialog controls reachab
     [568, 270],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const name of ['Templates', 'Places', 'Work']) {
+    for (const name of ['Templates', 'Places', 'Correction', 'Work']) {
       const panel = await tab(page, name);
       if (name === 'Places') await openCoordinates(page);
       const metrics = await panel.evaluate((el) => ({
         overflow: el.scrollWidth - el.clientWidth,
-        tabHeight: el.getRootNode().querySelector('[aria-selected="true"]').offsetHeight,
+        tabs: Array.from(el.getRootNode().querySelectorAll('[role="tab"]'), (tab) => ({
+          width: tab.offsetWidth,
+          height: tab.offsetHeight,
+          overflow: tab.scrollWidth - tab.clientWidth,
+        })),
         buttonHeights: Array.from(el.querySelectorAll('button'), (btn) => btn.offsetHeight).filter(
           Boolean
         ),
       }));
       assert.equal(metrics.overflow, 0, name);
       assert.ok(
-        metrics.tabHeight >= 44 &&
+        metrics.tabs.every(
+          ({ width, height, overflow }) => width >= 44 && height >= 44 && overflow <= 1
+        ) &&
           metrics.buttonHeights.length &&
           metrics.buttonHeights.every((height) => height >= 44),
         name + ' ' + JSON.stringify(metrics)

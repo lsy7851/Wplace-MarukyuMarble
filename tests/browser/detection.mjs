@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { openManager } from '../workspace.mjs';
+import { openManager, tab } from '../workspace.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, upload, mockTiles, tile, downloadFile } from '../extension.mjs';
@@ -33,6 +33,12 @@ test('changing viewport bounds selects observations from one layer of a shared t
   const progress = page.locator('#bm-mini-tracker');
   assert.match(await progress.innerText(), /Left[\s\S]*1 \/ 1 pixels/);
   await page.evaluate(() => window.changeView(0.15, 0.17));
+  assert.match(await progress.innerText(), /Right[\s\S]*0 \/ 2 pixels/);
+  const correction = await tab(page, 'Correction');
+  await correction.getByText('2 active templates').waitFor();
+  await correction.locator('#mm-review-missing').click();
+  await correction.getByText('1 groups · 2 pixels').waitFor();
+  await tab(page, 'Work');
   assert.match(await progress.innerText(), /Right[\s\S]*0 \/ 2 pixels/);
   await page.locator('#bm-button-missing-pixels').click();
   const missing = page.getByRole('dialog', { name: 'Missing Pixels' });

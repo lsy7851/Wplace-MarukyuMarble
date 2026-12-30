@@ -37,13 +37,19 @@ test('corrections split after repainting, screen navigation reuses the view and 
   });
   await upload(page, await png(page, 5, 1, 'black'), pos);
   await read(page);
-  await tab(page, 'Work');
-  await page.locator('#mm-review-toggle').click();
+  await tab(page, 'Correction');
   await count(page, '1 groups · 5 pixels');
   await page.locator('#mm-review-outline').waitFor();
+  assert.equal(await page.locator('#bm-pane-Work #mm-review').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Manage colors' }).count(), 0);
   await page.locator('#mm-review-screen').click();
   await page.locator('#mm-review-screen').getByText('Screen 1/1 · 5 pixels').waitFor();
   assert.equal(await page.evaluate(() => window.mmmap.flights.length), 0);
+  await page.getByRole('button', { name: 'Minimize Marukyu Marble' }).click();
+  assert.ok(await page.locator('#mm-review-outline').isVisible());
+  await page.getByRole('button', { name: 'Expand Marukyu Marble' }).click();
+  await page.getByRole('tab', { name: 'Correction', selected: true }).waitFor();
+  await page.locator('#mm-review-screen').getByText('Screen 1/1 · 5 pixels').waitFor();
   await page.locator('#mm-review-history summary').click();
   await page.locator('#mm-review-save').click();
   const comparison = page.locator('#mm-review-history output');
@@ -54,7 +60,14 @@ test('corrections split after repainting, screen navigation reuses the view and 
   await comparison.getByText('5 compared · 1 changed · 1 fixed · 0 lost').waitFor();
   await page.locator('#mm-next-group').click();
   await page.locator('#mm-review').getByText('2 / 2', { exact: true }).waitFor();
-  await page.getByText('Group settings').click();
+  const work = await tab(page, 'Work');
+  await work.getByText('Pixel eyedropper').waitFor();
+  await work.getByRole('button', { name: 'Manage colors' }).waitFor();
+  await page.locator('#mm-review-outline').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#mm-review-toggle').count(), 0);
+  const correction = await tab(page, 'Correction');
+  await correction.getByText('2 / 2', { exact: true }).waitFor();
+  await correction.getByText('Group settings').click();
   await page.locator('#mm-practice').click();
   await page.locator('#mm-practice-grid').waitFor();
   await page.getByLabel('Input device').selectOption('touch');
@@ -64,15 +77,67 @@ test('corrections split after repainting, screen navigation reuses the view and 
   assert.equal(seen, 2);
 });
 
+test('returning to Correction resumes the second page unless the board has changed', async (t) => {
+  const page = await mapped(t);
+  const gaps = Array.from({ length: 81 }, (_, i) => [i * 2 + 1, 0, 'black']);
+  let board = await png(page, 1000, 1000, 'white', gaps);
+  await mockTiles(page, () => board);
+  await upload(page, await png(page, 163, 1, 'black'), pos);
+  await read(page);
+  const correction = await tab(page, 'Correction');
+  const position = (text) => correction.getByText(text, { exact: true }).waitFor();
+  await position('1 / 82');
+  await correction.getByRole('button', { name: 'Previous group' }).click();
+  await position('80 / 82');
+  await correction.getByRole('button', { name: 'Next group' }).click();
+  await position('81 / 82');
+  await tab(page, 'Work');
+  await tab(page, 'Correction');
+  await position('81 / 82');
+  await tab(page, 'Work');
+  board = await png(page, 1000, 1000, 'black', [[162, 0, 'white']]);
+  await read(page);
+  await tab(page, 'Correction');
+  await position('1 / 1');
+});
+
+test('changing the active templates clears the previous group and unavailable history filter', async (t) => {
+  const page = await mapped(t);
+  await mockTiles(page, await png(page, 1000, 1000, 'white', [[2, 0, 'black']]));
+  await upload(page, await png(page, 5, 1, 'black'), pos, 'West.png');
+  await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 10, 0], 'East.png');
+  await read(page);
+  const correction = await tab(page, 'Correction');
+  await count(page, '3 groups · 5 pixels');
+  await correction.locator('#mm-next-group').click();
+  await correction.getByText('2 / 3', { exact: true }).waitFor();
+  const templates = await tab(page, 'Templates');
+  await page.locator('#mm-review-outline').waitFor({ state: 'detached' });
+  await templates.getByRole('checkbox', { name: 'East' }).uncheck();
+  await templates.getByText('1 of 2 active').waitFor();
+  await tab(page, 'Correction');
+  await correction.getByText('1 / 2', { exact: true }).waitFor();
+  await correction.locator('#mm-review-history summary').click();
+  await correction.locator('#mm-review-save').click();
+  const lost = correction.getByRole('button', { name: /^Lost/ });
+  await lost.click();
+  await count(page, '0 groups · 0 pixels');
+  await tab(page, 'Places');
+  await tab(page, 'Correction');
+  await count(page, '2 groups · 4 pixels');
+  assert.equal(await lost.count(), 0);
+  assert.equal(await correction.locator('#mm-review-wrong').getAttribute('aria-pressed'), 'true');
+});
+
 test('equal targets count once, conflicts wait for a reference and never enter the wrong group', async (t) => {
   const page = await mapped(t);
   await mockTiles(page, await png(page, 1000, 1000, 'white'));
   await upload(page, await png(page, 3, 1, 'black'), pos, 'A.png');
   await upload(page, await png(page, 2, 1, 'black', [[1, 0, 'white']]), pos, 'B.png');
   await read(page);
-  await tab(page, 'Work');
-  await page.locator('#mm-review-toggle').click();
+  await tab(page, 'Correction');
   await page.getByText('1 conflicts').waitFor();
+  assert.equal(await page.locator('#mm-reference').count(), 1);
   await count(page, '2 groups · 2 pixels');
   await page.locator('#bm-mini-tracker').getByText('0 / 2 pixels').waitFor();
   await page.locator('#mm-reference').selectOption({ label: 'A' });
@@ -80,6 +145,9 @@ test('equal targets count once, conflicts wait for a reference and never enter t
   await page.locator('#mm-reference').selectOption({ label: 'B' });
   await count(page, '2 groups · 2 pixels');
   await page.locator('#bm-mini-tracker').getByText('1 / 3 pixels').waitFor();
+  const work = await tab(page, 'Work');
+  await work.locator('#mm-reference').waitFor();
+  assert.equal(await work.locator('#mm-reference option:checked').innerText(), 'B');
 });
 
 test('a reference drawn on observed pixels starts hidden and issues no map requests', async (t) => {
@@ -110,8 +178,7 @@ test('inspect the original tile and check an opaque preview without writing to i
   await mockTiles(page, await png(page, 1000, 1000, 'white'));
   await upload(page, await png(page, 2, 1, 'black'), pos);
   await read(page);
-  await tab(page, 'Work');
-  await page.locator('#mm-review-toggle').click();
+  await tab(page, 'Correction');
   await count(page, '1 groups · 2 pixels');
   await page.route('**/pixel/**', (route) =>
     route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: {} })
@@ -181,6 +248,6 @@ test('correction still works when a host denies new blob workers', async (t) => 
     meta.content = "worker-src 'none'";
     document.head.appendChild(meta);
   });
-  await page.locator('#mm-review-toggle').click();
+  await tab(page, 'Correction');
   await count(page, '1 groups · 2 pixels');
 });
