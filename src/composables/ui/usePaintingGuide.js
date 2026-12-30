@@ -1,50 +1,30 @@
 // SPDX-License-Identifier: MPL-2.0
-import { computed, inject, nextTick, ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { useReviewStore } from '@/stores/reviewStore.js';
-import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
+import { usePaintingLayout } from '@/composables/ui/usePaintingLayout.js';
 import { usePixelLocator } from '@/composables/ui/usePixelLocator.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 import {
   cameraForBlock,
   capacity,
-  cellSizes,
   fitsScreen,
   screenPlan,
   targetBounds,
-  usableSpace,
 } from '@/utils/paintingBlocks.js';
 import { mapCoords } from '@/workers/reviewPixels.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
-import { chromeStorageCompat } from '@/utils/storageCompat.js';
 
 export function usePaintingGuide() {
-  const review = useReviewStore(),
-    root = inject('overlayRoot');
-  const { dock } = usePaletteLayout();
+  const review = useReviewStore();
+  const { layout, device, cell, save: saveSize } = usePaintingLayout();
   const navigation = useNavigation(),
     locator = usePixelLocator();
-  const device = ref(matchMedia('(pointer: coarse)').matches ? 'touch' : 'pointer');
-  const preferences = ref({ touch: 40, pointer: 24 });
-  const cell = computed(() => preferences.value[device.value]);
   const page = ref(0),
     screens = ref(0);
-  const key = 'mmPaintCellSizes';
-  let changed = false,
-    version = 0;
-  chromeStorageCompat.local
-    .get(key)
-    .then((data) => {
-      if (!changed)
-        for (const type of ['pointer', 'touch'])
-          if (cellSizes.includes(data?.[key]?.[type])) preferences.value[type] = data[key][type];
-    })
-    .catch(() => {});
+  let version = 0;
   async function save(type, size) {
-    changed = true;
-    device.value = type;
-    preferences.value[type] = size;
     try {
-      await chromeStorageCompat.local.set({ [key]: { ...preferences.value } });
+      await saveSize(type, size);
     } catch (e) {
       review.error = e.message;
     }
@@ -86,35 +66,9 @@ export function usePaintingGuide() {
     },
     { flush: 'sync' }
   );
-  function layout() {
-    const map = window.mmmap;
-    if (!map?.getCanvas || !map.project) throw new Error('The map is not ready yet.');
-    const view = map.getCanvas().getBoundingClientRect();
-    const panels = [
-      dock.value,
-      ...root.querySelectorAll(
-        '#bm-overlay,#bmcf-compact-list,#bm-top-progress-bar,[data-mm-palette]'
-      ),
-    ];
-    const obstacles = panels
-      .filter(
-        (el) => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
-      )
-      .map((el) => el.getBoundingClientRect());
-    const space = usableSpace(
-      {
-        left: Math.max(0, view.left),
-        right: Math.min(innerWidth, view.right),
-        top: Math.max(0, view.top),
-        bottom: Math.min(innerHeight, view.bottom),
-      },
-      obstacles
-    );
-    if (!space) throw new Error('Make more room on the map or minimize the panel.');
-    return { view, space, map };
-  }
   async function show(block, fit = false) {
     const { map, space, view } = layout();
+    if (!map.project) throw new Error('The map is not ready yet.');
     const scale = fit
       ? Math.min(cell.value, space.width / (block.width + 2), space.height / (block.height + 2))
       : cell.value;
