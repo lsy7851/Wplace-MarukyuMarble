@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { addOverlayLayer } from '@/composables/rendering/overlayOrder.js';
 
 // Canvas tiles and cropped marker continuations share source ownership.
 // Never replace an unrelated layer, including one installed during a style change.
@@ -31,7 +32,8 @@ export function attachCanvas(map, entry, before) {
     throw new Error('Template source ID is already in use');
   }
   if (!layer) {
-    map.addLayer(
+    addOverlayLayer(
+      map,
       {
         id,
         type: 'raster',

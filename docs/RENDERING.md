@@ -3,6 +3,10 @@
 Both independent renderers draw templates, crosshairs and error indicators above
 `pixel-art-layer` and below the host's hover and hotspot indicators. They leave the
 board PNG unchanged. Progress uses the original board pixels in either renderer.
+The extension checks layer order after style changes and on leaving Correction.
+If the board covers a template, the extension moves its own layers back above
+the board. Leaving Correction also requests one redraw of the current view
+without reloading tiles or changing template visibility.
 
 For the current storage and export pipeline, see [template formats](./TEMPLATE_FORMAT.md).
 Earlier [template generation measurements](./TEMPLATE_GENERATION.md) cover the PNG-only path.

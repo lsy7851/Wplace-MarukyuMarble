@@ -1082,6 +1082,109 @@ test('guided correction follows the expanded and raised palette while leaving th
   await page.evaluate(() => window.mmmap.remove());
 });
 
+testBoth(
+  'returning to Work preserves visible dots when the board layer is reinserted during painting',
+  async (t, renderer) => {
+    const page = await extension(t);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let requests = 0;
+    const board = await png(page, 1000, 1000, 'white');
+    await mockTiles(page, () => {
+      requests++;
+      return board;
+    });
+    await installMap(page, renderer);
+    await upload(page, await png(page, 12, 12, 'black'), [1024, 1024, 0, 0]);
+    const dot = async () => {
+      await waitForLayers(page, 1, renderer);
+      return (await sampleSeam(page))[3];
+    };
+    const expected = [0, 0, 0, 255];
+    assert.deepEqual(await dot(), expected);
+    const initial = requests;
+    const correction = await tab(page, 'Correction');
+    await page.locator('#mm-review-outline').waitFor();
+    const start = await page.evaluate(() => window.mmmap.getZoom());
+    await correction.locator('#mm-review-screen').click();
+    await page.waitForFunction(
+      (zoom) => window.mmmap.getZoom() > zoom && !window.mmmap.isMoving(),
+      start
+    );
+    // Simulate a stale board-only frame while leaving all sources and layers
+    // intact. The test must not force a repaint after switching to Work.
+    await page.evaluate(async () => {
+      const map = window.mmmap;
+      const settled = map.once('idle');
+      map.triggerRepaint();
+      await settled;
+      const gl = map.getCanvas().getContext('webgl2');
+      const saved = gl.getParameter(gl.COLOR_CLEAR_VALUE);
+      gl.clearColor(1, 1, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.clearColor(...saved);
+    });
+    await tab(page, 'Work');
+    await page.locator('#mm-review-outline').waitFor({ state: 'detached' });
+    await page.waitForFunction(
+      (target) => {
+        const map = window.mmmap;
+        const p = map.project(target);
+        const canvas = map.getCanvas();
+        const gl = canvas.getContext('webgl2');
+        const pixel = new Uint8Array(4);
+        gl.readPixels(
+          Math.floor(p.x),
+          canvas.height - 1 - Math.floor(p.y),
+          1,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixel
+        );
+        return pixel[0] === 0 && pixel[1] === 0 && pixel[2] === 0 && pixel[3] === 255;
+      },
+      tileToLatLng(1024, 1024, 6.5, 6.5)
+    );
+    await page.evaluate((zoom) => {
+      window.mmmap.jumpTo({ center: [0, 0], zoom });
+    }, start);
+    assert.deepEqual(await dot(), expected, 'normal round trip');
+    await tab(page, 'Correction');
+    await page.locator('#mm-review-outline').waitFor();
+    // The host can reorder its own raster without deleting any extension sources.
+    await page.evaluate(() => {
+      window.mmmap.moveLayer('pixel-art-layer', 'hotspots-halo');
+    });
+    await tab(page, 'Work');
+    await page.locator('#mm-review-outline').waitFor({ state: 'detached' });
+    assert.deepEqual(await dot(), expected, 'the live board must not cover the template');
+    const order = await page.evaluate(() => window.mmmap.getLayersOrder());
+    const visible = order.slice(
+      order.indexOf('pixel-art-layer') + 1,
+      order.indexOf('hotspots-halo')
+    );
+    assert.deepEqual(visible, [
+      renderer === 'webgl' ? 'mm-template-dots' : 'mm-template-1024-1024',
+    ]);
+    await tab(page, 'Correction');
+    await page.getByRole('button', { name: 'Temporarily hide active templates' }).click();
+    await waitForLayers(page, 0, renderer);
+    await tab(page, 'Work');
+    await page.getByRole('button', { name: 'Show active templates' }).waitFor();
+    await waitForLayers(page, 0, renderer);
+    assert.deepEqual(
+      (await sampleSeam(page))[3],
+      [255, 255, 255, 255],
+      'explicit hiding survives a tab change'
+    );
+    await page.getByRole('button', { name: 'Show active templates' }).click();
+    assert.deepEqual(await dot(), expected);
+    assert.equal(requests, initial);
+    assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+    await page.evaluate(() => window.mmmap.remove());
+  }
+);
+
 test('work area captures only the unobstructed MapLibre pixels and uses the same screen size as Correction', async (t) => {
   const page = await extension(t, {
     html: paintPanel('pixel') + '<style>.fixture-pixel{height:158px}</style>',

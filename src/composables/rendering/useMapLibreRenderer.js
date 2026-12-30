@@ -5,6 +5,7 @@ import { useBoardFeed } from '@/stores/boardFeed.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
+import { useToolStore } from '@/stores/toolStore.js';
 import { useIndexedDB } from '@/composables/storage/useIndexedDB.js';
 import { useTileCache } from '@/composables/storage/useTileCache.js';
 import { refreshBoard, useTileRefresh } from '@/composables/rendering/useTileRefresh.js';
@@ -38,6 +39,7 @@ export function useMapLibreRenderer() {
   const settings = useSettingsStore();
   const status = useStatusStore();
   const store = useTemplateStore();
+  const tools = useToolStore();
   const cache = useTileCache();
   const db = useIndexedDB();
   const feed = useBoardFeed();
@@ -171,6 +173,18 @@ export function useMapLibreRenderer() {
     anchor = undefined;
     schedule();
   }
+
+  // A valid layer can still be missing from the last presented frame.
+  // Recheck the stack and present it once, without reloading board tiles.
+  watch(
+    () => tools.reviewing,
+    (reviewing) => {
+      if (reviewing || !active || cache.paused.value || !store.renderTemplates.length) return;
+      styleChanged();
+      map.triggerRepaint?.();
+    },
+    { flush: 'post' }
+  );
 
   function checkReplacement(event = {}) {
     if (event.sourceId && event.sourceId !== anchor?.source) return;

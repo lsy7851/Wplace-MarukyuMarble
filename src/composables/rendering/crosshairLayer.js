@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { createCrosshairRaster } from '@/composables/rendering/crosshairRaster.js';
+import { addOverlayLayer } from '@/composables/rendering/overlayOrder.js';
 import { linkProgram } from '@/composables/rendering/shaderProgram.js';
 import { rasterOrigin, tileMatrix } from '@/composables/rendering/templateShader.js';
 
@@ -111,7 +112,7 @@ function createSparseLayer(map, fallback) {
       attached = false;
       return;
     }
-    if (!map.getLayer(ID)) map.addLayer(layer, before);
+    if (!map.getLayer(ID)) addOverlayLayer(map, layer, before);
     if (!owned()) throw new Error('Map rejected the crosshair layer');
     attached = true;
     if (changed || recolor) map.triggerRepaint();

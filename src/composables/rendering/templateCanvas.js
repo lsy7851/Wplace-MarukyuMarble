@@ -2,6 +2,7 @@
 
 import { displayStyle } from '@/composables/rendering/displayDots.js';
 import { attachCanvas, detachCanvas } from '@/composables/rendering/canvasSource.js';
+import { alignOverlayLayers } from '@/composables/rendering/overlayOrder.js';
 import { decodeChunk, renderChunk } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
@@ -66,7 +67,7 @@ export function pixelLayer(map) {
   const minZoom = (source.minzoom ?? 0) - 0.5 + Math.log2((source.tileSize ?? 512) / 512);
   return {
     source: layer.source,
-    before: layers.slice(index + 1).find(({ id }) => !id.startsWith(PREFIX))?.id,
+    before: alignOverlayLayers(map, layers, layer.id),
     hidden: layer.layout?.visibility === 'none' || layer.paint?.['raster-opacity'] === 0,
     minZoom: Math.max(minZoom, layer.minzoom ?? 0),
     maxZoom: layer.maxzoom ?? Infinity,

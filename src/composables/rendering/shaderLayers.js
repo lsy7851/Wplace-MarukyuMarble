@@ -9,6 +9,7 @@ import {
   tileEffects,
 } from '@/composables/rendering/templateCanvas.js';
 import { applyMask, createProgram } from '@/composables/rendering/shaderProgram.js';
+import { addOverlayLayer } from '@/composables/rendering/overlayOrder.js';
 
 const ID = 'mm-template-dots';
 const DECODE_TIMEOUT = 10000;
@@ -236,7 +237,7 @@ export function createShaderLayers(map, db, onFailure, replay, cacheEnabled) {
     if (!owned()) {
       try {
         if (map.getLayer(ID)) throw new Error('Custom layer ID in use');
-        map.addLayer(layer, before);
+        addOverlayLayer(map, layer, before);
         if (!owned()) throw new Error('Map rejected the template layer');
       } catch (error) {
         fallback(error);
