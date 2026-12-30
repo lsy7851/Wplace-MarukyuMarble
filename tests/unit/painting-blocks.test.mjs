@@ -13,6 +13,7 @@ const {
   checkStroke,
   cellSizes,
   fitsScreen,
+  targetBounds,
 } = await loadSource(
   "export * from '@/utils/paintingBlocks.js';export * from '@/workers/reviewGroups.js'"
 );
@@ -91,4 +92,10 @@ test('practice requires a safe start, complete stroke in either direction and a 
       assert.equal(checkStroke(step, [a, [b[0], (v + 1) * n - 1]], n), false);
       if (x !== u || y !== v) assert.equal(checkStroke(step, [b, a], n), false);
     }
+});
+
+test('unused margins on the screen plan do not force a new flight', () => {
+  const plan = { left: -9, top: -10, width: 24, height: 22, runs: Int32Array.of(2, 3, 5, 0, 6, 2) };
+  assert.deepEqual(targetBounds(plan), { left: 0, top: 3, width: 7, height: 4 });
+  assert.equal(targetBounds(view), view);
 });

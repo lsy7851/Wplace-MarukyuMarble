@@ -20,13 +20,26 @@ export function createReviewRunner() {
     if (!worker && !local) {
       try {
         worker = new ReviewWorker({ name: 'marukyu-review' });
+        let started = false;
         worker.onmessage = ({ data }) => {
+          started = true;
           const waiter = waiting.get(data.id);
           waiting.delete(data.id);
           if (data.error) waiter?.reject(new Error(data.error));
           else waiter?.resolve(data.result);
         };
-        worker.onerror = worker.onmessageerror = stop;
+        worker.onmessageerror = stop;
+        worker.onerror = (event) => {
+          if (started) return stop();
+          // Some hosts reject a blob worker asynchronously. No state has
+          // reached the UI yet, so these initial jobs can be replayed in order.
+          event.preventDefault();
+          const retry = Array.from(waiting.values());
+          waiting.clear();
+          stop();
+          local = createReviewSession();
+          for (const { query, resolve, reject } of retry) request(query).then(resolve, reject);
+        };
       } catch {
         local = createReviewSession();
       }
@@ -39,7 +52,7 @@ export function createReviewRunner() {
     }
     return new Promise((resolve, reject) => {
       const id = ++seq;
-      waiting.set(id, { resolve, reject });
+      waiting.set(id, { query, resolve, reject });
       try {
         worker.postMessage({ id, query });
       } catch (e) {

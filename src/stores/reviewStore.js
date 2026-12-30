@@ -126,7 +126,7 @@ export const useReviewStore = defineStore('review', () => {
     last = new Map(),
     cursors = [];
   let center = [0, 0];
-  const overlapping = new Set();
+  const overlapping = shallowReactive(new Set());
   function fail(e) {
     error.value = e.message || String(e);
   }
@@ -380,6 +380,7 @@ export const useReviewStore = defineStore('review', () => {
     error,
     conflicts,
     deductions,
+    overlapping,
     summaries,
     totals,
     unsupported,

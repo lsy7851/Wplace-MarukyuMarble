@@ -101,6 +101,24 @@ export function screenPlan(group, cap) {
   return { count, at };
 }
 
+// Screen subdivisions may include empty space to pick up nearby targets.
+// Only the actual pixels must fit before deciding whether to move the map.
+export function targetBounds(block) {
+  if (!block.runs?.length) return block;
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  const { runs } = block;
+  for (let i = 0; i < runs.length; i += 3) {
+    left = Math.min(left, runs[i]);
+    right = Math.max(right, runs[i] + runs[i + 2]);
+    top = Math.min(top, runs[i + 1]);
+    bottom = Math.max(bottom, runs[i + 1] + 1);
+  }
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 export function fitsScreen(space, points, margin) {
   return points.every(
     ({ x, y }) =>

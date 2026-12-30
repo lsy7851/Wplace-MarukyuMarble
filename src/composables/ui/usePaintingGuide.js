@@ -10,6 +10,7 @@ import {
   cellSizes,
   fitsScreen,
   screenPlan,
+  targetBounds,
   usableSpace,
 } from '@/utils/paintingBlocks.js';
 import { mapCoords } from '@/workers/reviewPixels.js';
@@ -121,7 +122,7 @@ export function usePaintingGuide() {
       const p = map.project(tileToLatLng(0, 0, x, y));
       return { x: p.x + view.left, y: p.y + view.top };
     };
-    const { left: x, top: y, width: w, height: h } = block;
+    const { left: x, top: y, width: w, height: h } = targetBounds(block);
     const corners = [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)];
     const current = Math.hypot(corners[0].x - corners[1].x, corners[0].y - corners[1].y) / w;
     const visible =

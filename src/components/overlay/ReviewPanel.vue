@@ -327,12 +327,12 @@ function showConflict() {
         {{ translateError(review.error) }}
       </p>
     </div>
+    <PracticeModal
+      v-if="practice"
+      :cell="cell"
+      :device="device"
+      @save="setSize"
+      @close="practice = false"
+    />
   </div>
-  <PracticeModal
-    v-if="practice"
-    :cell="cell"
-    :device="device"
-    @save="setSize"
-    @close="practice = false"
-  />
 </template>
