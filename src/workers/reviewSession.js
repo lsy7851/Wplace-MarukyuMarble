@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { checkDraft } from '@/utils/pixelInspection.js';
 import { sampleBoard } from '@/composables/rendering/usePixelProgress.js';
 import { logicalPixels } from '@/utils/workArea.js';
 import { targetGrid, boardName, keys, WRONG, MISSING, CONFLICT } from '@/workers/reviewPixels.js';
@@ -14,7 +15,7 @@ function summary(g) {
     for (let i = 0; i < g.flags.length; i++) {
       const a = old[i],
         b = g.flags[i];
-      if (!(a & 63) || (a & 63) !== (b & 63)) continue;
+      if (a === 255 || b === 255 || !(a & 63) || (a & 63) !== (b & 63)) continue;
       comparable++;
       if (a === b && (!g.beforeColors || g.beforeColors[i] === g.seen[i])) continue;
       changed++;
@@ -36,7 +37,7 @@ export function createReviewSession() {
       for (let i = 0; i < flags.length; i++) {
         const old = g.previous[i],
           v = g.flags[i];
-        if (old && old < 64 && (v & 63) === old && v >= 64) flags[i] = WRONG | old;
+        if (old && old < 64 && v !== 255 && (v & 63) === old && v >= 64) flags[i] = WRONG | old;
       }
       filtered.set(name, { ...g, flags });
     }
@@ -140,6 +141,8 @@ export function createReviewSession() {
         }
         return { ...rows, comparison };
       }
+      case 'draft':
+        return checkDraft(grids, msg.tiles, msg.known);
       case 'screen':
         return screenTargets(visible(msg.kind), msg.block, msg.kind, msg.color);
       case 'detail':

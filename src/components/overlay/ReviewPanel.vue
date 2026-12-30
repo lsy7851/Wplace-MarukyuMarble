@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { useReviewStore } from '@/stores/reviewStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
+import PixelInspection from '@/components/overlay/PixelInspection.vue';
 import PracticeModal from '@/components/modals/PracticeModal.vue';
 import { usePaintingGuide } from '@/composables/ui/usePaintingGuide.js';
 import { pixelAt } from '@/workers/reviewGroups.js';
@@ -94,6 +95,7 @@ function showConflict() {
         >{{ t('{n} conflicts', { n: number(review.conflicts) }) }}</BaseButton
       >
     </div>
+    <PixelInspection />
     <label v-if="review.conflicts || store.referenceId" class="grid gap-1"
       >{{ t('Resolve overlaps using') }}
       <select

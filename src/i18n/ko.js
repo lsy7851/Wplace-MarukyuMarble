@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // English source messages are the stable keys. Keep named placeholders intact.
 export default {
+  "Outside the selection": "작업 범위 밖",
+  "Wrong color": "색상 불일치",
+  "Already correct": "이미 맞은 칸",
+  "Target conflict": "목표색 충돌",
+  "Unobserved": "미확인",
+  "Eyedropper and draft check": "스포이드와 초안 검사",
+  "Pixel eyedropper": "픽셀 스포이드",
+  "Select a pixel in Wplace to compare the original map and template colors.": "Wplace에서 픽셀을 선택하면 원래 지도와 도안의 색상을 비교할 수 있습니다.",
+  "Seen {time}": "관측 {time}",
+  "Map": "지도",
+  "Check current draft": "현재 초안 검사",
+  "Only readable opaque drafts are checked. Erasing is not visible. Recheck after changes.": "읽을 수 있는 불투명한 초안만 검사합니다. 지운 칸은 확인할 수 없습니다. 수정 후 다시 검사하세요.",
+  "Checked {n} pixels at {time}": "{time} 기준 {n}칸 검사",
+  "Some layers or pixels could not be read.": "읽을 수 없는 레이어나 픽셀이 있습니다.",
+  "No readable draft canvas. No check was performed.": "읽을 수 있는 초안이 없어 검사하지 못했습니다.",
   "Hide finished colors": "완료색 숨기기",
   "Hide known locked colors": "잠금이 확인된 색 숨기기",
   "Follow the selected Wplace color": "Wplace 선택색 따라가기",

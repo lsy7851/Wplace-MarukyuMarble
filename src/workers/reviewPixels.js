@@ -114,8 +114,10 @@ export function targetGrid(parts, priority) {
             stats.painted++;
             info.painted++;
           }
-          if (!index) unsupported++;
-          else if (flags) {
+          if (!index) {
+            unsupported++;
+            if (flags) flags[i] = 255;
+          } else if (flags) {
             flags[i] = index | kind;
             seen[i] =
               kind === MISSING ? 0 : kind === WRONG ? (colors.get(rgb(actual, j)) ?? 255) : index;

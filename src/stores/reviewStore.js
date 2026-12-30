@@ -398,6 +398,12 @@ export const useReviewStore = defineStore('review', () => {
     remove,
     screen,
     screenAt: (block, kind, color) => runner.request({ type: 'screen', block, kind, color }),
+    checkDraft: (tiles) =>
+      runner.request({
+        type: 'draft',
+        tiles,
+        known: tiles.map((row) => row.name).filter((name) => index.has(name)),
+      }),
     inspect: (x, y) => runner.request({ type: 'inspect', x, y }),
   };
 });
