@@ -47,6 +47,7 @@ export const useTemplateStore = defineStore('template', () => {
     return (single ? [single] : templates.value.filter((t) => t.enabled)).map(workAreaView);
   });
   function solo(id = '') {
+    if (id && templates.value.find((t) => t.id === id)?.options?.unplaced) return;
     soloId.value = id;
     libraryChanged();
   }
@@ -170,6 +171,11 @@ export const useTemplateStore = defineStore('template', () => {
   }
 
   async function setTemplatesEnabled(ids, enabled) {
+    if (enabled) {
+      const deferred = new Set(templates.value.filter((t) => t.options?.unplaced).map((t) => t.id));
+      ids = ids.filter((id) => !deferred.has(id));
+      if (!ids.length) return;
+    }
     const changes = { enabled, updatedAt: new Date().toISOString() };
     await db.updateTemplates(ids.map((id) => ({ id, changes })));
     for (const template of templates.value) {

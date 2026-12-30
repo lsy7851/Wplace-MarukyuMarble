@@ -9,6 +9,9 @@
  * Modified work Copyright (c) Seris0
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
+import ShareImagesModal from '@/components/modals/ShareImagesModal.vue';
+import BatchImagesModal from '@/components/modals/BatchImagesModal.vue';
+import { embeddedHint, nameHint } from '@/utils/sharePng.js';
 import TemplateOptionsModal from '@/components/modals/TemplateOptionsModal.vue';
 import { browseLibrary } from '@/utils/libraryOptions.js';
 import PlacementModal from '@/components/modals/PlacementModal.vue';
@@ -56,8 +59,15 @@ const creating = ref(false);
 const progress = ref(0);
 const showManageModal = ref(false);
 const areaTemplate = ref(null);
-const placement = ref(null);
-const options = ref(null);
+const placement = ref(null),
+  batch = shallowRef(null);
+const hints = ref(null);
+function useHint(hint) {
+  const [tileX, tileY, pixelX, pixelY] = hint.coords;
+  coordinateStore.setInputCoords({ tileX, tileY, pixelX, pixelY });
+}
+const options = ref(null),
+  sharing = shallowRef(null);
 const query = ref(''),
   folder = ref(''),
   order = ref('manual');
@@ -68,7 +78,13 @@ const handleUploadClick = () => {
 };
 
 const handleFileChange = (event) => {
-  const file = event.target.files?.[0];
+  const files = Array.from(event.target.files ?? []);
+  if (!creating.value && (files.length > 1 || /\.zip$/i.test(files[0]?.name))) {
+    cancelFile();
+    batch.value = files;
+    return;
+  }
+  const file = files[0];
   if (file && !creating.value) selectedFile.value = file;
 };
 
@@ -76,6 +92,7 @@ const handleFileChange = (event) => {
 watch(
   selectedFile,
   async (file, _, onCleanup) => {
+    hints.value = null;
     colorReport.value = null;
     colorMode.value = 'nearest';
     if (!file) return;
@@ -83,6 +100,13 @@ watch(
     const { signal } = controller;
     onCleanup(() => controller.abort());
     try {
+      const internal = await embeddedHint(file);
+      if (signal.aborted) return;
+      const external = nameHint(file.name);
+      if (internal || external) {
+        hints.value = { internal, external };
+        useHint(internal ?? external);
+      }
       const report = await inspectTemplateColors(file, { signal });
       if (!signal.aborted) colorReport.value = report;
     } catch (error) {
@@ -124,7 +148,11 @@ const handleCreate = async () => {
         progress.value = value;
       },
     });
-    const displayName = file.name.replace(/\.[^/.]+$/, '') || file.name;
+    const displayName =
+      hints.value?.internal?.name ||
+      hints.value?.external?.name ||
+      file.name.replace(/\.[^/.]+$/, '') ||
+      file.name;
     await templateStore.loadTemplates();
     const duplicate = templateStore.templates.find(
       (t) => t.displayName === displayName && t.pixelCount === metadata.pixelCount
@@ -195,6 +223,7 @@ watch(folders, (items) => {
   if (!items.includes(folder.value)) folder.value = '';
 });
 function describe(template) {
+  if (template.options?.unplaced) return t('Place later');
   const summary = summaries.value?.get(template.id);
   if (!summary) return `${template.imageWidth} × ${template.imageHeight} px`;
   if (['wrong', 'remaining', 'unknown'].includes(order.value))
@@ -237,6 +266,10 @@ function setAll(value) {
 }
 
 function visit(template) {
+  if (template?.options?.unplaced) {
+    placement.value = template;
+    return;
+  }
   run(async () => {
     if (template) {
       await flyToTemplate(template);
@@ -261,9 +294,10 @@ const handleColorConverter = () => {
       id="bm-input-file-template"
       ref="fileInputRef"
       type="file"
+      multiple
       :disabled="creating"
       class="hidden"
-      accept="image/png, image/jpeg, image/webp, image/bmp, image/gif"
+      accept=".zip,image/png, image/jpeg, image/webp, image/bmp, image/gif"
       @change="handleFileChange"
     />
     <div
@@ -289,6 +323,33 @@ const handleColorConverter = () => {
         :disabled="creating"
         @convert="handleColorConverter"
       />
+      <div v-if="hints" class="grid gap-1 text-mm-caption">
+        <p>{{ t('Check the shared position before saving.') }}</p>
+        <BaseButton
+          v-if="hints.internal"
+          compact
+          variant="secondary"
+          @click="useHint(hints.internal)"
+          >{{ t('Embedded') }} · {{ hints.internal.coords.join(',') }}</BaseButton
+        >
+        <BaseButton
+          v-if="hints.external"
+          compact
+          variant="secondary"
+          @click="useHint(hints.external)"
+          >{{ t('File name') }} · {{ hints.external.coords.join(',') }}</BaseButton
+        >
+        <p
+          v-if="
+            hints.external &&
+            hints.internal &&
+            hints.internal.coords.join() !== hints.external.coords.join()
+          "
+          class="text-mm-danger"
+        >
+          {{ t('Positions disagree. Check which one to use.') }}
+        </p>
+      </div>
       <CoordinatesInput />
       <div class="grid grid-cols-2 gap-2">
         <BaseButton variant="secondary" :disabled="creating" @click="cancelFile">{{
@@ -313,6 +374,7 @@ const handleColorConverter = () => {
           <MarbleIcon name="library" /> {{ t('Import JSON') }}
         </BaseButton>
       </div>
+      <p class="mm-caption">{{ t('Select multiple images or a ZIP to add a batch.') }}</p>
       <details v-if="total" id="mm-browse" class="text-mm-caption">
         <summary class="cursor-pointer text-mm-label">
           {{ t('Search and sort') }} · {{ visible.length }} / {{ total }}
@@ -337,6 +399,14 @@ const handleColorConverter = () => {
             <option value="remaining">{{ t('Most remaining') }}</option>
             <option value="unknown">{{ t('Most unseen') }}</option>
           </select>
+          <BaseButton
+            compact
+            variant="secondary"
+            :disabled="!visible.length"
+            class="col-span-2"
+            @click="sharing = visible"
+            >{{ t('Share matching images') }} · {{ visible.length }}</BaseButton
+          >
           <BaseButton
             v-if="previous"
             compact
@@ -395,7 +465,7 @@ const handleColorConverter = () => {
             :model-value="
               templateStore.soloId ? template.id === templateStore.soloId : template.enabled
             "
-            :disabled="busy || !!templateStore.soloId"
+            :disabled="busy || !!templateStore.soloId || !!template.options?.unplaced"
             @update:model-value="run(() => templateStore.updateTemplateState(template.id, $event))"
           >
             <span class="flex min-w-0 items-center gap-2">
@@ -457,10 +527,14 @@ const handleColorConverter = () => {
             variant="quiet"
             compact
             :disabled="busy"
-            :aria-label="t('Go to {name}', { name: template.displayName })"
+            :aria-label="
+              t(template.options?.unplaced ? 'Position {name}' : 'Go to {name}', {
+                name: template.displayName,
+              })
+            "
             @click="visit(template)"
           >
-            <MarbleIcon name="location" /> {{ t('Go') }}
+            <MarbleIcon name="location" /> {{ t(template.options?.unplaced ? 'Place' : 'Go') }}
           </BaseButton>
         </div>
       </div>
@@ -499,8 +573,23 @@ const handleColorConverter = () => {
       </div>
     </template>
 
+    <ShareImagesModal v-if="sharing" :templates="sharing" @close="sharing = null" />
+    <BatchImagesModal
+      v-if="batch"
+      :files="batch"
+      @close="batch = null"
+      @saved="
+        batch = null;
+        query = '';
+        folder = '';
+      "
+    />
     <TemplateSyncModal v-model="showSync" />
     <TemplateOptionsModal
+      @share="
+        sharing = [options];
+        options = null;
+      "
       v-if="options"
       :template="options"
       @position="

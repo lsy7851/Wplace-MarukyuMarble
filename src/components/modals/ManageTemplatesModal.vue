@@ -188,7 +188,7 @@ function formatPixelCount(template) {
               >{{ formatPixelCount(template) }}
             </p>
             <p class="mt-1 text-xs font-medium text-mm-info mm-landscape:mt-0">
-              {{ formatCoords(template.coords) }}
+              {{ template.options?.unplaced ? t('Place later') : formatCoords(template.coords) }}
             </p>
           </div>
         </div>
@@ -206,7 +206,7 @@ function formatPixelCount(template) {
           <BaseButton
             variant="secondary"
             :title="t('Fly to template coordinates')"
-            :disabled="busy"
+            :disabled="busy || template.options?.unplaced"
             @click="visit(template)"
           >
             <MarbleIcon name="location" />
@@ -224,7 +224,7 @@ function formatPixelCount(template) {
             variant="secondary"
             :active="template.enabled"
             class="min-w-20 text-sm"
-            :disabled="busy"
+            :disabled="busy || template.options?.unplaced"
             @click="run(() => templateStore.updateTemplateState(template.id, !template.enabled))"
           >
             {{ t(template.enabled ? 'Enabled' : 'Disabled') }}

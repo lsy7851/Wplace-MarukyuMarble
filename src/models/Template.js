@@ -33,6 +33,7 @@ export class Template {
     this.optimizedTiles = config.optimizedTiles === true;
     this.workArea = config.workArea ?? null;
     this.options = libraryOptions(config.options);
+    if(this.options?.unplaced)this.enabled=false;
     this.pixelCount = config.pixelCount || 0;    // Total pixels
     this.validPixelCount = config.validPixelCount || 0;    // Non-transparent
     this.transparentPixelCount = config.transparentPixelCount || 0;

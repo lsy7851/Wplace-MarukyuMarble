@@ -32,6 +32,7 @@ export function libraryOptions(input) {
     invalid();
   const unique = [...new Set(tags.map((s) => s.trim()).filter(Boolean))];
   const result = {
+    ...(input.unplaced === true && { unplaced: true }),
     ...(folder && { folder }),
     ...(unique.length && { tags: unique }),
     ...(opacity !== 100 && { opacity }),

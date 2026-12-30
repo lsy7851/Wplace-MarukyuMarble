@@ -6,7 +6,7 @@ import { useTemplateStore } from '@/stores/templateStore.js';
 import BaseModal from '@/components/modals/BaseModal.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 const props = defineProps({ template: { type: Object, required: true } });
-const emit = defineEmits(['close', 'position']);
+const emit = defineEmits(['close', 'position', 'share']);
 const store = useTemplateStore();
 const item = props.template;
 const position = ref(store.templates.findIndex((t) => t.id === item.id) + 1);
@@ -69,7 +69,10 @@ function solo() {
         <BaseButton compact variant="secondary" @click="emit('position')">{{
           t('Position')
         }}</BaseButton>
-        <BaseButton compact variant="secondary" @click="solo">{{
+        <BaseButton compact variant="secondary" @click="emit('share')">{{
+          t('Share images')
+        }}</BaseButton>
+        <BaseButton v-if="!item.options?.unplaced" compact variant="secondary" @click="solo">{{
           t(store.soloId === item.id ? 'Restore selection' : 'Show only this template')
         }}</BaseButton>
       </div>

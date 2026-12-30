@@ -62,7 +62,9 @@ export async function moveEntry(source, coords, load) {
   const template = new Template({
     ...JSON.parse(JSON.stringify(source.toJSON())),
     id: crypto.randomUUID(),
-    previousCoords: [...source.coords],
+    previousCoords: source.options?.unplaced ? null : [...source.coords],
+    enabled: source.options?.unplaced || source.enabled,
+    options: { ...source.options, unplaced: false },
     coords: [...coords],
     updatedAt: new Date().toISOString(),
   });

@@ -15,9 +15,17 @@ const root = inject('overlayRoot');
 const store = useTemplateStore(),
   selected = useCoordinateStore();
 const source = props.template;
-const coords = ref([...source.coords]);
+const coords = ref(
+  source.options?.unplaced
+    ? selected.hasCoords
+      ? [selected.tileX, selected.tileY, selected.pixelX, selected.pixelY]
+      : ['', '', '', '']
+    : [...source.coords]
+);
 const valid = computed(() => validPlacement(source, coords.value));
-const changed = computed(() => source.coords.some((n, i) => coords.value[i] !== n));
+const changed = computed(
+  () => source.options?.unplaced || source.coords.some((n, i) => coords.value[i] !== n)
+);
 const busy = ref(false),
   error = ref(''),
   drag = ref(false);
@@ -177,9 +185,13 @@ async function save() {
           @click="update(source.previousCoords)"
           >{{ t('Previous position') }}</BaseButton
         >
-        <BaseButton v-if="changed" compact variant="quiet" @click="update(source.coords)">{{
-          t('Reset')
-        }}</BaseButton>
+        <BaseButton
+          v-if="changed && !source.options?.unplaced"
+          compact
+          variant="quiet"
+          @click="update(source.coords)"
+          >{{ t('Reset') }}</BaseButton
+        >
       </div>
       <p v-if="drag">{{ t('Drag outside this dialog to shift the preview. Save to apply.') }}</p>
       <p v-if="!valid || error" class="text-mm-danger" role="alert">
