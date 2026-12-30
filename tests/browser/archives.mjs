@@ -35,8 +35,8 @@ test('a Blue Marble file round trips through the actual browser download with it
   const file = await downloadFile(page, page.getByTitle('Export this template as JSON'));
   assert.equal(file.name, '바다.json');
   const archive = JSON.parse(file.buffer.toString());
-  assert.equal(archive.whoami, 'BlueMarble');
-  assert.equal(archive.schemaVersion, '1.0.0');
+  assert.equal(archive.whoami, 'MarukyuMarble');
+  assert.ok(!Object.hasOwn(archive, 'schemaVersion'));
   assert.equal(archive.formatVersion, 2);
   assert.equal(archive.templateCount, 1);
   assert.equal(archive.totalPixels, 2);
@@ -45,7 +45,7 @@ test('a Blue Marble file round trips through the actual browser download with it
     assert.deepEqual(entry[key], value, key);
   assert.deepEqual(entry.coords.split(', ').map(Number), [3, 4, 999, 0]);
   assert.deepEqual([entry.imageWidth, entry.imageHeight], [2, 1]);
-  assert.match(entry.thumbnail, /^data:image\/png;base64,/);
+  assert.ok(!Object.hasOwn(entry, 'thumbnail'));
   page.once('dialog', (d) => d.accept());
   await page.getByTitle('Delete this template').click();
   await page.getByRole('dialog', { name: 'Manage Templates' }).waitFor({ state: 'hidden' });

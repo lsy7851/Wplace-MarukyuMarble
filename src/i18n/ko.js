@@ -211,6 +211,8 @@ export default {
   'Change image': '이미지 변경',
   'Upload Template': '도안 업로드',
   'Add image': '이미지 추가',
+  'JSON format': 'JSON 형식',
+  'Skirk Marble (full image)': 'Skirk Marble (전체 도안)',
   'Import JSON': 'JSON 가져오기',
   Templates: '도안',
   'All on': '모두 켜기',
@@ -540,6 +542,7 @@ export default {
     '이미지 타일의 크기가 도안과 일치하지 않습니다.',
   'Image tiles do not match the template pixel count':
     '이미지 타일의 픽셀 수가 도안과 일치하지 않습니다.',
+  'Invalid indexed template tile.': '도안 타일의 색상표 또는 압축 데이터가 올바르지 않습니다.',
   'Invalid PNG size': 'PNG 크기가 올바르지 않습니다.',
   'Invalid RGB color': 'RGB 색상이 올바르지 않습니다.',
   'Invalid color list': '색상 목록이 올바르지 않습니다.',

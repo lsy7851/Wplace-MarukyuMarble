@@ -27,6 +27,8 @@ export class Template {
     this.imageWidth = config.imageWidth;
     this.imageHeight = config.imageHeight;
     this.thumbnail = config.thumbnail || null;
+    // Local hint only. The Blob type always controls decoding.
+    this.optimizedTiles = config.optimizedTiles === true;
     this.workArea = config.workArea ?? null;
     this.pixelCount = config.pixelCount || 0;    // Total pixels
     this.validPixelCount = config.validPixelCount || 0;    // Non-transparent
@@ -64,6 +66,7 @@ export class Template {
       imageWidth: this.imageWidth,
       imageHeight: this.imageHeight,
       thumbnail: this.thumbnail,
+      optimizedTiles: this.optimizedTiles,
       workArea: this.workArea,
       pixelCount: this.pixelCount,
       validPixelCount: this.validPixelCount,

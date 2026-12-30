@@ -47,7 +47,7 @@ export function fixture({ width, height, pattern }, seed = 1) {
         const dy = y - height / 2;
         const r = Math.hypot(dx, dy);
         const band = Math.floor((r + Math.sin(x / 8) * 5) / 11);
-        let k = 1 + (band * 7 + Math.floor(y / 37) + seed) % (table.length - 1);
+        let k = 1 + ((band * 7 + Math.floor(y / 37) + seed) % (table.length - 1));
         if (r > 0.47 * Math.min(width, height)) k = 0;
         else if (random() % 103 === 0) k = random() % table.length;
         packed[i] = table[k];

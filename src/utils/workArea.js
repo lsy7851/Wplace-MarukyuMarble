@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Template } from '@/models/Template.js';
+import { mergePalette } from '@/workers/templatePixels.js';
+import { decodeIndexed, indexedStats, INDEXED_TILE } from '@/utils/indexedTile.js';
+import { expandDots } from '@/workers/templateDots.js';
 
 const SIZE = Template.TILE_SIZE;
 const STEP = Template.SHREAD_SIZE;
@@ -28,7 +31,7 @@ export function selectionBetween(a, b) {
 }
 
 // An area is local to the original image. Derive its map position only at
-// display time. The stored origin and original PNG keys never change.
+// display time. The stored origin and original tile keys never change.
 export function workAreaView(template) {
   const area = template.workArea;
   if (template.original || !area?.enabled || !validArea(template, area)) return template;
@@ -72,7 +75,12 @@ export function renderChunk(template, key) {
   };
 }
 
-export function decodeChunk(blob, crop) {
+export async function decodeChunk(blob, crop) {
+  if (blob.type === INDEXED_TILE) {
+    const tile = await decodeIndexed(blob);
+    const [x, y, width, height] = crop ?? [0, 0, tile.width, tile.height];
+    return createImageBitmap(expandDots(tile, { x, y, width, height }));
+  }
   return crop ? createImageBitmap(blob, ...crop.map((n) => n * STEP)) : createImageBitmap(blob);
 }
 
@@ -95,6 +103,12 @@ export async function measureArea(template, rect, load) {
       if (!part) continue;
       const blob = await load(key);
       if (!blob) throw new Error('A template tile is missing. Reload the page and try again.');
+      if (blob.type === INDEXED_TILE) {
+        const tile = await decodeIndexed(blob);
+        const [x, y, width, height] = part.crop ?? [0, 0, tile.width, tile.height];
+        mergePalette(area.colorPalette, indexedStats(tile, { x, y, width, height }).colors);
+        continue;
+      }
       const bitmap = await decodeChunk(blob, part.crop);
       try {
         canvas.width = bitmap.width / STEP;

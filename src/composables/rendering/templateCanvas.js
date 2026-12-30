@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { attachCanvas, detachCanvas } from '@/composables/rendering/canvasSource.js';
-import { renderChunk } from '@/utils/workArea.js';
+import { decodeChunk, renderChunk } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
@@ -90,7 +90,7 @@ async function paintTile(db, entry, current) {
     const blob = await readChunk(db, entry.tile, chunk);
     if (!current()) return;
     if (!blob) throw new Error('Missing template chunk');
-    const bitmap = await createImageBitmap(blob);
+    const bitmap = await decodeChunk(blob);
     try {
       if (!current()) return;
       if (!entry.canvas) {

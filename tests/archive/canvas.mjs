@@ -5,7 +5,8 @@ import { createCanvas, ImageData, loadImage } from '@napi-rs/canvas';
 
 function canvas(width, height) {
   const element = createCanvas(width, height);
-  element.convertToBlob = async () => new Blob([await element.encode('png')], { type: 'image/png' });
+  element.convertToBlob = async () =>
+    new Blob([await element.encode('png')], { type: 'image/png' });
   return element;
 }
 

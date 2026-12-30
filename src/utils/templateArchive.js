@@ -9,6 +9,16 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 
+import {
+  decodeIndexed,
+  densePixels,
+  indexedHeader,
+  indexedStats,
+  indexTile,
+  INDEXED_TILE,
+} from '@/utils/indexedTile.js';
+import { compactPng, pngCenters, readDots, toPng } from '@/utils/tilePng.js';
+import { mergePalette } from '@/workers/templatePixels.js';
 import { validArea } from '@/utils/workArea.js';
 import { Template } from '@/models/Template.js';
 import { version } from '@@/package.json';
@@ -54,19 +64,37 @@ function colors(values = []) {
   });
 }
 
-function decodeTile(key, value) {
-  const [tx, ty, px, py] = parseCoords(key);
-  const base64 = value.replace(/^data:image\/png;base64,/i, '');
+const INDEXED_PREFIX = 'i8:';
+
+function decodeBytes(base64) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(base64);
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  // Read the PNG dimensions before decoding. Each chunk must fit its map tile.
-  const view = new DataView(bytes.buffer);
-  if (bytes.length < 24 || view.getUint32(0) !== 0x89504e47 || view.getUint32(12) !== 0x49484452) {
+  return bytes;
+}
+
+function pngHeader(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < 24 || view.getUint32(0) !== 0x89504e47 || view.getUint32(12) !== 0x49484452)
     throw new Error('Expected a PNG tile');
-  }
-  const width = view.getUint32(16) / step;
-  const height = view.getUint32(20) / step;
+  return { width: view.getUint32(16) / step, height: view.getUint32(20) / step };
+}
+
+function decodeTile(key, value, format) {
+  const [tx, ty, px, py] = parseCoords(key);
+  if (typeof value !== 'string') throw new Error('Expected a PNG tile');
+  const indexed = value.startsWith(INDEXED_PREFIX);
+  const base64 = indexed
+    ? value.slice(INDEXED_PREFIX.length)
+    : value.replace(/^data:image\/png;base64,/i, '');
+  if (
+    indexed &&
+    (format !== FORMAT_VERSION || base64.length > 4 * Math.ceil((7 + 256 * 4 + size * size) / 3))
+  )
+    throw new Error('Invalid indexed template tile.');
+  const bytes = decodeBytes(base64);
+  const { width, height } = indexed ? indexedHeader(bytes) : pngHeader(bytes);
   if (
     ![width, height].every(Number.isInteger) ||
     width <= 0 ||
@@ -82,8 +110,17 @@ function decodeTile(key, value) {
     y: ty * size + py,
     width,
     height,
-    blob: new Blob([bytes], { type: 'image/png' }),
+    blob: new Blob([bytes], { type: indexed ? INDEXED_TILE : 'image/png' }),
   };
+}
+
+// A sync copy and a local backup can legitimately use different encodings.
+// Only compare logical pixels if no additional marks or guide cells are lost.
+export async function comparablePixels(key, value) {
+  const { blob } = decodeTile(key, value, FORMAT_VERSION);
+  if (blob.type === INDEXED_TILE) return densePixels(await decodeIndexed(blob));
+  const pixels = await readDots(blob);
+  return pixels && indexTile(pixels) ? pixels : undefined;
 }
 
 // The outer bounds alone cannot detect a missing middle tile or a partial row.
@@ -104,67 +141,97 @@ function validateTiles(chunks, coords, width, height) {
   return tiles;
 }
 
-// Scan only the center of each 3×3 dot. Rebuild previews from decoded pixels
-// instead of displaying a URL supplied by an imported file.
-async function scanTile(tile, palette, preview, scale, left, top, area) {
-  const { width, height } = tile;
-  const bitmap = await createImageBitmap(tile.blob);
-  try {
-    if (bitmap.width !== width * step || bitmap.height !== height * step)
-      throw new Error('Invalid PNG size');
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(bitmap, 0, 0);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const dense = ctx.createImageData(width, height);
-    let count = 0;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = ((y * step + 1) * bitmap.width + x * step + 1) * 4;
-        if (pixels[i + 3] < 64) continue;
-        const key = `${pixels[i]},${pixels[i + 1]},${pixels[i + 2]}`;
-        if (key === '222,250,206') continue;
-        palette[key] = (palette[key] || 0) + 1;
-        if (area) {
-          const px = tile.x - left + x;
-          const py = tile.y - top + y;
-          if (
-            px >= area.x &&
-            py >= area.y &&
-            px < area.x + area.width &&
-            py < area.y + area.height
-          ) {
-            area.colorPalette[key] = (area.colorPalette[key] ?? 0) + 1;
-          }
-        }
-        count++;
-        const j = (y * width + x) * 4;
-        for (let c = 0; c < 4; c++) dense.data[j + c] = pixels[i + c];
-      }
+// Only the thumbnail and palette see these sampled pixels. Leave every
+// original PNG byte in storage, including noncentral and guide cells.
+function pngStats({ width, height, data }, area) {
+  const colors = new Map();
+  const left = area?.x ?? 0;
+  const top = area?.y ?? 0;
+  const right = left + (area?.width ?? width);
+  const bottom = top + (area?.height ?? height);
+  let validPixelCount = 0;
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
+      const i = (y * width + x) * 4;
+      const rgb = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      if (data[i + 3] < 64 || rgb === 0xdeface) continue;
+      colors.set(rgb, (colors.get(rgb) ?? 0) + 1);
+      validPixelCount++;
     }
-    ctx.putImageData(dense, 0, 0);
-    preview.drawImage(
-      canvas,
-      0,
-      0,
-      width,
-      height,
-      (tile.x - left) * scale,
-      (tile.y - top) * scale,
-      width * scale,
-      height * scale
-    );
-    return count;
-  } finally {
-    bitmap.close();
   }
+  return { validPixelCount, colors };
 }
 
-async function decodeTemplate(key, record, format) {
+// Sample at most 128² pixel centers in global image coordinates so a tile
+// boundary never leaves a seam. Indexed tiles need no full-size RGBA copy.
+function previewBuilder(width, height) {
+  const scale = Math.min(1, 128 / Math.max(width, height));
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  const image = new ImageData(w, h);
+  const pixels = new Uint32Array(image.data.buffer);
+  const columns = Array.from({ length: w }, (_, i) => Math.floor(((i + 0.5) * width) / w));
+  const rows = Array.from({ length: h }, (_, i) => Math.floor(((i + 0.5) * height) / h));
+
+  function draw(tile, dx, dy) {
+    const { data, indices } = tile;
+    const source = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+    for (let y = 0; y < h; y++) {
+      const py = rows[y] - dy;
+      if (py < 0 || py >= tile.height) continue;
+      for (let x = 0; x < w; x++) {
+        const px = columns[x] - dx;
+        if (px < 0 || px >= tile.width) continue;
+        const cell = py * tile.width + px;
+        const index = indices ? indices[cell] : cell;
+        const i = index * 4;
+        if (data[i + 3] < 64 || (data[i] === 222 && data[i + 1] === 250 && data[i + 2] === 206))
+          continue;
+        pixels[y * w + x] = source[index];
+      }
+    }
+  }
+
+  function url() {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').putImageData(image, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
+  return { draw, url };
+}
+
+async function scanTile(tile, palette, preview, left, top, area) {
+  const { blob, width, height } = tile;
+  const indexed = blob.type === INDEXED_TILE;
+  const image = indexed ? await decodeIndexed(blob) : await pngCenters(blob, width, height);
+  const count = indexed ? indexedStats : pngStats;
+  const dx = tile.x - left;
+  const dy = tile.y - top;
+  const stats = count(image);
+  mergePalette(palette, stats.colors);
+  if (area) {
+    const x = Math.max(0, area.x - dx);
+    const y = Math.max(0, area.y - dy);
+    const w = Math.min(width, area.x + area.width - dx) - x;
+    const h = Math.min(height, area.y + area.height - dy) - y;
+    if (w > 0 && h > 0) {
+      mergePalette(area.colorPalette, count(image, { x, y, width: w, height: h }).colors);
+    }
+  }
+  preview.draw(image, dx, dy);
+  return stats.validPixelCount;
+}
+
+async function decodeTemplate(key, record, format, optimizedTiles) {
   const [order, authorID = '!'] = key.trim().split(/\s+/);
   const sortID = Number(order);
   const displayName = String(record.name || record.displayName || 'Template ' + order);
-  const chunks = Object.entries(record.tiles || {}).map(([key, value]) => decodeTile(key, value));
+  const chunks = Object.entries(record.tiles || {}).map(([key, value]) =>
+    decodeTile(key, value, format)
+  );
   if (!chunks.length) throw new Error('No image tiles');
   const left = Math.min(...chunks.map((tile) => tile.x));
   const top = Math.min(...chunks.map((tile) => tile.y));
@@ -202,20 +269,16 @@ async function decodeTemplate(key, record, format) {
       throw new Error('Invalid template work area.');
     workArea = { ...areaFields(record.workArea), colorPalette: {} };
   }
-  const thumbnail = document.createElement('canvas');
-  const scale = Math.min(1, 128 / Math.max(imageWidth, imageHeight));
-  thumbnail.width = Math.max(1, Math.round(imageWidth * scale));
-  thumbnail.height = Math.max(1, Math.round(imageHeight * scale));
-  const preview = thumbnail.getContext('2d');
-  preview.imageSmoothingEnabled = false;
+  const preview = previewBuilder(imageWidth, imageHeight);
   const colorPalette = {};
   let painted = 0;
   for (const tile of chunks)
-    painted += await scanTile(tile, colorPalette, preview, scale, left, top, workArea);
+    painted += await scanTile(tile, colorPalette, preview, left, top, workArea);
   if (workArea && !Object.keys(workArea.colorPalette).length) {
     throw new Error('This area contains no paintable pixels.');
   }
   const validPixelCount =
+    chunks.some(({ blob }) => blob.type !== INDEXED_TILE) &&
     Number.isSafeInteger(record.validPixelCount) &&
     record.validPixelCount >= painted &&
     record.validPixelCount <= pixelCount
@@ -223,6 +286,7 @@ async function decodeTemplate(key, record, format) {
       : painted;
   const template = new Template({
     id: crypto.randomUUID(),
+    optimizedTiles,
     sortID,
     authorID,
     displayName,
@@ -238,7 +302,7 @@ async function decodeTemplate(key, record, format) {
     pixelCount,
     validPixelCount,
     transparentPixelCount: Math.max(0, pixelCount - validPixelCount),
-    thumbnail: thumbnail.toDataURL('image/png'),
+    thumbnail: preview.url(),
   });
   return { template, tiles };
 }
@@ -253,9 +317,10 @@ export async function decodeArchive(data) {
     throw new Error('No template library in this file');
   }
   const entries = [];
+  const optimized = name === 'MarukyuMarble' && format === FORMAT_VERSION;
   for (const [key, record] of Object.entries(data.templates)) {
     try {
-      entries.push(await decodeTemplate(key, record, format));
+      entries.push(await decodeTemplate(key, record, format, optimized));
     } catch (error) {
       throw new Error(`Template "${record?.name || key}" could not be read. ${error.message}`);
     }
@@ -264,22 +329,25 @@ export async function decodeArchive(data) {
   return entries;
 }
 
-function encodeTile(blob) {
+async function encodeTile(blob) {
+  const prefix = blob.type === INDEXED_TILE ? INDEXED_PREFIX : '';
+  if (Uint8Array.prototype.toBase64)
+    return prefix + new Uint8Array(await blob.arrayBuffer()).toBase64();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onload = () => resolve(prefix + reader.result.split(',')[1]);
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
 }
 
-export async function encodeArchive(templates, db) {
+export async function encodeArchive(templates, db, { legacy = false, preservePng = false } = {}) {
   const now = new Date().toISOString();
   const archive = {
-    whoami: 'BlueMarble',
+    ...(legacy
+      ? { whoami: 'BlueMarble', schemaVersion: '1.0.0' }
+      : { whoami: 'MarukyuMarble', formatVersion: FORMAT_VERSION }),
     scriptVersion: version,
-    schemaVersion: '1.0.0',
-    formatVersion: FORMAT_VERSION,
     createdAt: now,
     lastModified: now,
     templateCount: templates.length,
@@ -293,7 +361,11 @@ export async function encodeArchive(templates, db) {
     for (const key of keys) {
       const blob = await db.loadTile(t.id, key);
       if (!blob) throw new Error('A tile is missing. Reload the page and try again.');
-      tiles[Template.getTileKey(...parseCoords(key))] = await encodeTile(blob);
+      let output = blob;
+      if (legacy) output = await toPng(blob);
+      else if (!preservePng && !t.optimizedTiles && blob.type !== INDEXED_TILE)
+        output = await compactPng(blob);
+      tiles[Template.getTileKey(...parseCoords(key))] = await encodeTile(output);
     }
     const author = t.authorID || '!';
     let order = Number.isSafeInteger(t.sortID) ? t.sortID : 0;
@@ -306,14 +378,14 @@ export async function encodeArchive(templates, db) {
       createdAt: t.createdAt,
       imageWidth: t.imageWidth,
       imageHeight: t.imageHeight,
-      thumbnail: t.thumbnail,
+      ...(legacy && { thumbnail: t.thumbnail }),
       pixelCount: t.pixelCount,
       validPixelCount: t.validPixelCount,
       transparentPixelCount: t.transparentPixelCount,
       enabled: t.enabled,
       disabledColors: [...t.disabledColors],
       enhancedColors: [...t.enhancedColors],
-      ...(t.workArea && { workArea: areaFields(t.workArea) }),
+      ...(!legacy && t.workArea && { workArea: areaFields(t.workArea) }),
       tiles,
     };
   }

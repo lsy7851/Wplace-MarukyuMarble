@@ -1,31 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Template } from '@/models/Template.js';
 import { filterDots } from '@/composables/rendering/templateFilter.js';
-import { compactDots, indexColors } from '@/workers/templateDots.js';
+import { readDots } from '@/utils/tilePng.js';
+import { indexColors } from '@/workers/templateDots.js';
 import { unpackTexture } from '@/workers/textureCache.js';
+import { decodeIndexed, densePixels, INDEXED_TILE } from '@/utils/indexedTile.js';
 
-async function decode(blob) {
-  const bitmap = await createImageBitmap(blob);
-  const { width, height } = bitmap;
-  const canvas = new OffscreenCanvas(width, height);
-  try {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(bitmap, 0, 0);
-    return compactDots(ctx.getImageData(0, 0, width, height));
-  } finally {
-    bitmap.close();
-    canvas.width = 0;
-  }
-}
-
-// The archive is unchanged. Prove that no subpixel would be lost on every
-// decode. Compose overlapping dots before minification, in library order.
+// The original PNG path checks noncentral pixels before minification.
+// A single indexed tile can go straight to the GPU without a 3× surface.
 async function prepare(chunks) {
   const size = Template.TILE_SIZE;
   const stack = chunks.length > 1 && new OffscreenCanvas(size, size);
   const merged = stack && stack.getContext('2d', { willReadFrequently: true });
   for (const { blob, coords, disabledColors } of chunks) {
-    const dots = await decode(blob);
+    const indexed = blob.type === INDEXED_TILE && (await decodeIndexed(blob));
+    if (indexed && !stack) return indexed;
+    const dots = indexed ? densePixels(indexed) : await readDots(blob);
     if (!dots) return;
     if (!stack) return dots;
     filterDots(dots, disabledColors, 1);
@@ -47,7 +37,7 @@ self.onmessage = async ({ data: chunks }) => {
     if (dots) {
       // Index after compositing, including alpha. More than 256 distinct
       // RGBA values keep the original image, without quantization.
-      const { width, height, data, indices } = cached ?? indexColors(dots, 0);
+      const { width, height, data, indices } = dots.indices ? dots : indexColors(dots, 0);
       const transfers = [data.buffer];
       if (indices) transfers.push(indices.buffer);
       let original;

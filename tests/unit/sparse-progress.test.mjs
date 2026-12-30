@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
+import { loadSource } from '../aliased.mjs';
 import { sampleBuffers } from '../../src/workers/sampleCache.js';
 
 const { outputFiles } = await build({
@@ -93,6 +94,8 @@ function worker() {
   runInNewContext(outputFiles[0].text, {
     self,
     ImageData,
+    Blob,
+    DecompressionStream,
     OffscreenCanvas,
     performance,
     createImageBitmap: async (blob) => blob,
@@ -117,6 +120,32 @@ function worker() {
     },
   };
 }
+
+test('native indexed samples match the PNG worker path on cold, warm and partial updates', async () => {
+  const { encodeIndexed } = await loadSource("export { encodeIndexed } from '@/utils/indexedTile.js';");
+  const width = 42;
+  const height = 35;
+  const png = chunk('old', 100, 10, width, height);
+  const blob = await encodeIndexed({
+    width, height, data: Uint8ClampedArray.from(black), indices: new Uint8Array(width * height),
+  });
+  for (const effects of [undefined, errors, { ...errors, shader: true }]) {
+    const a = worker();
+    const b = worker();
+    await a.viewport(['0,0']);
+    await b.viewport(['0,0']);
+    const tile = board();
+    for (const id of [1, 2, 3]) {
+      if (id === 3) paint(tile, 103, 13, red);
+      const data = { id, previous: id - 1, board: tile, effects };
+      const before = await a.measure({ ...data, chunks: [png] });
+      const after = await b.measure({ ...data, chunks: [{ ...png, blob }] });
+      assert.deepEqual(after, before);
+    }
+    const [sample] = (await b.take('0,0')).values();
+    assert.equal(sample.sample.image.indices.length, width * height);
+  }
+});
 
 test('moving a visible sample twice preserves exact single-dot and subtile repairs', async () => {
   const tile = board();

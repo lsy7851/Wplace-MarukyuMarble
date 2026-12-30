@@ -10,6 +10,8 @@
  */
 
 import { Template } from '@/models/Template.js';
+import { decodeIndexed, densePixels, INDEXED_TILE } from '@/utils/indexedTile.js';
+import { expandDots } from '@/workers/templateDots.js';
 import { crosshairEdges } from '@/composables/rendering/crosshairEdges.js';
 import { createShaderMask } from '@/workers/shaderMask.js';
 import { createOverlay } from '@/composables/rendering/overlayPatches.js';
@@ -40,6 +42,9 @@ export function sampleBoard(blob, prepare) {
 }
 
 export function sampleTemplate({ blob }, fullSize = false) {
+  if (blob.type === INDEXED_TILE) {
+    return decodeIndexed(blob).then(fullSize ? expandDots : densePixels);
+  }
   return samplePixels(blob, false, fullSize);
 }
 

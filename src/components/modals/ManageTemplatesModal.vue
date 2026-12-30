@@ -28,6 +28,7 @@ const status = useStatusStore();
 const { flyToTemplate } = useNavigation();
 const emit = defineEmits(['visit']);
 const { exportTemplate, exportToFile } = useImportExport();
+const legacy = ref(false);
 const editingTemplateId = ref(null);
 const editingTemplateName = ref('');
 const vSelect = { mounted: (input) => input.select() };
@@ -35,6 +36,7 @@ const busy = ref(false);
 const error = ref('');
 
 watch(open, () => {
+  legacy.value = false;
   editingTemplateId.value = null;
   error.value = '';
 });
@@ -197,7 +199,7 @@ function formatPixelCount(template) {
             variant="secondary"
             :title="t('Export this template as JSON')"
             :disabled="busy"
-            @click="run(() => exportTemplate(template))"
+            @click="run(() => exportTemplate(template, legacy))"
           >
             <MarbleIcon name="download" />
           </BaseButton>
@@ -232,6 +234,18 @@ function formatPixelCount(template) {
     </div>
     <template #footer>
       <div class="@container w-full">
+        <label class="mb-2 flex items-center justify-between gap-2 text-sm">
+          <span>{{ t('JSON format') }}</span>
+          <select
+            v-model="legacy"
+            class="mm-field w-auto! min-w-0 px-2"
+            :disabled="busy"
+            :aria-label="t('JSON format')"
+          >
+            <option :value="false">Marukyu Marble v2</option>
+            <option :value="true">{{ t('Skirk Marble (full image)') }}</option>
+          </select>
+        </label>
         <div
           class="grid grid-cols-2 gap-2 text-sm @min-[400px]:grid-cols-4 mm-landscape:gap-1 *:px-2! mm-landscape:*:py-1!"
         >
@@ -250,7 +264,7 @@ function formatPixelCount(template) {
           <BaseButton
             variant="primary"
             :disabled="busy || !templateStore.templates.length"
-            @click="run(() => exportToFile())"
+            @click="run(() => exportToFile({ legacy }))"
             >{{ t('Export All') }}</BaseButton
           >
           <BaseButton

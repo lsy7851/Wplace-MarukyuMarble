@@ -57,7 +57,9 @@ function expandRuns(runs, size, colors) {
   for (let i = 0; i < runs.length; ) {
     const value = runs[i++];
     if (value >= colors) throw invalid();
-    let length = 0, shift = 0, byte;
+    let length = 0,
+      shift = 0,
+      byte;
     do {
       if (i === runs.length || shift > 14) throw invalid();
       byte = runs[i++];
@@ -82,10 +84,13 @@ export async function encodeIndexed({ width, height, data, indices }) {
   const count = data.length / 4;
   if (!Number.isInteger(count) || count < 1 || count > 256 || indices.length !== width * height)
     throw invalid();
-  const runs = indices.length >= 32768 || count === 1 ? runsFor(indices) : undefined;
+  // Small tiles can finish in a single synchronous pass. Starting a pair
+  // of stream codecs costs more than copying a few hundred run bytes.
+  const runs =
+    indices.length >= 32768 || indices.length <= 1024 || count === 1 ? runsFor(indices) : undefined;
   let flags = runs ? RUNS : 0;
   let body = runs ?? indices;
-  if (body.length >= 128 && typeof CompressionStream === 'function') {
+  if (body.length >= 256 && typeof CompressionStream === 'function') {
     const stream = new Blob([body]).stream().pipeThrough(new CompressionStream('deflate'));
     const compressed = await new Response(stream).arrayBuffer();
     if (compressed.byteLength < body.length) {
@@ -99,19 +104,22 @@ export async function encodeIndexed({ width, height, data, indices }) {
 
 // Validate dimensions before allocating a pixel buffer. Stop reading as soon
 // as a stream exceeds one byte per declared cell, even for a compressed bomb.
-export function indexedHeader(bytes) {
+export function indexedHeader(bytes, length = bytes.length) {
   if (bytes.length < HEADER || bytes[0] !== 1 || bytes[1] > (RUNS | DEFLATE)) throw invalid();
   const width = (bytes[2] << 8) | bytes[3];
   const height = (bytes[4] << 8) | bytes[5];
   checkSize(width, height);
   const colors = bytes[6] + 1;
   const start = HEADER + colors * 4;
-  if (bytes.length <= start || bytes.length > start + width * height) throw invalid();
+  if (length <= start || length > start + width * height) throw invalid();
   return { width, height, colors, start, flags: bytes[1] };
 }
 
 async function inflate(bytes, limit) {
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const reader = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate'))
+    .getReader();
   const output = new Uint8Array(limit);
   let end = 0;
   for (;;) {
@@ -176,7 +184,12 @@ export function indexedStats({ width, height, data, indices }, area) {
       colors.set(key, (colors.get(key) ?? 0) + counts[i]);
     }
   }
-  return { colors, transparentPixelCount, validPixelCount: w * h - transparentPixelCount, exact: true };
+  return {
+    colors,
+    transparentPixelCount,
+    validPixelCount: w * h - transparentPixelCount,
+    exact: true,
+  };
 }
 
 export function densePixels({ width, height, data, indices }) {

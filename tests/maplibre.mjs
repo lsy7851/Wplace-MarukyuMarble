@@ -701,7 +701,7 @@ test('a one-pixel board correction updates a single mask byte and keeps the 1x t
   await page.evaluate(() => window.mmmap.remove());
 });
 
-test('WebGL rebuilds the optional indexed texture from the PNG and deletes it with the template', async (t) => {
+test('WebGL rebuilds the optional indexed texture from the stored tile and deletes it with the template', async (t) => {
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, 'white'));
   await installMap(page);
