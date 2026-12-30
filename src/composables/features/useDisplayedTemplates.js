@@ -83,11 +83,11 @@ export const useDisplayedTemplates = createSharedComposable(() => {
   const progress = computed(() => {
     const result = new Map();
     for (const [tile, layers] of templates.tileProgress) {
+      // Individual layers cannot tell us which targets overlap. Leave the
+      // tile unobserved until its combined result is available.
       const stats = focused.value
         ? layers.get(focused.value.id)
         : review.overlapping.has(tile)
-          // Individual layers cannot tell us which targets overlap. Leave the
-          // tile unobserved until its combined result is available.
           ? review.summaries.get(tile)?.stats
           : combineLayers(layers);
       if (stats) result.set(tile, stats);

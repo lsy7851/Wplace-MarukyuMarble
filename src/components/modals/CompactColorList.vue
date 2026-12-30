@@ -179,7 +179,9 @@ function handleKey(event) {
                 ({{ color.stats.percentage }}%) ·
                 {{ t('{n} left', { n: color.stats.needsCrosshair.toLocaleString() }) }}
               </span>
-              <span v-else class="mm-caption block">{{ t('Not Used') }}</span>
+              <span v-else class="mm-caption block">{{
+                t(color.held ? 'On hold due to overlap' : 'Not Used')
+              }}</span>
             </span>
           </button>
           <PalettePicker :color="color" />

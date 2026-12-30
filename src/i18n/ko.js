@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // English source messages are the stable keys. Keep named placeholders intact.
 export default {
+  "The artwork must match. Sharing a file does not lock the area.": "같은 그림에서만 가져올 수 있어요. 파일을 공유해도 영역이 잠기지는 않아요.",
+  "On hold due to overlap": "겹침으로 보류",
   "Reference image": "참고 이미지",
   "Select a smaller rectangle inside the map.": "지도 안에서 더 작은 영역을 선택하세요.",
   "This selection has not been observed yet.": "선택 범위에 최근 확인한 타일이 없습니다.",

@@ -57,7 +57,7 @@ export const useColorFilter = createSharedComposable(() => {
 
   // Read each imported layer independently. The shared controls edit only the
   // requested colors and leave other colors and hidden templates untouched.
-  const { tracked } = useDisplayedTemplates();
+  const { tracked, deductions } = useDisplayedTemplates();
   const targets = computed(() => (tracked.value.length ? tracked.value : templates.templates));
   const colorData = computed(() =>
     paintColors.map((colorInfo) => {
@@ -73,6 +73,9 @@ export const useColorFilter = createSharedComposable(() => {
       return {
         colorKey,
         colorInfo,
+        // A conflicting dot is still visible on its own layer. Its display
+        // controls remain available even if no targets of this color count.
+        held: !pixelStats.value[colorKey] && !!deductions.value?.[colorKey],
         stats: pixelStats.value[colorKey] ?? unused,
         isDisabled: hidden > 0 && hidden === layers.length,
         isEnhanced: enhanced > 0,
@@ -82,7 +85,7 @@ export const useColorFilter = createSharedComposable(() => {
     })
   );
   const usedColors = computed(() =>
-    colorData.value.filter((color) => color.stats.totalRequired > 0)
+    colorData.value.filter((color) => color.held || color.stats.totalRequired > 0)
   );
 
   async function saveFilters(edit, message) {

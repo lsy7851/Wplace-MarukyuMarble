@@ -193,12 +193,15 @@ const allHidden = computed(() => filteredColors.value.every((color) => color.isD
                 :class="{ 'line-through': color.isDisabled }"
                 >{{ t(color.colorInfo.name) }}</span
               >
-              <span class="mm-caption block"
+              <span v-if="color.held" class="mm-caption block">{{
+                t('On hold due to overlap')
+              }}</span>
+              <span v-else class="mm-caption block"
                 >{{ formatNumber(color.stats.painted) }} /
                 {{ formatNumber(color.stats.totalRequired) }} ({{ color.stats.percentage }}%)</span
               >
             </span>
-            <b class="ml-auto text-mm-label tabular-nums">{{
+            <b v-if="!color.held" class="ml-auto text-mm-label tabular-nums">{{
               formatNumber(color.stats.needsCrosshair)
             }}</b>
           </button>

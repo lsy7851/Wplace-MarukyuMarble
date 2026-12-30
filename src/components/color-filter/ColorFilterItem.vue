@@ -64,7 +64,7 @@ const emit = defineEmits(['toggle-enabled', 'toggle-enhanced', 'toggle-excluded'
         <span class="mm-caption block">{{
           color.stats.totalRequired
             ? t('{n} left', { n: color.stats.needsCrosshair.toLocaleString() })
-            : t('Not used')
+            : t(color.held ? 'On hold due to overlap' : 'Not used')
         }}</span>
       </span>
     </button>

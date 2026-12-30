@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { decodeIndexed, encodeIndexed, INDEXED_TILE } from '@/utils/indexedTile.js';
-import { cropIndexed,decodeChunk } from '@/utils/workArea.js';
+import { cropIndexed, decodeChunk } from '@/utils/workArea.js';
 
-async function loadChunk(db, { id, key, crop,clip }) {
+async function loadChunk(db, { id, key, crop, clip }) {
   const blob = await db.loadTile(id, key);
   if (!blob || !crop) return blob;
-  if(blob.type===INDEXED_TILE){
-    const cropped=cropIndexed(await decodeIndexed(blob),crop,clip);
-    if(cropped)return encodeIndexed(cropped);
+  if (blob.type === INDEXED_TILE) {
+    const cropped = cropIndexed(await decodeIndexed(blob), crop, clip);
+    if (cropped) return encodeIndexed(cropped);
   }
-  const bitmap = await decodeChunk(blob, crop,clip);
+  const bitmap = await decodeChunk(blob, crop, clip);
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   try {
     canvas.getContext('2d').drawImage(bitmap, 0, 0);

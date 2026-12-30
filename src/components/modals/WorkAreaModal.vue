@@ -429,6 +429,9 @@ async function save(rect) {
             )
           }}
         </p>
+        <p class="my-1 mm-caption">
+          {{ t('The artwork must match. Sharing a file does not lock the area.') }}
+        </p>
         <div class="flex flex-wrap gap-1">
           <BaseButton compact :disabled="!ready" variant="secondary" @click="exchange()">{{
             t('Export areas')
