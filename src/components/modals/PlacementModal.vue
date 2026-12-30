@@ -113,7 +113,7 @@ async function save() {
     <div
       v-if="ghost"
       :style="ghost"
-      class="pointer-events-none fixed z-2147483628 overflow-hidden border-2 border-dashed border-mm-action bg-mm-selected/25 outline outline-white"
+      class="pointer-events-none fixed z-mm-preview overflow-hidden border-2 border-dashed border-mm-action bg-mm-selected/25 outline outline-white"
     >
       <img
         v-if="source.thumbnail"
@@ -124,7 +124,7 @@ async function save() {
     </div>
     <div
       v-if="drag"
-      class="fixed inset-0 z-2147483632 cursor-grab touch-none select-none active:cursor-grabbing"
+      class="fixed inset-0 z-mm-capture cursor-grab touch-none select-none active:cursor-grabbing"
       @pointerdown.stop.prevent="start"
       @pointermove.stop.prevent="move"
       @pointerup="origin = null"

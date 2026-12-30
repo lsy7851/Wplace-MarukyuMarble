@@ -27,6 +27,106 @@ const pos = [1024, 1024, 0, 0];
 const read = (page) => tile(page, 1024, 1024);
 const count = (page, value) => page.locator('#mm-review-count').getByText(value).waitFor();
 
+// Pointer-transparent decorations can obscure the panel without affecting
+// hit testing. Compare the logo and title, excluding corners and hover buttons.
+async function headerPixels(page) {
+  const { x, y, width, height } = await page.locator('#bm-contain-header').boundingBox();
+  return page.screenshot({
+    clip: { x: x + 12, y: y + 4, width: Math.min(width - 24, 200), height: height - 8 },
+    animations: 'disabled',
+  });
+}
+
+async function projectBehindHeader(page) {
+  await page.evaluate(() => {
+    const project = window.mmmap.project;
+    window.mmmap.project = (point) => {
+      const p = project(point);
+      return { x: p.x - 420, y: p.y - 280 };
+    };
+    window.mmmap.fire('move');
+  });
+}
+
+test('correction shading and the pixel locator stay behind the expanded and minimized workspace', async (t) => {
+  const page = await mapped(t);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await upload(page, await png(page, 2, 1, 'black'), pos);
+  await read(page);
+  const panel = await tab(page, 'Correction');
+  await count(page, '1 groups · 2 pixels');
+  await panel.getByText('Group settings').click();
+  const dim = panel.getByLabel('Dim surrounding artwork');
+  const setDim = async (value) => {
+    await dim.setChecked(value);
+    await page.waitForFunction((on) => {
+      const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+      const ctx = root.querySelector('#mm-review-outline').getContext('2d');
+      const alpha = ctx.getImageData(751, 201, 1, 1).data[3];
+      return on ? alpha > 100 : alpha === 0;
+    }, value);
+  };
+  const header = async () => {
+    await page.mouse.move(800, 400);
+    return headerPixels(page);
+  };
+  await setDim(false);
+  const collapse = () => page.getByRole('button', { name: 'Minimize Marukyu Marble' }).click();
+  const expand = () => page.getByRole('button', { name: 'Expand Marukyu Marble' }).click();
+  await collapse();
+  const logo = await header();
+  await expand();
+  const plain = await header();
+  const map = () => page.screenshot({ clip: { x: 750, y: 200, width: 12, height: 12 } });
+  const unshaded = await map();
+  await setDim(true);
+  assert.ok(!(await map()).equals(unshaded), 'surrounding artwork still dims');
+  assert.ok((await header()).equals(plain), 'shading must not darken the workspace');
+
+  // Move the target behind the logo without moving the floating panel.
+  await projectBehindHeader(page);
+  await panel.getByRole('button', { name: 'Next pixel' }).click();
+  const ring = page.locator('#bm-pixel-locator');
+  await ring.waitFor();
+  const box = await ring.boundingBox();
+  assert.ok(box.x < 120 && box.y < 40 && box.x + box.width > 120 && box.y + box.height > 40);
+  assert.ok((await header()).equals(plain), 'a marker underneath the title stays hidden');
+  await collapse();
+  assert.ok((await header()).equals(logo), 'the minimized logo stays clear too');
+  await expand();
+  await page.locator('#bm-button-settings-direct').click();
+  await page
+    .getByRole('dialog', { name: 'Settings' })
+    .getByRole('button', { name: 'Close' })
+    .click();
+});
+
+test('the placement preview passes under the workspace and its drag controls stay accessible', async (t) => {
+  const page = await mapped(t);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockTiles(page, await png(page, 1000, 1000, 'white'));
+  await upload(page, await png(page, 18, 3, 'black'), pos);
+  await projectBehindHeader(page);
+  const templates = await tab(page, 'Templates');
+  await templates.getByRole('button', { name: 'Options for fixture' }).click();
+  await page
+    .getByRole('dialog', { name: 'Options for fixture' })
+    .getByText('Position', { exact: true })
+    .click();
+  const position = page.getByRole('dialog', { name: 'Position fixture' });
+  await position.waitFor();
+  const before = await headerPixels(page);
+  const exposed = () => page.screenshot({ clip: { x: 470, y: 35, width: 10, height: 10 } });
+  const outside = await exposed();
+  await position.getByRole('button', { name: 'Drag on map' }).click();
+  assert.ok(!(await exposed()).equals(outside), 'the preview remains visible over the map');
+  assert.ok((await headerPixels(page)).equals(before), 'the preview must not cover the title');
+  await position.getByRole('button', { name: 'Finish dragging' }).click();
+  await position.getByRole('button', { name: 'Cancel' }).click();
+  await position.waitFor({ state: 'hidden' });
+});
+
 test('corrections split after repainting, screen navigation reuses the view and history is local', async (t) => {
   const page = await mapped(t);
   let seen = 0;
@@ -163,8 +263,11 @@ test('a reference drawn on observed pixels starts hidden and issues no map reque
   await page.locator('#mm-reference-open').click();
   await page.locator('#mm-reference-draw').click();
   await page.locator('#mm-reference-select').waitFor();
+  const header = await headerPixels(page);
   await page.mouse.move(523, 303);
   await page.mouse.down();
+  await page.mouse.move(110, 20, { steps: 3 });
+  assert.ok((await headerPixels(page)).equals(header), 'the selection rectangle stays behind the panel');
   await page.mouse.move(588, 345, { steps: 3 });
   await page.mouse.up();
   await page.locator('#mm-reference-save').click();

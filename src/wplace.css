@@ -23,17 +23,9 @@ button > .bm-left-badge {
   @apply pointer-events-none absolute inset-x-0 bottom-0 z-[3] flex justify-center [container-type:inline-size] select-none;
 }
 
-button > .bm-left-badge > span,
-#mm-palette-detail {
-  @apply box-border rounded-[3px] bg-[#102141] [font-family:Arial,sans-serif] [font-weight:700] [font-variant-numeric:tabular-nums] [letter-spacing:normal] whitespace-nowrap text-[#fff];
-}
-
 button > .bm-left-badge > span {
+  @apply box-border rounded-[3px] bg-[#102141] [font-family:Arial,sans-serif] [font-weight:700] [font-variant-numeric:tabular-nums] [letter-spacing:normal] whitespace-nowrap text-[#fff];
   @apply min-w-[12px] px-[1px] text-center text-[min(11px,36cqi)] [line-height:1.2];
-}
-
-#mm-palette-detail {
-  @apply pointer-events-none fixed z-[2147483647] px-[6px] text-[13px] [line-height:24px] [translate:-50%_0] select-none;
 }
 
 .mm-palette-raised {

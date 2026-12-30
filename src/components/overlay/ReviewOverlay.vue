@@ -206,6 +206,6 @@ onScopeDispose(detach);
     id="mm-review-outline"
     ref="canvas"
     aria-hidden="true"
-    class="pointer-events-none fixed z-2147483620 max-w-none"
+    class="pointer-events-none fixed z-mm-review max-w-none"
   />
 </template>

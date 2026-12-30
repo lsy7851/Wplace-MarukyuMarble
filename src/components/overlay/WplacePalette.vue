@@ -220,9 +220,13 @@ onScopeDispose(() => cancelAnimationFrame(frame));
       <span>{{ entry.label }}</span>
     </span>
   </Teleport>
-  <Teleport v-if="detail" to="body">
-    <span id="mm-palette-detail" :style="detailPosition" aria-hidden="true">
-      {{ detail.remaining.toLocaleString() }}
-    </span>
-  </Teleport>
+  <span
+    v-if="detail"
+    id="mm-palette-detail"
+    class="pointer-events-none fixed z-mm-hint -translate-x-1/2 rounded-[3px] bg-[#102141] px-[6px] font-[Arial,sans-serif] text-[13px] leading-[24px] font-bold whitespace-nowrap text-white tabular-nums select-none"
+    :style="detailPosition"
+    aria-hidden="true"
+  >
+    {{ detail.remaining.toLocaleString() }}
+  </span>
 </template>

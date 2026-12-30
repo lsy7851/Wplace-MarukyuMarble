@@ -25,7 +25,7 @@ const { aggregatedProgress: progress, formatNumber } = useProgressTracking();
     :aria-valuetext="
       t('{done} of {total} pixels', { done: progress.totalPainted, total: progress.totalRequired })
     "
-    class="mm-panel pointer-events-none fixed top-[5px] left-1/2 z-9001 flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 px-2.5 py-1.5 text-mm-label tabular-nums select-none"
+    class="mm-panel pointer-events-none fixed top-[5px] left-1/2 z-mm-hint flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 px-2.5 py-1.5 text-mm-label tabular-nums select-none"
   >
     <span class="text-mm-info">{{ formatNumber(progress.totalPainted) }}</span>
     <span class="text-mm-secondary">/</span>

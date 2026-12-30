@@ -23,6 +23,9 @@
   /* Shadow DOM still inherits typography and whitespace from the host. */
   #wxt-my-overlay {
     all: initial;
+    /* Establish a single stacking context above the host page.
+       Its fixed children share the local layer order below. */
+    @apply z-[2147483647];
     direction: ltr;
     font-family: var(--font-sans);
     color-scheme: light dark;
@@ -52,6 +55,16 @@
 
 /* Marukyu Marble · blue. Scope all theme values to the extension's shadow tree. */
 @theme {
+  /* Keep map decoration and status hints below the draggable workspace.
+     Only explicit map interactions and dialogs can cover its controls. */
+  --z-index-mm-review: 10;
+  --z-index-mm-preview: 20;
+  --z-index-mm-locator: 30;
+  --z-index-mm-hint: 40;
+  --z-index-mm-workspace: 50;
+  --z-index-mm-capture: 60;
+  --z-index-mm-dialog: 70;
+
   --color-mm-canvas: light-dark(#F3F7FD, #091426);
   --color-mm-surface: light-dark(#FFFFFF, #13253F);
   --color-mm-subtle: light-dark(#F3F7FD, #1A304E);

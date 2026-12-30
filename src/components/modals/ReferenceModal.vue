@@ -188,8 +188,13 @@ async function save() {
 <template>
   <Teleport :to="root">
     <div
+      v-if="selecting && box"
+      class="pointer-events-none fixed z-mm-preview border-2 border-white bg-mm-action/15 outline-2 outline-mm-action"
+      :style="frame"
+    />
+    <div
       v-if="selecting"
-      class="fixed inset-0 z-2147483646 cursor-crosshair touch-none select-none"
+      class="fixed inset-0 z-mm-capture cursor-crosshair touch-none select-none"
       id="mm-reference-select"
       @pointerdown.prevent.stop="origin"
       @pointermove.prevent.stop="update"
@@ -205,11 +210,6 @@ async function save() {
         {{ t('Drag a rectangle on the map.')
         }}<BaseButton variant="secondary" compact @click="cancel">{{ t('Cancel') }}</BaseButton>
       </div>
-      <div
-        v-if="box"
-        class="pointer-events-none fixed border-2 border-white bg-mm-action/15 outline-2 outline-mm-action"
-        :style="frame"
-      />
     </div>
   </Teleport>
   <BaseModal

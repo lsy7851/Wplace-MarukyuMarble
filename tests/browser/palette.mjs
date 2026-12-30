@@ -276,6 +276,13 @@ test('Pixel and Legacy palettes keep 32/64 swatches readable through expansion, 
   await black.hover();
   await detail.waitFor();
   assert.equal((await detail.innerText()).replace(/\D/g, ''), '1178222');
+  assert.ok(
+    await detail.evaluate((el) => {
+      const panel = el.getRootNode().querySelector('#bm-overlay');
+      return panel && Number(getComputedStyle(el).zIndex) < Number(getComputedStyle(panel).zIndex);
+    }),
+    'the full count stays below the workspace when they overlap'
+  );
   await move.hover();
   await detail.waitFor({ state: 'detached' });
   await black.focus();

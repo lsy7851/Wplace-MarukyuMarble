@@ -17,7 +17,7 @@ test('a Wplace subdomain keeps map and pixel controls clickable alongside the ov
     route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!doctype html><style>
-      #map { position: fixed; inset: 0; z-index: 40; }
+      #map { position: fixed; inset: 0; z-index: 2147483646; }
       .selected-pixel { position: absolute; right: 1em; bottom: 1em; }
     </style>
     <div id="map">

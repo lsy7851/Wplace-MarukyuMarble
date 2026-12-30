@@ -119,7 +119,7 @@ async function switchTab(tab) {
     :top-bar="topSpace"
     :full-drag="settingsStore.dragMode"
     :initial-position="{ x: narrowScreen ? 8 : 80, y: 10 }"
-    class="mm-panel z-9000"
+    class="mm-panel z-mm-workspace"
     :class="
       minimized
         ? 'w-[72px]'

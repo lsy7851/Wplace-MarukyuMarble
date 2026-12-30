@@ -69,7 +69,7 @@ watch(
         :data-pinned="pinned ? '' : undefined"
         v-bind="$attrs"
         role="dialog"
-        class="z-2147483646 overflow-hidden focus:outline-none"
+        class="z-mm-dialog overflow-hidden focus:outline-none"
       >
         <slot />
       </FloatingPanel>

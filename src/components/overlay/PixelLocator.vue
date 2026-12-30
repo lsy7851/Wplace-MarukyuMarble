@@ -11,7 +11,7 @@ const { ring } = usePixelLocator();
     id="bm-pixel-locator"
     :data-kind="ring.kind"
     aria-hidden="true"
-    class="pointer-events-none fixed z-2147483630 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] shadow-[0_0_0_2px_white,0_0_0_4px_#0b162999,inset_0_0_0_1px_white,inset_0_0_0_3px_#0b162966]"
+    class="pointer-events-none fixed z-mm-locator -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] shadow-[0_0_0_2px_white,0_0_0_4px_#0b162999,inset_0_0_0_1px_white,inset_0_0_0_3px_#0b162966]"
     :class="ring.kind === 'wrong' ? 'border-[#ef4444]' : 'border-[#1475e8]'"
     :style="{
       left: ring.x + 'px',
