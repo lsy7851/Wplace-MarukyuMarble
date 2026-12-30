@@ -6,12 +6,22 @@
   @apply block px-[12px] pb-[4px] text-[12px] [line-height:1.4] [font-variant-numeric:tabular-nums] select-text;
 }
 
-#bm-button-move {
+#bm-button-move,
+#mm-template-picker {
   @apply inline-flex size-[30px] min-w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] [border:1px_solid_#8aafd1] bg-[#e3f3ff] p-0 align-middle text-[20px] [line-height:1] [font-family:system-ui,sans-serif] [font-weight:700] text-[#154c83] select-none;
 }
 
-#bm-button-move:is(:hover, :focus-visible) {
+#bm-button-move:is(:hover, :focus-visible),
+#mm-template-picker:is(:hover, :focus-visible) {
   @apply bg-[#c6e9ff] text-[#102141];
+}
+
+#mm-template-picker[aria-pressed="true"] {
+  @apply bg-[#154c83] text-white;
+}
+
+canvas.mm-pick-template {
+  @apply cursor-crosshair! touch-none!;
 }
 
 button:has(> .bm-left-badge[data-mm-relative]) {

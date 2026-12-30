@@ -28,7 +28,7 @@ export function isVisibleControl(element) {
 }
 
 export function swatchColor(button) {
-  if (!button) return;
+  if (!button || button.id === 'mm-template-picker') return;
   const id = button.id.match(/^color-(\d+)$/)?.[1];
   if (id !== undefined) return colorPalette[id];
 
@@ -95,7 +95,10 @@ export function findSwatch(key) {
   const panel = findPaintPanel();
   if (!panel) return;
   return [...panel.querySelectorAll(swatchSelector)].find((button) => {
-    if (button.matches(':disabled, [aria-disabled="true"]') || !isVisibleControl(button))
+    if (
+      button.matches(':disabled, [aria-disabled="true"], [data-locked="true"]') ||
+      !isVisibleControl(button)
+    )
       return false;
     const color = swatchColor(button);
     return color && color !== colorPalette[0] && getColorKey(color.rgb) === key;

@@ -2,10 +2,62 @@
 import { keys, boardName, CONFLICT } from '@/workers/reviewPixels.js';
 import { isValidTileCoord, tileToLatLng } from '@/utils/coordinates.js';
 import { areaMask, clipFor } from '@/utils/areaGeometry.js';
-import { readImageRect } from '@/utils/templateImage.js';
+import { intersectingRegions } from '@/utils/templateImage.js';
+import { decodeIndexed, INDEXED_TILE } from '@/utils/indexedTile.js';
 
 const rgb = (data, i = 0) => data[i] + ',' + data[i + 1] + ',' + data[i + 2];
 const palette = new Map(keys.slice(1).map((k, i) => [k, i + 1]));
+
+// Sample the original centre dot, not the displayed error map, marker shape
+// or blended screen colour. Only one template tile is needed for each hit.
+async function targetAt(view, db, x, y) {
+  const source = view.original ?? view;
+  const [tx, ty, px, py] = source.coords;
+  const dx = x - tx * 1000 - px,
+    dy = y - ty * 1000 - py;
+  if (dx < 0 || dy < 0 || dx >= source.imageWidth || dy >= source.imageHeight) return;
+  if (view.original) {
+    const area = source.workArea;
+    if (dx < area.x || dy < area.y || dx >= area.x + area.width || dy >= area.y + area.height)
+      return;
+    const clip = clipFor(area, dx, dy, 1, 1);
+    if (clip === null || (clip && !areaMask(clip, 1, 1)[0])) return;
+  }
+  const [region] = intersectingRegions(source, { x: dx, y: dy, width: 1, height: 1 });
+  if (!region) return;
+  const blob = await db.loadTile(source.id, region.key);
+  if (!blob) throw new Error('A template tile is missing. Reload the page and try again.');
+  const u = dx - region.x,
+    v = dy - region.y;
+  let data;
+  if (blob.type === INDEXED_TILE) {
+    const indexed = await decodeIndexed(blob);
+    if (indexed.width !== region.width || indexed.height !== region.height)
+      throw new Error('Invalid template tile size.');
+    const offset = indexed.indices[v * indexed.width + u] * 4;
+    data = indexed.data.subarray(offset, offset + 4);
+  } else {
+    const dot = await createImageBitmap(blob, u * 3 + 1, v * 3 + 1, 1, 1);
+    try {
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(dot, 0, 0);
+      data = ctx.getImageData(0, 0, 1, 1).data;
+    } finally {
+      dot.close();
+    }
+  }
+  if (data[3] >= 64 && rgb(data) !== '222,250,206') return rgb(data);
+}
+
+export async function pickTemplateColor(views, db, { x, y }) {
+  // renderTemplates places a chosen reference last, above other layers.
+  for (let i = views.length - 1; i >= 0; i--) {
+    const view = views[i];
+    if (view.options?.opacity === 0) continue;
+    const key = await targetAt(view, db, x, y);
+    if (key && !view.disabledColors?.has(key)) return key;
+  }
+}
 
 export async function probePixel(views, db, feed, [tx, ty, px, py]) {
   const x = tx * 1000 + px,
@@ -13,31 +65,8 @@ export async function probePixel(views, db, feed, [tx, ty, px, py]) {
     record = feed.get(boardName(x, y));
   const targets = [];
   for (const view of views) {
-    const source = view.original ?? view;
-    const [a, b, u, v] = source.coords;
-    const dx = x - a * 1000 - u,
-      dy = y - b * 1000 - v;
-    if (dx < 0 || dy < 0 || dx >= source.imageWidth || dy >= source.imageHeight) continue;
-    if (view.original) {
-      const clip = clipFor(source.workArea, dx, dy, 1, 1);
-      if (
-        dx < source.workArea.x ||
-        dy < source.workArea.y ||
-        dx >= source.workArea.x + source.workArea.width ||
-        dy >= source.workArea.y + source.workArea.height ||
-        clip === null ||
-        (clip && !areaMask(clip, 1, 1)[0])
-      )
-        continue;
-    }
-    const { data } = await readImageRect(source, (k) => db.loadTile(source.id, k), {
-      x: dx,
-      y: dy,
-      width: 1,
-      height: 1,
-    });
-    if (data[3] < 64 || rgb(data) === '222,250,206') continue;
-    targets.push({ id: source.id, name: source.displayName, key: rgb(data) });
+    const key = await targetAt(view, db, x, y);
+    if (key) targets.push({ id: view.id, name: view.displayName, key });
   }
   if (!record) return { targets };
   const bitmap = await createImageBitmap(record.blob);

@@ -5,6 +5,94 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extension, png, upload, tile, mockTiles } from '../extension.mjs';
 
+test('the template picker selects a Wplace swatch once and never paints through the gesture', async (t) => {
+  const page = await extension(t, {
+    html: panelStyles + '<div id="native">' + paintPanel('pixel') + '</div>',
+  });
+  const host = page.locator('#native');
+  const picker = host.getByRole('button', { name: 'Pick a template color' });
+  assert.equal(await picker.count(), 0);
+  await upload(page, await png(page, 2, 1, 'white', [[1, 0, 'black']]), [1024, 1024, 0, 0]);
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#map canvas');
+    window.selections = [];
+    window.mapPresses = [];
+    window.mmmap = {
+      getCanvas: () => canvas,
+      unproject: ([x]) => ({ lng: (((x - 550) / 24) * 360) / 2048000, lat: -0.00009 }),
+    };
+    for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+      canvas.addEventListener(name, () => window.mapPresses.push(name));
+    }
+    for (const name of ['pointermove', 'mousemove']) {
+      canvas.addEventListener(name, (event) => {
+        if (event.buttons) window.mapPresses.push(name);
+      });
+    }
+    document.querySelector('#native').addEventListener('click', (event) => {
+      const swatch = event.target.closest('.grid button, .picker');
+      if (swatch) window.selections.push(swatch.getAttribute('aria-label'));
+    });
+  });
+  const select = async () => {
+    await picker.click();
+    await page.locator('#mm-picker-hint').waitFor();
+    assert.equal(await picker.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      await page.locator('#map canvas').evaluate((el) => getComputedStyle(el).cursor),
+      'crosshair'
+    );
+  };
+  const chosen = () => page.evaluate(() => window.selections);
+  await select();
+  await page.mouse.move(562, 300);
+  await page.mouse.down();
+  await page.mouse.move(566, 300);
+  await page.mouse.up();
+  await page.locator('#mm-picker-hint').waitFor({ state: 'hidden' });
+  assert.deepEqual(await chosen(), ['White']);
+  assert.deepEqual(await page.evaluate(() => window.mapPresses), []);
+  await select();
+  await picker.evaluate((el) => el.remove());
+  await host.locator('#mm-template-picker[aria-pressed="false"]').waitFor();
+  assert.equal(await host.locator('#bm-button-move').count(), 1);
+  assert.equal(await page.locator('#mm-picker-hint').count(), 0);
+  await select();
+  await page.mouse.click(620, 300);
+  await page.getByText(/No visible template color/).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await picker.getAttribute('aria-pressed'), 'false');
+  await select();
+  await host.getByRole('button', { name: 'Color Picker' }).click();
+  assert.equal(await picker.getAttribute('aria-pressed'), 'false');
+  await select();
+  await host.evaluate((el, html) => {
+    el.innerHTML = html;
+  }, paintPanel('legacy'));
+  await host.locator('.fixture-legacy #mm-template-picker').waitFor();
+  assert.equal(await picker.getAttribute('aria-pressed'), 'false');
+  await select();
+  await host.locator('#color-1').evaluate((el) => (el.dataset.locked = 'true'));
+  await page.mouse.click(586, 300);
+  await page.getByText(/color is unavailable/).waitFor();
+  assert.deepEqual(await chosen(), ['White', 'Color Picker']);
+  await host.locator('#color-1').evaluate((el) => delete el.dataset.locked);
+  await page.mouse.click(586, 300);
+  await page.locator('#mm-picker-hint').waitFor({ state: 'hidden' });
+  assert.deepEqual(await chosen(), ['White', 'Color Picker', 'Black']);
+  assert.deepEqual(await page.evaluate(() => window.mapPresses), []);
+  await select();
+  await picker.click();
+  await page.mouse.click(566, 300);
+  assert.deepEqual(await page.evaluate(() => window.mapPresses), [
+    'pointerdown',
+    'mousedown',
+    'pointerup',
+    'mouseup',
+    'click',
+  ]);
+});
+
 const palette = `<div class="fixed bottom-0" id="paint-panel" style="position:fixed;right:0;bottom:0">
   <div class="rounded-box"><header><h2>Paint</h2></header>
     <div>

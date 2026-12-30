@@ -11,9 +11,11 @@
  */
 
 import { t } from '@/i18n/index.js';
+import TemplatePicker from '@/components/overlay/TemplatePicker.vue';
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useElementBounding, useEventListener, useMutationObserver } from '@vueuse/core';
 import { useToolStore } from '@/stores/toolStore.js';
+import { useTemplateStore } from '@/stores/templateStore.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
@@ -28,6 +30,7 @@ import { colorPalette, getColorKey } from '@/utils/colorPalette.js';
 
 const settings = useSettingsStore();
 const tools = useToolStore();
+const templates = useTemplateStore();
 const { pixelStats } = useProgressTracking();
 const { dock } = usePaletteLayout();
 const header = shallowRef(null);
@@ -56,6 +59,13 @@ function syncPalette() {
     surface?.querySelector('h2, [role="heading"]')?.parentElement ??
     surface?.querySelector('header') ??
     surface;
+  // The host can drop just one of the two injected controls on a toolbar update.
+  if (
+    target &&
+    templates.renderTemplates.length &&
+    !target.querySelector(':scope > #mm-template-picker')
+  )
+    mounts.delete(target);
   header.value = target ? { target, id: mountKey(target, ':scope > #bm-button-move') } : null;
 
   const swatches = panel
@@ -180,9 +190,9 @@ useMutationObserver(
   (records) => {
     if (frame) return;
     for (const { target, addedNodes, removedNodes } of records) {
-      if (target.closest?.('.bm-left-badge, #bm-button-move')) continue;
+      if (target.closest?.('.bm-left-badge, #bm-button-move, #mm-template-picker')) continue;
       const removedControl = [...removedNodes].some((node) =>
-        node.matches?.('.bm-left-badge, #bm-button-move')
+        node.matches?.('.bm-left-badge, #bm-button-move, #mm-template-picker')
       );
       const changed = [...addedNodes, ...removedNodes].some(
         (node) =>
@@ -213,6 +223,7 @@ onScopeDispose(() => cancelAnimationFrame(frame));
     >
       {{ raised ? '↓' : '↑' }}
     </button>
+    <TemplatePicker />
   </Teleport>
 
   <Teleport v-for="entry in badges" :key="entry.id" :to="entry.button">

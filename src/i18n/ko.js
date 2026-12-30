@@ -622,6 +622,13 @@ export default {
   '{n} matches': '검색 결과 {n}개',
   'Move palette down': '팔레트 내리기',
   'Move palette up': '팔레트 올리기',
+  'Pick a template color': '도안 색 찍기',
+  'Cancel template color picking': '도안 색 찍기 취소',
+  'Pick a template pixel. Press Esc or tap the eyedropper again to cancel.':
+    '도안에서 색을 찍으세요. Esc 또는 스포이드 버튼을 다시 누르면 취소됩니다.',
+  'No visible template color here. Try another pixel.': '표시된 도안 색이 없습니다. 다른 칸을 선택하세요.',
+  'This color is unavailable in the open palette.': '현재 팔레트에서 선택할 수 없는 색입니다.',
+  'Could not read the template color.': '도안 색을 읽을 수 없습니다.',
   'Expand Marukyu Marble': '마루큐마블 펼치기',
   'Minimize Marukyu Marble': '마루큐마블 접기',
   'Waiting for map tiles': '지도 타일 대기 중',
