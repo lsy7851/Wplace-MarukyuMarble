@@ -11,17 +11,17 @@
  */
 import { t, translateError } from '@/i18n/index.js';
 import { computed, inject, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue';
-import { useElementSize, useMediaQuery } from '@vueuse/core';
+import { useElementSize, useEventBus, useMediaQuery } from '@vueuse/core';
 import FloatingPanel from '@/components/common/FloatingPanel.vue';
 import Title from '@/components/overlay/Title.vue';
 import WorkspaceTabs from '@/components/overlay/WorkspaceTabs.vue';
 import TemplatesPanel from '@/components/overlay/TemplatesPanel.vue';
 import PlacesPanel from '@/components/overlay/PlacesPanel.vue';
 import TopProgressBar from '@/components/overlay/TopProgressBar.vue';
-import TouchPalette from '@/components/overlay/TouchPalette.vue';
+import TemplateOverview from '@/components/overlay/TemplateOverview.vue';
 import ReviewPanel from '@/components/overlay/ReviewPanel.vue';
-import MiniProgressTracker from '@/components/overlay/MiniProgressTracker.vue';
 import IconButton from '@/components/common/IconButton.vue';
+import { useToolStore } from '@/stores/toolStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import ActionButtons from '@/components/overlay/ActionButtons.vue';
 import SettingsModal from '@/components/modals/SettingsModal.vue';
@@ -34,6 +34,7 @@ import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
 
 const overlayRoot = inject('overlayRoot');
 const status = useStatusStore();
+const tools = useToolStore();
 const active = ref('Work');
 const body = useTemplateRef('body');
 const coarse = useMediaQuery('(pointer: coarse)');
@@ -41,6 +42,7 @@ const showColors = ref(false);
 const pinned = ref(false);
 const narrowScreen = useMediaQuery('(max-width: 480px)');
 const minimized = ref(false);
+const correctionVisible = computed(() => active.value === 'Correction' && !minimized.value);
 const showSettingsModal = ref(false);
 const showLocations = ref(false);
 const pixelKind = ref('wrong');
@@ -85,6 +87,18 @@ watch(
   { flush: 'post' }
 );
 
+// Collapsing the panel leaves the selected tab and its map tools active.
+watch(active, (tab) => (tools.reviewing = tab === 'Correction'), {
+  immediate: true,
+  flush: 'sync',
+});
+
+useEventBus('mm-review-navigation').on((action) => {
+  if (action !== 'correction') return;
+  minimized.value = false;
+  switchTab(active.value === 'Correction' ? 'Work' : 'Correction');
+});
+
 async function switchTab(tab) {
   active.value = tab;
   await nextTick();
@@ -106,7 +120,13 @@ async function switchTab(tab) {
     :full-drag="settingsStore.dragMode"
     :initial-position="{ x: narrowScreen ? 8 : 80, y: 10 }"
     class="mm-panel z-9000"
-    :class="minimized ? 'w-[72px]' : active === 'Work' ? 'w-mm-panel' : 'w-mm-detail'"
+    :class="
+      minimized
+        ? 'w-[72px]'
+        : active === 'Work' || active === 'Correction'
+          ? 'w-mm-panel'
+          : 'w-mm-detail'
+    "
   >
     <Title v-model:minimized="minimized" @settings="showSettingsModal = true" />
     <WorkspaceTabs v-show="!minimized" v-model="active" />
@@ -134,13 +154,12 @@ async function switchTab(tab) {
         class="flex flex-col"
         :class="minimized ? 'items-center gap-1' : 'gap-2'"
       >
-        <MiniProgressTracker
+        <TemplateOverview
+          v-if="!correctionVisible"
           :minimized="minimized"
           @templates="switchTab('Templates')"
           @colors="showColors = true"
         />
-        <TouchPalette v-show="!minimized" />
-        <ReviewPanel v-show="!minimized" />
         <ActionButtons
           :minimized="minimized"
           :pinned="pinned"
@@ -148,6 +167,20 @@ async function switchTab(tab) {
           @open-pixels="openPixelLocations"
           @colors="showColors = true"
         />
+      </section>
+      <section
+        v-show="correctionVisible"
+        id="bm-pane-Correction"
+        role="tabpanel"
+        aria-labelledby="bm-tab-Correction"
+        class="flex flex-col gap-2"
+      >
+        <TemplateOverview
+          v-if="correctionVisible"
+          @templates="switchTab('Templates')"
+          @colors="showColors = true"
+        />
+        <ReviewPanel />
       </section>
       <section
         v-show="!minimized && active === 'Templates'"

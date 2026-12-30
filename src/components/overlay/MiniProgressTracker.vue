@@ -23,7 +23,7 @@ import { useDisplayedTemplates } from '@/composables/features/useDisplayedTempla
 import { useProgressTracking } from '@/composables/features/useProgressTracking.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
 
-defineProps({ minimized: Boolean });
+defineProps({ minimized: Boolean, correction: Boolean });
 defineEmits(['templates', 'colors']);
 const settings = useSettingsStore();
 const templates = useTemplateStore();
@@ -77,9 +77,11 @@ async function showAll() {
       </h2>
       <p v-if="!templates.isLoading" class="mt-1 text-mm-body text-mm-secondary">
         {{
-          templates.templates.length
-            ? t('Turn on one or more saved templates to track them here.')
-            : t('Add an image or import a backup to start tracking pixels on the map.')
+          correction
+            ? t('Activate a template to find wrong and missing pixels by color.')
+            : templates.templates.length
+              ? t('Turn on one or more saved templates to track them here.')
+              : t('Add an image or import a backup to start tracking pixels on the map.')
         }}
       </p>
     </div>

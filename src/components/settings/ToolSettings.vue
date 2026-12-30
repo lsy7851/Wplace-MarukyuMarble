@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import { computed, ref } from 'vue';
 import { t } from '@/i18n/index.js';
-import { defaultProfile } from '@/stores/toolStore.js';
+import { defaultProfile, useToolStore } from '@/stores/toolStore.js';
 import BaseButton from '@/components/common/BaseButton.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
 const profiles = defineModel({ type: Object, required: true });
-const mode = ref('normal');
+const mode = ref(useToolStore().reviewing ? 'review' : 'normal');
 const current = computed(() => profiles.value[mode.value]);
 const flags = {
   hideDone: 'Hide finished colors',
@@ -19,7 +19,7 @@ const flags = {
 const bindings = {
   highlight: 'Hold to isolate a color',
   overlay: 'Toggle templates',
-  correction: 'Correction mode',
+  correction: 'Switch between Work and Correction',
   nextGroup: 'Next group',
   nextScreen: 'Next screen',
   quick: 'Touch palette',
@@ -45,7 +45,7 @@ function change(action, code) {
           compact
           :active="mode === item"
           @click="mode = item"
-          >{{ t(item === 'normal' ? 'Normal' : 'Correction mode') }}</BaseButton
+          >{{ t(item === 'normal' ? 'Work' : 'Correction') }}</BaseButton
         >
       </div>
       <p class="mm-caption">

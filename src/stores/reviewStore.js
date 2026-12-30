@@ -52,8 +52,8 @@ export const useReviewStore = defineStore('review', () => {
     filter = useColorFilterStore(),
     db = useIndexedDB();
   const runner = createReviewRunner();
-  const enabled = ref(false),
-    kind = ref('wrong'),
+  const enabled = computed(() => tools.reviewing && store.enabledTemplates.length > 0);
+  const kind = ref('wrong'),
     color = ref(0),
     diagonal = ref(false),
     sort = ref('size');
@@ -126,6 +126,7 @@ export const useReviewStore = defineStore('review', () => {
     last = new Map(),
     cursors = [];
   let center = [0, 0];
+  let resume;
   const overlapping = shallowReactive(new Set());
   function fail(e) {
     error.value = e.message || String(e);
@@ -153,18 +154,24 @@ export const useReviewStore = defineStore('review', () => {
       page.value = 0;
     }
     const stamp = ++listing;
-    const keep = reset ? null : detail.value;
+    const keep = reset ? null : (detail.value ?? resume?.row);
     try {
       const res = await runner.request({
         type: 'list',
         options: { ...options.value, center, after: cursors.at(-1) },
       });
       if (stamp !== listing) return;
-      if (!res.rows.length && page.value) return list(true);
+      const pageChanged = resume && resume.groups !== res.groups;
+      resume = undefined;
+      if (page.value && (!res.rows.length || pageChanged)) return list(true);
       result.value = res;
       const i = keep
         ? res.rows.findIndex(
-            (row) => row.x === keep.x && row.y === keep.y && row.color === keep.color
+            (row) =>
+              row.x === keep.x &&
+              row.y === keep.y &&
+              row.color === keep.color &&
+              row.kind === keep.kind
           )
         : -1;
       return choose(i < 0 ? (initial < 0 ? res.rows.length - 1 : initial) : i);
@@ -281,7 +288,13 @@ export const useReviewStore = defineStore('review', () => {
     }
     if (dirty.size) schedule();
   }
-  function reset() {
+  function reset(sameScope) {
+    // Keep only list coordinates across tabs. Release the pixel runs and worker.
+    if (!sameScope || kind.value === 'regressed') resume = undefined;
+    else if (!enabled.value && result.value) {
+      const row = result.value.rows[selected.value];
+      resume = row && { row, cursors: [...cursors], center, groups: result.value.groups };
+    }
     generation++;
     invalidate();
     runner.stop();
@@ -291,6 +304,7 @@ export const useReviewStore = defineStore('review', () => {
     summaries.clear();
     error.value = '';
     baseline.value = '';
+    if (kind.value === 'regressed') kind.value = 'wrong';
     snapshots.value = [];
     index =
       enabled.value || store.enabledTemplates.length > 1
@@ -303,7 +317,11 @@ export const useReviewStore = defineStore('review', () => {
       }
     if (enabled.value) {
       const stamp = generation;
-      center = viewCenter();
+      center = resume?.center ?? viewCenter();
+      if (resume) {
+        cursors.push(...resume.cursors);
+        page.value = cursors.length;
+      }
       db.reviewHistory()
         .then((items) => {
           if (stamp === generation) snapshots.value = items;
@@ -351,16 +369,23 @@ export const useReviewStore = defineStore('review', () => {
       fail(e);
     }
   }
-  watch(enabled, (flag) => (tools.reviewing = flag), { flush: 'sync' });
   watch([() => tools.current.follow, () => tools.selected, enabled], ([follow, index, on]) => {
     if (on && follow) color.value = index || 0;
   });
-  watch([enabled, scope], reset, { immediate: true });
+  // Switching tabs also changes the tool profile. Apply both together so
+  // options cannot start a second list request before the first measurement.
+  watch(
+    [enabled, scope, options],
+    ([on, current], [wasOn, previous]) => {
+      if (on !== wasOn || current !== previous) return reset(current === previous);
+      if (on) {
+        invalidate();
+        list(true);
+      }
+    },
+    { immediate: true }
+  );
   watch(feed.recent, observe, { deep: false });
-  watch(options, () => {
-    invalidate();
-    if (enabled.value) list(true);
-  });
   onScopeDispose(() => {
     disposed = true;
     generation++;

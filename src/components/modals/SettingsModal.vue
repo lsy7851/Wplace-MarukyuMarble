@@ -32,12 +32,12 @@
         <p class="mm-caption mb-2 pl-[26px]">
           {{
             t(
-              'Progress, colors and pixel locations follow the only active template in view. Otherwise, they cover all active templates.'
+              'When only one active template is in view, Work shows its progress, colors and pixel locations. Correction always includes all active templates.'
             )
           }}
         </p>
         <Checkbox id="bm-mini-tracker-enabled" v-model="tempSettings.miniTrackerEnabled">{{
-          t('Show progress on the Work tab and logo')
+          t('Show progress on Work, Correction and the logo')
         }}</Checkbox>
         <Checkbox id="bm-top-bar-enabled" v-model="tempSettings.topBarEnabled">{{
           t('Show progress at the top of the map')

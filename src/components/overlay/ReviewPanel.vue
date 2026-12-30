@@ -3,9 +3,7 @@
 import { useEventBus } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import { useReviewStore } from '@/stores/reviewStore.js';
-import { useTemplateStore } from '@/stores/templateStore.js';
 import { useNavigation } from '@/composables/ui/useNavigation.js';
-import PixelInspection from '@/components/overlay/PixelInspection.vue';
 import PracticeModal from '@/components/modals/PracticeModal.vue';
 import { usePaintingGuide } from '@/composables/ui/usePaintingGuide.js';
 import { pixelAt } from '@/workers/reviewGroups.js';
@@ -14,8 +12,7 @@ import { colorPalette } from '@/utils/colorPalette.js';
 import BaseButton from '@/components/common/BaseButton.vue';
 import { t, translateError } from '@/i18n/index.js';
 
-const review = useReviewStore(),
-  store = useTemplateStore();
+const review = useReviewStore();
 const navigation = useNavigation();
 const { screen, showGroup: group, screens, page, cell, device, save, clear } = usePaintingGuide();
 const practice = ref(false);
@@ -62,57 +59,11 @@ function setSize(type, size) {
   save(type, size);
   practice.value = false;
 }
-function showConflict() {
-  for (const [name, { firstConflict: p }] of review.summaries)
-    if (p) {
-      const [tx, ty] = name.split(',').map(Number);
-      return go(tx * 1000 + p[0], ty * 1000 + p[1]);
-    }
-}
 </script>
 <template>
-  <div
-    v-if="store.enabledTemplates.length || review.enabled"
-    id="mm-review"
-    class="grid min-w-0 gap-1.5 text-mm-caption"
-  >
-    <div class="flex items-center gap-1">
-      <BaseButton
-        id="mm-review-toggle"
-        compact
-        class="flex-1"
-        variant="secondary"
-        :active="review.enabled"
-        @click="review.enabled = !review.enabled"
-        >{{ t('Correction mode') }}</BaseButton
-      >
-      <BaseButton
-        v-if="review.conflicts"
-        compact
-        variant="quiet"
-        class="text-mm-danger"
-        @click="showConflict"
-        >{{ t('{n} conflicts', { n: number(review.conflicts) }) }}</BaseButton
-      >
-    </div>
-    <PixelInspection />
-    <label v-if="review.conflicts || store.referenceId" class="grid gap-1"
-      >{{ t('Resolve overlaps using') }}
-      <select
-        id="mm-reference"
-        class="mm-field w-full"
-        :value="store.referenceId"
-        @change="store.setReference($event.target.value)"
-      >
-        <option value="">{{ t('Skip conflicting targets') }}</option>
-        <option v-for="layer in store.enabledTemplates" :key="layer.id" :value="layer.id">
-          {{ layer.displayName }}
-        </option>
-      </select>
-    </label>
+  <div v-if="review.enabled" id="mm-review" class="grid min-w-0 gap-1.5 text-mm-caption">
     <div
-      v-if="review.enabled"
-      class="grid gap-1.5 rounded-mm-small border border-mm-line bg-mm-surface p-2"
+      class="grid min-w-0 gap-1.5 rounded-mm-small border border-mm-line bg-mm-surface p-2"
       :aria-busy="review.busy"
     >
       <div class="flex flex-wrap gap-1">

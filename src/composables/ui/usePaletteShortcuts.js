@@ -65,7 +65,6 @@ export function usePaletteShortcuts() {
         if ((name === 'nextScreen' || name === 'nextGroup') && !review.detail) return;
         event.preventDefault();
         if (name === 'overlay') templates.toggleOverlay();
-        else if (name === 'correction') review.enabled = !review.enabled;
         else if (name === 'quick')
           tools
             .set('quick', !tools.current.quick)
