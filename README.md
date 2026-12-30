@@ -17,7 +17,7 @@ The extension uses WXT, Vue 3 and Tailwind CSS.
 ## Getting started
 
 1. [Build the extension and load it in your browser](./docs/BUILDING.md). Disable any other template overlay on the same page, then reload Wplace.
-2. Open **Templates → Add image** and choose a PNG, JPEG, WebP, GIF or BMP file.
+2. Open **Templates → Add image** and choose a PNG, JPEG, WebP, GIF or BMP file. If some pixels use colors outside the Wplace palette, [choose how to save them](#image-colors).
 3. Select the top-left pixel on the map and choose **Use selected pixel**, or enter the tile numbers (0–2047) and pixel offsets (0–999). Select **Create**. If the name and pixel count match an existing template, you can confirm replacement or keep the original.
 4. Use the checkboxes in **Templates** to turn on one or more images. **Go** visits an image without changing its checkbox. **View all** fits the active images on the map.
 5. Choose **Templates → Manage** to rename, export or delete templates. **Export All** saves the library as one JSON file.
@@ -26,6 +26,18 @@ The panel starts in Korean for browsers set to Korean and in English otherwise.
 Change it under **Settings → Language → Apply Settings** or **설정 → 언어 → 설정 적용**.
 Color search accepts both names, for example **Black** and **검정**, in either language.
 Template names and saved places keep the spelling you chose.
+
+### Image colors
+
+When an image contains unsupported colors, the panel shows how many pixels are affected and previews all three options. Select a preview and choose **Create**. The original file stays on your device unchanged.
+
+- **Closest color** (default) matches each unsupported color to the nearest free or paid Wplace color in OKLab. Converted pixels become opaque.
+- **Transparent** removes only the unsupported pixels from the template and its progress total. A warning appears if no paintable pixels would remain.
+- **Keep original** retains the colors as imported. Wplace cannot match those pixels, so progress may stay below 100%.
+
+The check skips transparent pixels (alpha below 64) and Skirk’s `#deface` guide. Existing templates and JSON imports keep their colors. For manual adjustments, open **Color converter** and use **Change image** to select the converted file. The extension opens the external tool only on request and sends it no image.
+
+### Backups
 
 **Back up your work.** Images and their metadata live in the current browser’s IndexedDB on the Wplace site.
 Export them before clearing site data, resetting the extension or moving to a new profile or device.

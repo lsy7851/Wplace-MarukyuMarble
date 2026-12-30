@@ -10,7 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import { t } from '@/i18n/index.js';
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { useUserStore } from '@/stores/userStore.js';
 import { useCoordinateStore } from '@/stores/coordinateStore.js';
@@ -26,6 +26,7 @@ import TemplateSyncModal from '@/components/modals/TemplateSyncModal.vue';
 import WorkAreaModal from '@/components/modals/WorkAreaModal.vue';
 import ManageTemplatesModal from '@/components/modals/ManageTemplatesModal.vue';
 import ImportTemplatesModal from '@/components/modals/ImportTemplatesModal.vue';
+import TemplateColorChoices from '@/components/overlay/TemplateColorChoices.vue';
 import CoordinatesInput from '@/components/overlay/CoordinatesInput.vue';
 import BaseButton from '@/components/common/BaseButton.vue';
 import Checkbox from '@/components/common/Checkbox.vue';
@@ -40,11 +41,14 @@ const templateStore = useTemplateStore();
 const userStore = useUserStore();
 const coordinateStore = useCoordinateStore();
 const statusStore = useStatusStore();
-const { createTemplateTiles } = useImageProcessing();
+const { inspectTemplateColors, createTemplateTiles } = useImageProcessing();
 const settings = useSettingsStore();
 
 const fileInputRef = ref(null);
-const selectedFile = ref(null);
+const selectedFile = shallowRef(null);
+const colorReport = shallowRef(null);
+const colorMode = ref('nearest');
+const checkingColors = computed(() => !!selectedFile.value && !colorReport.value);
 const creating = ref(false);
 const progress = ref(0);
 const showManageModal = ref(false);
@@ -57,14 +61,34 @@ const handleUploadClick = () => {
 
 const handleFileChange = (event) => {
   const file = event.target.files?.[0];
-  if (file) {
-    selectedFile.value = file;
-  }
+  if (file && !creating.value) selectedFile.value = file;
 };
+
+// A slow decode must never apply the previous file's choices to a new one.
+watch(
+  selectedFile,
+  async (file, _, onCleanup) => {
+    colorReport.value = null;
+    colorMode.value = 'nearest';
+    if (!file) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    onCleanup(() => controller.abort());
+    try {
+      const report = await inspectTemplateColors(file, { signal });
+      if (!signal.aborted) colorReport.value = report;
+    } catch (error) {
+      if (signal.aborted) return;
+      cancelFile();
+      statusStore.handleDisplayError(`Failed to create template: ${error.message}`);
+    }
+  },
+  { flush: 'sync' }
+);
 
 const handleCreate = async () => {
   // Validate file selection
-  if (creating.value) return;
+  if (creating.value || checkingColors.value) return;
   const file = selectedFile.value;
   if (!file) {
     statusStore.handleDisplayError('No file selected!');
@@ -83,6 +107,7 @@ const handleCreate = async () => {
   progress.value = 0;
   try {
     const { tiles, textures, ...metadata } = await createTemplateTiles(file, coords, {
+      colorMode: colorReport.value.unsupportedPixels ? colorMode.value : 'original',
       prepareTextures:
         settings.templateRenderer === 'webgl' &&
         settings.templateRenderMode !== 'composite' &&
@@ -196,6 +221,7 @@ const handleColorConverter = () => {
       id="bm-input-file-template"
       ref="fileInputRef"
       type="file"
+      :disabled="creating"
       class="hidden"
       accept="image/png, image/jpeg, image/webp, image/bmp, image/gif"
       @change="handleFileChange"
@@ -213,7 +239,16 @@ const handleColorConverter = () => {
       >
         <MarbleIcon name="library" />
         <span class="truncate">{{ selectedFile?.name }}</span>
+        <span class="ml-auto shrink-0 text-mm-action">{{ t('Change image') }}</span>
       </button>
+      <p v-if="checkingColors" role="status" class="mm-caption">{{ t('Checking colors…') }}</p>
+      <TemplateColorChoices
+        v-else-if="colorReport?.unsupportedPixels"
+        v-model="colorMode"
+        :report="colorReport"
+        :disabled="creating"
+        @convert="handleColorConverter"
+      />
       <CoordinatesInput />
       <div class="grid grid-cols-2 gap-2">
         <BaseButton variant="secondary" :disabled="creating" @click="cancelFile">{{
@@ -221,8 +256,8 @@ const handleColorConverter = () => {
         }}</BaseButton>
         <BaseButton
           id="bm-button-create"
-          :disabled="creating"
-          :aria-busy="creating"
+          :disabled="creating || checkingColors"
+          :aria-busy="creating || checkingColors"
           @click="handleCreate"
         >
           {{ creating ? progress + '%' : t('Create') }}

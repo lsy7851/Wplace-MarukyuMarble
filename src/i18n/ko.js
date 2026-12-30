@@ -209,6 +209,21 @@ export default {
     '지도에서 픽셀을 선택하면 해당 위치를 저장할 수 있습니다.',
   'Link or coordinates': '링크 또는 좌표',
   'Change image': '이미지 변경',
+  'Checking colors…': '색상 확인 중…',
+  'Pixels outside the Wplace palette · {n}': 'Wplace 팔레트에 없는 색상 · {n}픽셀',
+  'Closest color': '가까운 색',
+  'Keep original': '원본 유지',
+  'Only unsupported colors change. Both free and paid Wplace colors are used.':
+    '지원하지 않는 색만 Wplace의 무료·유료 색상 중 가장 가까운 색으로 바꿉니다.',
+  'Unsupported pixels become opaque and use the nearest Wplace color, including paid colors.':
+    '지원하지 않는 색만 Wplace의 무료·유료 색상 중 가장 가까운 색으로 바꾸고 불투명하게 만듭니다.',
+  'Only unsupported pixels become transparent and are excluded from progress.':
+    '지원하지 않는 색의 픽셀만 투명하게 만들고 진행률 계산에서 제외합니다.',
+  'Making these pixels transparent leaves nothing to paint.':
+    '이 픽셀을 투명하게 만들면 칠할 픽셀이 남지 않습니다.',
+  'These colors cannot be painted in Wplace. Progress may never reach 100%.':
+    '이 색은 Wplace에서 칠할 수 없어 진행률이 100%에 도달하지 못할 수 있습니다.',
+  'After conversion, use Change image.': '변환한 파일은 ‘이미지 변경’으로 선택하세요.',
   'Upload Template': '도안 업로드',
   'Add image': '이미지 추가',
   'JSON format': 'JSON 형식',

@@ -20,6 +20,93 @@ async function records(page) {
   });
 }
 
+test('off-palette choices preview and save each result locally, including a worker tile boundary', async (t) => {
+  const page = await extension(t, { width: 320, height: 568 });
+  await page.evaluate(() => {
+    window.converterCalls = [];
+    window.open = (...args) => window.converterCalls.push(args);
+  });
+  const buffer = await png(page, 2, 1, 'red', [[1, 0, 'black']]);
+  const picker = page.locator('#bm-import-colors');
+  const input = page.locator('#bm-input-file-template');
+  for (const [mode, palette] of [
+    ['nearest', { '237,28,36': 1, '0,0,0': 1 }],
+    ['transparent', { '0,0,0': 1 }],
+    ['original', { '255,0,0': 1, '0,0,0': 1 }],
+  ]) {
+    await tab(page, 'Templates');
+    await input.setInputFiles({ name: mode + '.png', buffer, mimeType: 'image/png' });
+    await picker.waitFor();
+    assert.match(await picker.locator('legend').innerText(), /Wplace palette · 1/);
+    assert.equal(await picker.getByRole('radio').count(), 3);
+    assert.ok(await picker.getByRole('radio', { name: 'Closest color' }).isChecked());
+    assert.equal(await picker.locator('img[src^="data:image/png"]').count(), 3);
+    assert.ok(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    if (mode === 'nearest') {
+      assert.deepEqual(await page.evaluate(() => window.converterCalls), []);
+      await picker.locator('#bm-button-convert').click();
+      assert.deepEqual(await page.evaluate(() => window.converterCalls), [
+        ['https://pepoafonso.github.io/color_converter_wplace/', '_blank', 'noopener noreferrer'],
+      ]);
+    } else {
+      await picker.locator(`input[value="${mode}"]`).check();
+    }
+    if (mode === 'original') assert.match(await picker.getByRole('status').innerText(), /100%/);
+    const thumbnail = await picker.locator('label:has(input:checked) img').getAttribute('src');
+    for (const [i, n] of [7, 8, 999, 999].entries())
+      await page.locator('#bm-contain-inputs input').nth(i).fill(String(n));
+    await page.locator('#bm-button-create').click();
+    await page.locator('#bm-button-create').waitFor({ state: 'hidden' });
+    const saved = (await records(page)).at(-1);
+    assert.equal(saved.displayName, mode);
+    assert.equal(saved.thumbnail, thumbnail);
+    assert.deepEqual(saved.colorPalette, palette);
+    assert.equal(saved.transparentPixelCount, Number(mode === 'transparent'));
+  }
+});
+
+test('changing or cancelling the image discards pending checks and resets color choices', async (t) => {
+  const page = await extension(t);
+  const buffer = await png(page, 1, 1, 'red');
+  const supported = await png(page, 1, 1, 'black');
+  await tab(page, 'Templates');
+  await page.evaluate(() => {
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = async (source, ...args) => {
+      const bitmap = await decode(source, ...args);
+      if (source.name === 'slow.png') {
+        window.slowBitmap = bitmap;
+        await new Promise((resolve) => {
+          window.resumeDecode = resolve;
+        });
+      }
+      return bitmap;
+    };
+  });
+  const input = page.locator('#bm-input-file-template');
+  const create = page.locator('#bm-button-create');
+  const picker = page.locator('#bm-import-colors');
+  const choose = (name, image = buffer) =>
+    input.setInputFiles({ name, buffer: image, mimeType: 'image/png' });
+  await choose('slow.png');
+  await page.waitForFunction(() => !!window.resumeDecode);
+  assert.ok(await create.isDisabled());
+  await choose('supported.png', supported);
+  await page.locator('#bm-button-create:enabled').waitFor();
+  await page.evaluate(() => window.resumeDecode());
+  await page.waitForFunction(() => window.slowBitmap.width === 0);
+  assert.equal(await picker.count(), 0);
+  await choose('red.png');
+  await picker.getByRole('radio', { name: 'Transparent' }).check();
+  assert.match(await picker.getByRole('status').innerText(), /nothing to paint/);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('#bm-button-upload').waitFor();
+  await choose('red.png');
+  await picker.waitFor();
+  assert.ok(await picker.getByRole('radio', { name: 'Closest color' }).isChecked());
+  assert.deepEqual(await records(page), []);
+});
+
 test('the four corners of a template land on the correct tiles and #deface is not paint', async (t) => {
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, null));
