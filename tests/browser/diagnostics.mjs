@@ -147,7 +147,7 @@ test('diagnostics use real coordinates including tile origins and stay available
   assert.equal(await page.evaluate(() => window.flights.length), 2);
 });
 
-test('a hollow locator waits for arrival, follows the pixel and releases its map handlers', async (t) => {
+test('a hollow locator is visible at takeoff, tracks the flight and releases its handlers', async (t) => {
   const page = await extension(t);
   await mockTiles(page, await png(page, 1000, 1000, null, [[1, 0, 'white']]));
   await upload(page, await png(page, 2, 1, 'black'), [1024, 1024, 0, 0]);
@@ -156,6 +156,7 @@ test('a hollow locator waits for arrival, follows the pixel and releases its map
     const events = new EventTarget();
     const canvas = document.querySelector('#map canvas');
     window.mmmap = {
+      center: [0, 0],
       ox: 300,
       oy: 250,
       moving: false,
@@ -168,6 +169,8 @@ test('a hollow locator waits for arrival, follows the pixel and releases its map
         return this.moving;
       },
       flyTo({ center }) {
+        const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+        this.atStart = root.querySelector('#bm-pixel-locator')?.dataset.kind;
         this.moving = true;
         this.center = center;
       },
@@ -186,11 +189,7 @@ test('a hollow locator waits for arrival, follows the pixel and releases its map
     const dialog = page.getByRole('dialog');
     await dialog.locator('button[title^="Go to pixel"]').first().click();
     await dialog.waitFor({ state: 'hidden' });
-    assert.equal(await ring.count(), 0);
-    await page.evaluate(() => {
-      window.mmmap.moving = false;
-      window.mmmap.fire('moveend');
-    });
+    assert.equal(await page.evaluate(() => window.mmmap.atStart), kind);
     await ring.waitFor();
     assert.equal(await ring.getAttribute('data-kind'), kind);
     const geometry = () =>
@@ -207,8 +206,18 @@ test('a hollow locator waits for arrival, follows the pixel and releases its map
     const x = kind === 'missing' ? 300 : 325;
     assert.deepEqual(await geometry(), [x, 250, 'none', 'rgba(0, 0, 0, 0)']);
     await page.evaluate(() => {
-      window.mmmap.ox += 25;
+      window.mmmap.ox = -100;
       window.mmmap.fire('move');
+    });
+    assert.equal((await geometry())[0], 0);
+    await page.evaluate((next) => {
+      window.mmmap.ox = next;
+      window.mmmap.fire('move');
+    }, x + 25);
+    assert.equal((await geometry())[0], x + 25);
+    await page.evaluate(() => {
+      window.mmmap.moving = false;
+      window.mmmap.fire('moveend');
     });
     assert.equal((await geometry())[0], x + 25);
     if (kind === 'missing') await page.keyboard.press('Escape');
@@ -253,6 +262,8 @@ test('OpenURL restores the locator once at the destination pixel center', async 
       window.mmmap = {
         on() {},
         off() {},
+        isMoving: () => true,
+        loaded: () => false,
         getCanvas: () => document.querySelector('canvas'),
         project: () => ({ x: 540, y: 220 }),
       };

@@ -68,10 +68,16 @@ export function useNavigation() {
     }
     const [tx, ty, px, py] = coords;
     const { lat, lng } = marker ? pixelCenter(coords) : tileToLatLng(tx, ty, px, py);
-    const reload = settings.navigationMethod === 'openurl';
-    if (marker && reload) locator.highlight(coords, marker, true);
-    await navigateToLocation(lat, lng, zoom);
-    if (marker && !reload) locator.highlight(coords, marker);
+    const highlight = marker
+      ? locator.highlight(coords, marker, settings.navigationMethod === 'openurl')
+      : undefined;
+    try {
+      await navigateToLocation(lat, lng, zoom);
+      highlight?.started();
+    } catch (error) {
+      highlight?.cancel();
+      throw error;
+    }
     status.handleDisplayStatus(`Navigating to tile ${tx},${ty} • pixel ${px},${py}.`);
   }
 

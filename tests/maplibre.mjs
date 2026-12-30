@@ -1020,3 +1020,58 @@ testBoth(
     await page.evaluate(() => window.mmmap.remove());
   }
 );
+
+test('pixel locator follows the zoom and clears every corner on a narrow map at maximum zoom', async (t) => {
+  const page = await extension(t);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await mockTiles(page, await png(page, 1000, 1000, null));
+  await installMap(page, 'canvas');
+  await upload(page, await png(page, 1, 1, 'black'), [1024, 1024, 20, 20]);
+  await page.locator('#bm-mini-tracker').getByText('1 left', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Minimize Marukyu Marble' }).click();
+  const center = tileToLatLng(1024, 1024, 20.5, 20.5);
+  await page.evaluate((center) => {
+    const map = window.mmmap;
+    map.getContainer().style.cssText = 'width:320px;height:520px';
+    map.resize();
+    map.setMaxZoom(19.5);
+    const start = map.getZoom();
+    const root = document.querySelector('marukyu-marble-ui').shadowRoot;
+    window.trackedDuringZoom = false;
+    map.on('move', () => {
+      if (map.getZoom() <= start || map.getZoom() >= map.getMaxZoom()) return;
+      // Sample after Vue has applied the map event to the marker.
+      requestAnimationFrame(() => {
+        const box = root.querySelector('#bm-pixel-locator')?.getBoundingClientRect();
+        const p = map.project(center);
+        if (
+          box &&
+          map.isMoving() &&
+          Math.hypot(box.x + box.width / 2 - p.x, box.y + box.height / 2 - p.y) < 1
+        )
+          window.trackedDuringZoom = true;
+      });
+    });
+  }, center);
+  await page.locator('#bm-button-missing-pixels').click();
+  await page.getByRole('dialog').getByTitle('Go to pixel 20, 20').click();
+  await page.waitForFunction(() => {
+    const map = window.mmmap;
+    return !map.isMoving() && Math.abs(map.getZoom() - map.getMaxZoom()) < 1e-6;
+  });
+  assert.ok(await page.evaluate(() => window.trackedDuringZoom));
+  const corners = [20, 21].flatMap((x) => [20, 21].map((y) => tileToLatLng(1024, 1024, x, y)));
+  const gaps = await page.locator('#bm-pixel-locator').evaluate((ring, corners) => {
+    const box = ring.getBoundingClientRect();
+    const innerRadius = box.width / 2 - parseFloat(getComputedStyle(ring).borderWidth) - 3;
+    return corners.map((corner) => {
+      const point = window.mmmap.project(corner);
+      return (
+        innerRadius - Math.hypot(point.x - box.x - box.width / 2, point.y - box.y - box.height / 2)
+      );
+    });
+  }, corners);
+  for (const gap of gaps) assert.ok(Math.abs(gap - 6) < 0.5, JSON.stringify(gaps));
+  assert.deepEqual(await page.evaluate(() => window.mapErrors), []);
+  await page.evaluate(() => window.mmmap.remove());
+});
