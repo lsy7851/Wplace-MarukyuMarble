@@ -51,6 +51,12 @@ unreadable counters or new swap writes stop the run. The swap counter covers
 the entire Mac, so work in another application can also stop the tests.
 Existing swap usage alone does not block a run.
 
+For the optional monitored profile, use `MM_MEMORY_MODE=monitored pnpm test:browser`.
+At a warning the runner waits two seconds at the test boundary and checks again,
+then continues even if the warning remains. Critical pressure, invalid readings
+or a cumulative 256 MiB of new swap writes stop this session. This profile uses
+the system page size reported by `vm_stat`. It does not change macOS settings.
+
 The extension needs a matching page URL to inject its content script. Playwright supplies
 the HTML, tiles and API responses from local fixtures. Unmatched HTTP requests and WebSockets
 are blocked. The context also runs offline, with service workers blocked, proxying disabled
