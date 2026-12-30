@@ -67,11 +67,12 @@ export function usePaintingGuide() {
     { flush: 'sync' }
   );
   async function show(block, fit = false) {
-    const { map, space, view } = layout();
+    const { map, frame, view } = layout();
     if (!map.project) throw new Error('The map is not ready yet.');
-    const scale = fit
-      ? Math.min(cell.value, space.width / (block.width + 2), space.height / (block.height + 2))
-      : cell.value;
+    const maxScale = Math.min(frame.width / block.width, frame.height / block.height);
+    const scale = fit ? Math.min(cell.value, maxScale) : cell.value;
+    if (scale <= 0 || scale > maxScale)
+      throw new Error('Make more room on the map or minimize the panel.');
     const point = (x, y) => {
       const p = map.project(tileToLatLng(0, 0, x, y));
       return { x: p.x + view.left, y: p.y + view.top };
@@ -79,8 +80,7 @@ export function usePaintingGuide() {
     const { left: x, top: y, width: w, height: h } = targetBounds(block);
     const corners = [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)];
     const current = Math.hypot(corners[0].x - corners[1].x, corners[0].y - corners[1].y) / w;
-    const visible =
-      current >= scale - 0.01 && fitsScreen(space, corners, Math.min(current, scale) * 0.99);
+    const visible = current >= scale - 0.01 && fitsScreen(frame, corners);
     if (!visible && (map.getPitch?.() || map.getBearing?.()))
       throw new Error('Level and straighten the map before using screen guidance.');
     const highlight =
@@ -93,7 +93,7 @@ export function usePaintingGuide() {
     if (!highlight) locator.clear();
     try {
       if (!visible) {
-        const target = cameraForBlock(block, view, space, scale);
+        const target = cameraForBlock(block, view, frame, scale);
         const { lat, lng } = tileToLatLng(0, 0, target.x, target.y);
         await navigation.navigateToLocation(lat, lng, Math.max(0, target.zoom));
       }
@@ -120,8 +120,8 @@ export function usePaintingGuide() {
     try {
       review.error = '';
       // Keep the controls' height fixed before measuring the free space.
-      const { space } = layout();
-      const plan = screenPlan(item, capacity(space, cell.value));
+      const { frame } = layout();
+      const plan = screenPlan(item, capacity(frame, cell.value));
       const i = (((page.value + by) % plan.count) + plan.count) % plan.count;
       const result = await review.screenAt(plan.at(i), item.kind, item.color);
       if (stamp !== version || !result) return;

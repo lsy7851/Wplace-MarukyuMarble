@@ -2,7 +2,7 @@
 import { computed, inject, ref } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
 import { usePaletteLayout } from '@/composables/ui/usePaletteLayout.js';
-import { cellSizes, usableSpace } from '@/utils/paintingBlocks.js';
+import { cellSizes, paintingFrame, usableSpace } from '@/utils/paintingBlocks.js';
 import { chromeStorageCompat } from '@/utils/storageCompat.js';
 
 // A screen-sized brush and the correction guide should fit exactly the same
@@ -33,6 +33,7 @@ const useCellSize = createSharedComposable(() => {
 export function usePaintingLayout() {
   const root = inject('overlayRoot');
   const { dock } = usePaletteLayout();
+  const sizes = useCellSize();
   function layout() {
     const map = window.mmmap;
     if (!map?.getCanvas) throw new Error('The map is not ready yet.');
@@ -58,7 +59,9 @@ export function usePaintingLayout() {
       obstacles
     );
     if (!space) throw new Error('Make more room on the map or minimize the panel.');
-    return { view, space, map };
+    // Current view still captures the visible map. Only painting uses the inset.
+    const frame = paintingFrame(space, sizes.cell.value, innerWidth, innerHeight);
+    return { view, space, frame, map };
   }
-  return { ...useCellSize(), layout };
+  return { ...sizes, layout };
 }

@@ -5,6 +5,7 @@ import { loadSource } from '../aliased.mjs';
 const {
   screenPlan,
   usableSpace,
+  paintingFrame,
   capacity,
   paintZoom,
   cameraForBlock,
@@ -24,26 +25,70 @@ test('use one continuous visible rectangle, adjust for its centre and leave 1 ce
     { left: 0, top: 600, right: 1000, bottom: 900 },
   ]);
   assert.deepEqual(space, { left: 400, top: 0, right: 1000, bottom: 600, width: 600, height: 600 });
-  assert.deepEqual(capacity(space, 24), { cols: 23, rows: 23 });
+  const frame = paintingFrame(space, 24, 1200, 900);
+  assert.deepEqual(capacity(frame, 24), { cols: 23, rows: 23 });
   assert.throws(() => capacity({ width: 20, height: 300 }, 24));
   assert.equal(usableSpace(view, [view]), null);
   assert.ok(Math.abs(paintZoom(24) - 16.55) < 0.01);
   const b = { left: 800, top: 600, width: 22, height: 22 };
-  const { x, y } = cameraForBlock(b, view, space, 24);
+  const { x, y } = cameraForBlock(b, view, frame, 24);
   assert.equal(Math.round((811 - x) * 24) + 500, 700);
   assert.equal(Math.round((611 - y) * 24) + 450, 300);
   assert.ok(
-    fitsScreen(
-      space,
-      [
-        { x: 424, y: 24 },
-        { x: 976, y: 576 },
-      ],
-      24
-    )
+    fitsScreen(frame, [
+      { x: 424, y: 24 },
+      { x: 976, y: 576 },
+    ])
   );
-  assert.ok(!fitsScreen(space, [{ x: 423, y: 24 }], 24));
+  assert.ok(!fitsScreen(frame, [{ x: 423, y: 24 }]));
 });
+test('40 px correction screens clear the right toolbar and Paint button without shrinking the cells', () => {
+  // Screenshot in CSS pixels, excluding browser chrome and the side bar.
+  const view = { left: 0, top: 0, right: 1384, bottom: 819 };
+  const panel = { left: 80, top: 8, right: 408, bottom: 811 };
+  const space = usableSpace(view, [panel]);
+  const frame = paintingFrame(space, 40, 1384, 819);
+  assert.deepEqual(capacity(frame, 40), { cols: 21, rows: 17 });
+  assert.ok(!fitsScreen(frame, [{ x: 1336, y: 49 }]));
+  assert.ok(!fitsScreen(frame, [{ x: 700, y: 769.5 }]));
+  const block = { left: 1024000, top: 1024000, width: 21, height: 17 };
+  const camera = cameraForBlock(block, view, frame, 40);
+  const scale = (512 * 2 ** camera.zoom) / 2048000;
+  assert.ok(Math.abs(scale - 40) < 1e-8);
+  const left = 692 + (block.left - camera.x) * scale;
+  const top = 409.5 + (block.top - camera.y) * scale;
+  const right = left + block.width * scale,
+    bottom = top + block.height * scale;
+  assert.ok(left >= panel.right + 40 && top >= 40);
+  assert.ok(right <= 1321 - 12 && bottom <= 751 - 12);
+  assert.ok(
+    fitsScreen(frame, [
+      { x: left, y: top },
+      { x: right, y: bottom },
+    ])
+  );
+});
+test('edge clearance is independent of zoom and does not stack on top of a panel or raised palette', () => {
+  for (const cell of cellSizes) {
+    const mobile = { left: 0, top: 0, right: 320, bottom: 568 };
+    const portrait = paintingFrame(usableSpace(mobile, []), cell, 320, 568);
+    const { cols, rows } = capacity(portrait, cell);
+    assert.ok(cols >= 1 && rows === cols);
+    assert.equal(portrait.left, 80);
+    assert.equal(portrait.right, 240);
+    assert.equal(portrait.bottom, 488);
+    const panels = [
+      { left: 660, top: 0, right: 1000, bottom: 900 },
+      { left: 0, top: 0, right: 1000, bottom: 200 },
+    ];
+    const frame = paintingFrame(usableSpace(view, panels), cell, 1000, 900);
+    assert.equal(frame.right, 660 - cell);
+    assert.equal(frame.top, 200 + cell);
+    assert.equal(frame.left, 80);
+    assert.equal(frame.bottom, 820);
+  }
+});
+
 test('128 by 80 occupies 6 by 4 evenly split screens in alternating rows', () => {
   const group = {
     left: 200,

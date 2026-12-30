@@ -47,9 +47,22 @@ export function usableSpace(view, obstacles) {
 
 export const cellSizes = [16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48];
 export const paintZoom = (cell) => Math.log2((cell * WORLD) / 512);
-export function capacity(space, cell) {
-  const cols = Math.floor(space.width / cell) - 2;
-  const rows = Math.min(cols, Math.floor(space.height / cell) - 2);
+
+// The map controls on both sides and the closed Paint bar reach about 68 CSS
+// pixels into the viewport. Leave 12px for the outline and a little space.
+// An open panel or palette already covers that edge, so count it only once.
+const controlInset = 80;
+export function paintingFrame(space, cell, viewportWidth, viewportHeight) {
+  const left = Math.max(space.left + cell, controlInset);
+  const right = Math.min(space.right - cell, viewportWidth - controlInset);
+  const top = space.top + cell;
+  const bottom = Math.min(space.bottom - cell, viewportHeight - controlInset);
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+
+export function capacity(frame, cell) {
+  const cols = Math.floor(frame.width / cell);
+  const rows = Math.min(cols, Math.floor(frame.height / cell));
   if (cols < 1 || rows < 1) throw new Error('Make more room on the map or minimize the panel.');
   return { cols, rows };
 }
@@ -119,27 +132,29 @@ export function targetBounds(block) {
   return { left, top, width: right - left, height: bottom - top };
 }
 
-export function fitsScreen(space, points, margin) {
+export function fitsScreen(frame, points) {
+  // Allow for subpixel differences after a map projection round trip.
+  const epsilon = 0.01;
   return points.every(
     ({ x, y }) =>
-      x >= space.left + margin &&
-      y >= space.top + margin &&
-      x <= space.right - margin &&
-      y <= space.bottom - margin
+      x >= frame.left - epsilon &&
+      y >= frame.top - epsilon &&
+      x <= frame.right + epsilon &&
+      y <= frame.bottom + epsilon
   );
 }
 
 // Screen centre adjusted for the offset between the map canvas and the
 // unobscured rectangle. Input pixels are world coordinates at zoom 11.
-export function cameraForBlock(block, view, space, cell) {
+export function cameraForBlock(block, view, frame, cell) {
   const x =
     block.left +
     block.width / 2 +
-    (view.left + view.right - (space.left + space.right)) / (2 * cell);
+    (view.left + view.right - (frame.left + frame.right)) / (2 * cell);
   const y =
     block.top +
     block.height / 2 +
-    (view.top + view.bottom - (space.top + space.bottom)) / (2 * cell);
+    (view.top + view.bottom - (frame.top + frame.bottom)) / (2 * cell);
   return { x: (x + WORLD) % WORLD, y: Math.min(WORLD, Math.max(0, y)), zoom: paintZoom(cell) };
 }
 

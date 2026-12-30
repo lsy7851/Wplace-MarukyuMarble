@@ -26,7 +26,7 @@ const screen = ref(null);
 const viewport = useWindowSize({ type: 'visual' });
 function measure() {
   try {
-    const { cols, rows } = capacity(props.layout().space, props.cell);
+    const { cols, rows } = capacity(props.layout().frame, props.cell);
     screen.value = { width: cols, height: rows };
   } catch {
     screen.value = null;
