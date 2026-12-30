@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 export async function loadSource(contents) {
   const { outputFiles } = await build({
     stdin: { contents, resolveDir: resolve('.') },
-    alias: { '@': resolve('src') },
+    alias: { '@@': resolve('.'), '@': resolve('src') },
     bundle: true,
     format: 'esm',
     write: false,
