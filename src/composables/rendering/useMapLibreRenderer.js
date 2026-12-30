@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { onScopeDispose, watch } from 'vue';
+import { useBoardFeed } from '@/stores/boardFeed.js';
 import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useStatusStore } from '@/stores/statusStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
@@ -39,12 +40,16 @@ export function useMapLibreRenderer() {
   const store = useTemplateStore();
   const cache = useTileCache();
   const db = useIndexedDB();
+  const feed = useBoardFeed();
   const boards = useBoardObservations(
     (tile, patches, id, edges) => {
       layers?.paint(tile, patches, id);
       extensions.setEdges([tile.x, tile.y], edges);
     },
-    (name) => extensions.observed(name)
+    (name, blob) => {
+      feed.remember(name, blob);
+      extensions.observed(name);
+    }
   );
   const extensions = createCrosshairExtensions(db, settings, boards, cache.paused);
   const { onRefresh } = useTileRefresh();
@@ -332,6 +337,7 @@ export function useMapLibreRenderer() {
         boards.observe(input, coords);
         return true;
       }
+      if (input instanceof Blob) feed.remember(name, input);
       if (input instanceof Blob && store.renderTemplates.length) renderedIntoBoard = true;
       return false;
     }

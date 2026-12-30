@@ -12,6 +12,7 @@
 import { computed, onScopeDispose, shallowRef } from 'vue';
 import { createSharedComposable } from '@vueuse/core';
 import { useSettingsStore } from '@/stores/settingsStore.js';
+import { useReviewStore } from '@/stores/reviewStore.js';
 import { useTemplateStore } from '@/stores/templateStore.js';
 import { tileToLatLng } from '@/utils/coordinates.js';
 import { intersectsBounds, mapBounds } from '@/utils/mapBounds.js';
@@ -52,6 +53,7 @@ function combineLayers(layers) {
 export const useDisplayedTemplates = createSharedComposable(() => {
   const templates = useTemplateStore();
   const settings = useSettingsStore();
+  const review = useReviewStore();
   const bounds = shallowRef(null);
   let map;
 
@@ -69,7 +71,7 @@ export const useDisplayedTemplates = createSharedComposable(() => {
   onScopeDispose(() => map?.off?.('moveend', readBounds));
 
   const focused = computed(() => {
-    if (!settings.smartDetectionEnabled) return null;
+    if (review.enabled || !settings.smartDetectionEnabled) return null;
     const enabled = templates.enabledTemplates;
     const latest = templates.tileProgress.get(templates.lastTile);
     const visible = bounds.value
@@ -81,10 +83,13 @@ export const useDisplayedTemplates = createSharedComposable(() => {
   const progress = computed(() => {
     const result = new Map();
     for (const [tile, layers] of templates.tileProgress) {
-      const stats = focused.value ? layers.get(focused.value.id) : combineLayers(layers);
+      const stats = focused.value
+        ? layers.get(focused.value.id)
+        : (review.summaries.get(tile)?.stats ?? combineLayers(layers));
       if (stats) result.set(tile, stats);
     }
     return result;
   });
-  return { connectMap, focused, tracked, progress };
+  const deductions = computed(() => (focused.value ? null : review.deductions));
+  return { connectMap, focused, tracked, progress, deductions };
 });

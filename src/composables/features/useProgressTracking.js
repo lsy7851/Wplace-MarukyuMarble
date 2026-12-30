@@ -17,10 +17,15 @@ import { useColorFilterStore } from '@/stores/colorFilterStore.js';
 import { countPixels, summarizeProgress } from '@/utils/templateProgress.js';
 
 export const useProgressTracking = createSharedComposable(() => {
-  const { tracked, progress } = useDisplayedTemplates();
+  const { tracked, progress, deductions } = useDisplayedTemplates();
   const preferences = useColorFilterStore();
   const pixelStats = computed(() =>
-    countPixels(tracked.value, progress.value.values(), preferences.includeWrongPixels)
+    countPixels(
+      tracked.value,
+      progress.value.values(),
+      preferences.includeWrongPixels,
+      deductions.value
+    )
   );
   const aggregatedProgress = computed(() =>
     summarizeProgress(pixelStats.value, preferences.excludedColors)

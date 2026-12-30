@@ -19,6 +19,28 @@ const TEMPLATES = 'templates';
 const STATE = 'library-state';
 const TEXTURES = 'indexed-textures';
 const SYNC = 'mmTemplateSync';
+const REVIEW = 'mmReviewHistory';
+
+// Local-only review samples. Keep at most three snapshots in the entire
+// library. Loading the index never materializes the large pixel arrays.
+async function reviewHistory() {
+  return (await (await getDB()).get(STATE, REVIEW)) ?? [];
+}
+async function reviewSample(id) {
+  return (await getDB()).get(STATE, [REVIEW, id]);
+}
+async function saveReviewSample(id, scope, entries) {
+  return write([STATE], async (tx) => {
+    const next = ((await tx.store.get(REVIEW)) ?? []).filter((item) => item.id !== id);
+    if (entries) {
+      next.unshift({ id, scope, at: Date.now() });
+      await tx.store.put(entries, [REVIEW, id]);
+    } else await tx.store.delete([REVIEW, id]);
+    while (next.length > 3) await tx.store.delete([REVIEW, next.pop().id]);
+    await tx.store.put(next, REVIEW);
+    return next;
+  });
+}
 let connection;
 
 function getDB() {
@@ -116,7 +138,10 @@ async function addTemplates(entries, sync) {
       const state = tx.objectStore(STATE);
       const key = [SYNC, sync.libraryId];
       const current = await records.index('by-order').getAll();
-      if (libraryRevision(current) !== sync.revision || (await state.get(key))?.id !== sync.previous) {
+      if (
+        libraryRevision(current) !== sync.revision ||
+        (await state.get(key))?.id !== sync.previous
+      ) {
         throw new Error('Your templates changed. Review them again before syncing.');
       }
       await removeTextures(tx, sync.remove);
@@ -192,6 +217,8 @@ async function clearLibrary() {
     await tx.objectStore(TILES).clear();
     await tx.objectStore(STATE).delete(IDBKeyRange.bound([TEXTURES], [TEXTURES, []]));
     await tx.objectStore(STATE).delete(TEXTURES);
+    await tx.objectStore(STATE).delete(IDBKeyRange.bound([REVIEW], [REVIEW, []]));
+    await tx.objectStore(STATE).delete(REVIEW);
     await tx.objectStore(STATE).delete(IDBKeyRange.bound([SYNC], [SYNC, []]));
     await tx.objectStore(STATE).put(true, 'migrated');
   });
@@ -271,6 +298,9 @@ async function getTemplateTileKeys(id, prefix) {
 
 export function useIndexedDB() {
   return {
+    reviewHistory,
+    reviewSample,
+    saveReviewSample,
     loadTemplates,
     syncBaseline,
     addTemplates,

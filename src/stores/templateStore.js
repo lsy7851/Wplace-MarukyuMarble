@@ -33,7 +33,18 @@ export const useTemplateStore = defineStore('template', () => {
   // A temporary look at the board does not edit saved activation or replace
   // the tracked set. Keep the last observations available while hidden.
   const overlayHidden = ref(false);
-  const renderTemplates = computed(() => overlayHidden.value ? [] : enabledTemplates.value);
+  const referenceId = ref('');
+  const renderTemplates = computed(() => {
+    if (overlayHidden.value) return [];
+    if (!referenceId.value) return enabledTemplates.value;
+    return [...enabledTemplates.value].sort(
+      (a, b) => Number(a.id === referenceId.value) - Number(b.id === referenceId.value)
+    );
+  });
+  function setReference(id) {
+    referenceId.value = id;
+    refreshTiles({ overlayOnly: true });
+  }
 
   function toggleOverlay() {
     overlayHidden.value = !overlayHidden.value;
@@ -134,7 +145,12 @@ export const useTemplateStore = defineStore('template', () => {
     if (!template) throw new Error('This template no longer exists.');
     const saved = template.workArea;
     let workArea = null;
-    if (rect && saved && JSON.stringify({...areaFields(rect),enabled:true})===JSON.stringify({...areaFields(saved),enabled:true})) {
+    if (
+      rect &&
+      saved &&
+      JSON.stringify({ ...areaFields(rect), enabled: true }) ===
+        JSON.stringify({ ...areaFields(saved), enabled: true })
+    ) {
       workArea = { ...JSON.parse(JSON.stringify(saved)), enabled: rect.enabled !== false };
     } else if (rect) {
       workArea = await measureArea(template, rect, (key) => db.loadTile(id, key));
@@ -216,6 +232,8 @@ export const useTemplateStore = defineStore('template', () => {
   return {
     templates,
     enabledTemplates,
+    referenceId,
+    setReference,
     renderTemplates,
     overlayHidden,
     toggleOverlay,

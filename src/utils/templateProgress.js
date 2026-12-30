@@ -15,7 +15,7 @@ function percentage(painted, required) {
   return Math.min(99.99, Math.round((painted * 10000) / required) / 100);
 }
 
-export function countPixels(templates, tiles, includeWrong) {
+export function countPixels(templates, tiles, includeWrong, deductions) {
   // Palette totals include work in tiles that have not been visited yet.
   const stats = Object.create(null);
   for (const template of templates) {
@@ -29,6 +29,10 @@ export function countPixels(templates, tiles, includeWrong) {
     }
   }
 
+  if (deductions)
+    for (const [key, n] of Object.entries(deductions)) {
+      if (stats[key] && (stats[key].totalRequired -= n) <= 0) delete stats[key];
+    }
   // Count only observations belonging to the tracked template(s).
   for (const tile of tiles) {
     for (const [key, observed] of Object.entries(tile.colorBreakdown)) {
