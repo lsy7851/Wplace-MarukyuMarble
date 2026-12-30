@@ -187,7 +187,7 @@ test('all accepted raster types decode into locally generated PNG thumbnails', a
   );
 });
 
-test('generation workers save the four PNGs but cache only lossless WebGL tiles', async (t) => {
+test('generation workers store indexed tiles and PNG fallbacks but cache only lossless WebGL tiles', async (t) => {
   const page = await extension(t);
   await page.evaluate(() => chrome.storage.sync.set({ mmTemplateRenderer: 'webgl' }));
   await page.reload();
@@ -200,7 +200,7 @@ test('generation workers save the four PNGs but cache only lossless WebGL tiles'
         if (options?.name !== 'marukyu-generation') return;
         trace.started++;
         this.addEventListener('message', ({ data }) => {
-          if (data?.blob?.type === 'image/png') trace.encoded++;
+          if (data?.blob instanceof Blob) trace.encoded++;
         });
         this.terminate = () => {
           trace.stopped++;
@@ -245,6 +245,8 @@ test('generation workers save the four PNGs but cache only lossless WebGL tiles'
       cached: keys.filter((k) => k[0] === 'indexed-textures').map((k) => k[2]),
     };
   });
-  assert.deepEqual(stored.types, Array(4).fill('image/png'));
+  assert.deepEqual(stored.types, [
+    'application/x-marukyu-indexed', 'image/png', 'image/png', 'application/x-marukyu-indexed',
+  ]);
   assert.deepEqual(stored.cached, ['0001,0002,500,500', '0002,0003,000,000']);
 });

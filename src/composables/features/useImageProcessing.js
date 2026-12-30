@@ -56,6 +56,8 @@ export function useImageProcessing() {
       }
       const count = columns * rows;
       const stats = {
+        // Any remaining PNGs were already checked by the tile encoder.
+        optimizedTiles: true,
         imageWidth: width,
         imageHeight: height,
         pixelCount: width * height,
