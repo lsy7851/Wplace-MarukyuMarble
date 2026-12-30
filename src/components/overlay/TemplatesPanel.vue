@@ -10,6 +10,7 @@
  * Modified work Copyright (c) 2025 lsy7851 and Marukyu Marble Contributors
  */
 import ShareImagesModal from '@/components/modals/ShareImagesModal.vue';
+import ReferenceModal from '@/components/modals/ReferenceModal.vue';
 import BatchImagesModal from '@/components/modals/BatchImagesModal.vue';
 import { embeddedHint, nameHint } from '@/utils/sharePng.js';
 import TemplateOptionsModal from '@/components/modals/TemplateOptionsModal.vue';
@@ -71,7 +72,8 @@ const options = ref(null),
 const query = ref(''),
   folder = ref(''),
   order = ref('manual');
-const showSync = ref(false);
+const showSync = ref(false),
+  reference = ref(false);
 
 const handleUploadClick = () => {
   fileInputRef.value?.click();
@@ -374,6 +376,9 @@ const handleColorConverter = () => {
           <MarbleIcon name="library" /> {{ t('Import JSON') }}
         </BaseButton>
       </div>
+      <BaseButton id="mm-reference-open" compact variant="quiet" @click="reference = true">{{
+        t('Create a reference from the map')
+      }}</BaseButton>
       <p class="mm-caption">{{ t('Select multiple images or a ZIP to add a batch.') }}</p>
       <details v-if="total" id="mm-browse" class="text-mm-caption">
         <summary class="cursor-pointer text-mm-label">
@@ -573,6 +578,7 @@ const handleColorConverter = () => {
       </div>
     </template>
 
+    <ReferenceModal v-if="reference" @close="reference = false" />
     <ShareImagesModal v-if="sharing" :templates="sharing" @close="sharing = null" />
     <BatchImagesModal
       v-if="batch"

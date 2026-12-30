@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // English source messages are the stable keys. Keep named placeholders intact.
 export default {
+  "Reference image": "참고 이미지",
+  "Select a smaller rectangle inside the map.": "지도 안에서 더 작은 영역을 선택하세요.",
+  "This selection has not been observed yet.": "선택 범위에 최근 확인한 타일이 없습니다.",
+  "Pick a painted pixel inside the image.": "이미지 안에서 색칠된 칸을 선택하세요.",
+  "Drag a rectangle on the map.": "지도 위에서 사각형을 드래그하세요.",
+  "Create a reference from the map": "지도에서 참고 도안 만들기",
+  "Uses recently seen map tiles only. The reference starts hidden.": "최근 본 지도 타일만 사용합니다. 참고 도안은 숨김 상태로 저장합니다.",
+  "Select rectangle": "사각형 선택",
+  "Unseen pixels will stay transparent. Count {n}": "미확인 {n}칸은 투명하게 남습니다.",
+  "Pick connected art": "연결된 그림 선택",
+  "Pick background": "뺄 배경색 선택",
+  "Full rectangle": "전체 사각형",
+  "Tap the original preview below. The result appears underneath.": "아래 원본 미리보기에서 선택하면 결과가 그 밑에 표시됩니다.",
+  "The artwork touches an edge or an unseen tile. The selection may be incomplete.": "그림이 선택 범위 가장자리나 미확인 타일과 닿습니다. 일부가 잘렸을 수 있습니다.",
+  "Save reference": "참고 도안 저장",
   "Share matching images": "검색한 이미지 공유",
   "Invalid or unsupported ZIP file.": "잘못되었거나 지원하지 않는 ZIP 파일입니다.",
   "This batch is too large. Split it into smaller batches.": "일괄 처리할 용량이 너무 큽니다. 나눠서 시도하세요.",
