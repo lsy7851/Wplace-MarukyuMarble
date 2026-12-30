@@ -176,3 +176,23 @@ test('different pixels at the same origin stay separate and a damaged payload ca
   assert.equal((await db.loadTemplates()).length, 1);
   assert.equal((await db.loadTemplates())[0].colorPalette['12,34,56'], 1);
 });
+
+test('a 1000×1000 poster fits the unchanged browser quota and restores its colors', async () => {
+  const input = await generate(
+    api,
+    prepare(
+      api,
+      scenarios.find((row) => row.name === 'poster')
+    )
+  );
+  await seed(input.entries);
+  const provider = transport();
+  await sync(provider, ['send']);
+  const original = await provider.read();
+  await seed([]);
+  await sync(provider, ['receive']);
+  const [record] = await db.loadTemplates();
+  assert.deepEqual(record.colorPalette, input.templates[0].colorPalette);
+  assert.equal(record.pixelCount, 1_000_000);
+  assert.equal(await provider.read(), original);
+});
