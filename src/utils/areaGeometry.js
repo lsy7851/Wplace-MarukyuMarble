@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // Coordinates are always relative to the original template. Rectangles are
 // half-open, and polygons select pixel centres using the even-odd rule.
+export const MAX_AREA_POINTS = 4096;
+export const MAX_REGIONS = 128;
+
 export function validAreaBox(template, rect) {
   if (!rect) return false;
   const { x, y, width, height } = rect;
@@ -37,7 +40,12 @@ function invalid() {
 }
 
 export function normalizeRegions(template, rows, enabled = true) {
-  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 128 || typeof enabled !== 'boolean')
+  if (
+    !Array.isArray(rows) ||
+    rows.length < 1 ||
+    rows.length > MAX_REGIONS ||
+    typeof enabled !== 'boolean'
+  )
     invalid();
   let vertices = 0;
   const regions = rows.map((row) => {
@@ -73,7 +81,11 @@ export function normalizeRegions(template, rows, enabled = true) {
       exclude,
     };
     if (points !== undefined) {
-      if (!Array.isArray(points) || points.length < 3 || (vertices += points.length) > 4096)
+      if (
+        !Array.isArray(points) ||
+        points.length < 3 ||
+        (vertices += points.length) > MAX_AREA_POINTS
+      )
         invalid();
       region.points = points.map((point) => {
         if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isSafeInteger))
